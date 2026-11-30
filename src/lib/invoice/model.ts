@@ -161,6 +161,7 @@ export interface Invoice {
   payments: Payment[];
   createdAt: string;
   updatedAt: string;
+  revisions?: { recordedAt: string; snapshot: string }[];
 }
 export interface TaxPaymentRecord {
   year: number;

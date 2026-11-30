@@ -32,6 +32,13 @@ describe("invoice issuing", () => {
 
     act(() => { expect(store.issueInvoice(firstReady)).toBe(true); });
     expect(store.data.invoices.find(invoice => invoice.id === first.id)).toMatchObject({ status: "Sent", number: first.number });
+    const issued = store.data.invoices.find(invoice => invoice.id === first.id)!;
+    const amended = { ...issued, items: issued.items.map(item => ({ ...item, description: "Revised design" })), status: "Draft" as const };
+    act(() => { expect(store.updateIssued(amended)).toBe(true); });
+    const savedAmendment = store.data.invoices.find(invoice => invoice.id === first.id)!;
+    expect(savedAmendment).toMatchObject({ status: "Sent", number: issued.number, issueDate: issued.issueDate });
+    expect(savedAmendment.items[0]?.description).toBe("Revised design");
+    expect(JSON.parse(savedAmendment.revisions?.[0]?.snapshot ?? "{}")).toMatchObject({ items: issued.items, status: "Sent" });
     const duplicateReady = { ...secondReady, number: first.number };
     act(() => { expect(store.saveInvoice(duplicateReady)).toBe(true); });
     expect(() => store.issueInvoice(duplicateReady)).toThrow("already in use");
@@ -39,7 +46,7 @@ describe("invoice issuing", () => {
 
     let copy!: ReturnType<typeof store.duplicateInvoice>;
     act(() => { copy = store.duplicateInvoice(first.id); });
-    expect(copy).toMatchObject({ status: "Draft", client: firstReady.client, items: firstReady.items, payments: [] });
+    expect(copy).toMatchObject({ status: "Draft", client: firstReady.client, items: amended.items, payments: [] });
     expect(copy?.id).not.toBe(first.id);
     expect(copy?.number).not.toBe(first.number);
   });

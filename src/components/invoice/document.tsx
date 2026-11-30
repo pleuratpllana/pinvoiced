@@ -434,8 +434,35 @@ export function InvoiceDocument({
     </div>
   );
 }
-export function printInvoice() {
-  window.print();
+export function resolveModernColors(value: string, context: CanvasRenderingContext2D): string {
+  const colorFunction = /\b(?:oklch|oklab|color-mix|color|lab|lch|hwb)\(/ig;
+  let result = "";
+  let cursor = 0;
+  let match: RegExpExecArray | null;
+  while ((match = colorFunction.exec(value))) {
+    let depth = 1;
+    let end = match.index + match[0].length;
+    for (; end < value.length && depth; end++) {
+      if (value[end] === "(") depth++;
+      else if (value[end] === ")") depth--;
+    }
+    if (depth) continue;
+    const expression = value.slice(match.index, end);
+    context.fillStyle = "#010203";
+    context.fillStyle = expression;
+    result += value.slice(cursor, match.index);
+    if (context.fillStyle === "#010203") {
+      result += expression;
+    } else {
+      context.clearRect(0, 0, 1, 1);
+      context.fillRect(0, 0, 1, 1);
+      const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+      result += `rgba(${red}, ${green}, ${blue}, ${(alpha ?? 255) / 255})`;
+    }
+    cursor = end;
+    colorFunction.lastIndex = end;
+  }
+  return result ? result + value.slice(cursor) : value;
 }
 
 export async function downloadInvoicePdf(invoice: Invoice) {
@@ -473,28 +500,19 @@ export async function downloadInvoicePdf(invoice: Invoice) {
           const colorCanvas = clonedDocument.createElement("canvas");
           const context = colorCanvas.getContext("2d");
           if (!context) throw new Error("This browser could not prepare invoice colors for PDF export.");
-          const colorProperties = [
-            "color", "background-color", "border-top-color", "border-right-color",
-            "border-bottom-color", "border-left-color", "outline-color",
-            "text-decoration-color", "column-rule-color", "fill", "stroke",
-          ];
           const clonedPage = clonedDocument.querySelectorAll<HTMLElement>(".invoice-paper")[index];
           if (!clonedPage) throw new Error(`PDF page ${index + 1} could not be prepared.`);
           const nodes = [clonedPage, ...clonedPage.querySelectorAll<HTMLElement>("*")];
           for (const node of nodes) {
             const computed = clonedDocument.defaultView?.getComputedStyle(node);
             if (!computed) continue;
-            for (const property of colorProperties) {
+            for (let propertyIndex = 0; propertyIndex < computed.length; propertyIndex++) {
+              const property = computed.item(propertyIndex);
               const value = computed.getPropertyValue(property);
               if (!/(?:oklch|oklab|color-mix|color|lab|lch|hwb)\(/i.test(value)) continue;
-              context.clearRect(0, 0, 1, 1);
-              context.fillStyle = "#000000";
-              context.fillStyle = value;
-              context.fillRect(0, 0, 1, 1);
-              const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
-              node.style.setProperty(property, `rgba(${red}, ${green}, ${blue}, ${(alpha ?? 255) / 255})`, "important");
+              const compatible = resolveModernColors(value, context);
+              if (compatible !== value) node.style.setProperty(property, compatible, "important");
             }
-            node.style.setProperty("box-shadow", "none", "important");
           }
         },
       });

@@ -64,7 +64,28 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     },
     updateIssued(invoice) {
       const original = data.invoices.find(i => i.id === invoice.id); if (!original || original.status === 'Draft') return false;
-      return persist({ ...data, invoices: data.invoices.map(i => i.id === invoice.id ? { ...original, payments: invoice.payments, status: invoice.status, updatedAt: new Date().toISOString() } : i) });
+      const now = new Date().toISOString();
+      const comparable = (value: Invoice) => {
+        const { updatedAt: _updatedAt, revisions: _revisions, ...snapshot } = value;
+        return JSON.stringify(snapshot);
+      };
+      const changed = comparable(original) !== comparable(invoice);
+      const next: Invoice = {
+        ...invoice,
+        id: original.id,
+        number: original.number,
+        issueDate: original.issueDate,
+        issuedAt: original.issuedAt,
+        createdAt: original.createdAt,
+        status: invoice.status === 'Draft' ? original.status : invoice.status,
+        ...(changed || original.revisions
+          ? { revisions: changed
+              ? [...(original.revisions ?? []), { recordedAt: now, snapshot: JSON.stringify(original) }]
+              : original.revisions! }
+          : {}),
+        updatedAt: now,
+      };
+      return persist({ ...data, invoices: data.invoices.map(i => i.id === invoice.id ? next : i) });
     },
     saveClient(client) { return persist({ ...data, clients: [...data.clients.filter(c => c.id !== client.id), client] }); },
     deleteClient(id) { return persist({ ...data, clients: data.clients.filter(c => c.id !== id) }); },
