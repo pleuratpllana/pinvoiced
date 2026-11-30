@@ -646,7 +646,7 @@ export function issueErrors(invoice: Invoice): string[] {
   if (!invoice.client?.name || !invoice.client.address)
     errors.push("Select a client with a name and billing address.");
   if (
-    !invoice.number ||
+    !invoice.number.trim() ||
     !invoice.items.length ||
     !invoice.items.every(
       (i) =>

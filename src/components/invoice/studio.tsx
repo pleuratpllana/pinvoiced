@@ -47,6 +47,8 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const [clientOpen, setClientOpen] = useState(false);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
+  const [issuing, setIssuing] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [snapToGrid, setSnapToGrid] = useState(false);
   const [gridSpacing, setGridSpacing] = useState(8);
@@ -266,20 +268,29 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const lock = draft.status !== "Draft" && !editMode;
   const suggestion = taxSuggestion(draft.business, draft.client);
   const onIssue = () => {
+    if (issuing) return;
     const problems = issueErrors(draft);
     setErrors(problems);
     if (!problems.length) {
+      setIssuing(true);
       try {
         if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
         autoSaveTimer.current = null;
-        const persisted = issueInvoice(draft);
+        const issuedInvoice = { ...draft, status: "Sent" as const, issuedAt: new Date().toISOString() };
+        const persisted = issueInvoice(issuedInvoice);
         dirty.current = false;
-        setDraft({ ...draft, status: "Sent", issuedAt: new Date().toISOString() });
         if (persisted) toast.success("Invoice issued and saved");
-        else toast.error("Invoice updated in this session, but could not be saved.");
+        else {
+          setSaveState("error");
+          setErrors(["The invoice could not be saved. It remains a draft; check storage and try again."]);
+          toast.error("Invoice could not be issued because it was not saved.");
+        }
+        if (persisted) setDraft(issuedInvoice);
       } catch (e) {
         setErrors([e instanceof Error ? e.message : "Invoice could not be issued."]);
         toast.error(e instanceof Error ? e.message : "Invoice could not be issued.");
+      } finally {
+        setIssuing(false);
       }
     }
   };
@@ -338,9 +349,16 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           <Save />
           <span className="button-text">Save</span>
         </Button>
-        <Button variant="outline" onClick={() => void downloadInvoicePdf(draft).then(() => toast.success("PDF downloaded")).catch(() => toast.error("PDF could not be generated. Try Print / PDF."))}>
+        <Button variant="outline" disabled={downloadingPdf} onClick={() => {
+          if (downloadingPdf) return;
+          setDownloadingPdf(true);
+          void downloadInvoicePdf(draft)
+            .then(() => toast.success("Invoice PDF downloaded"))
+            .catch((error: unknown) => toast.error(error instanceof Error ? `PDF download failed: ${error.message}` : "PDF download failed. Please try again."))
+            .finally(() => setDownloadingPdf(false));
+        }}>
           <Download />
-          <span className="button-text">Download PDF</span>
+          <span className="button-text">{downloadingPdf ? "Preparing PDF…" : "Download PDF"}</span>
         </Button>
         <Button variant="outline" onClick={printInvoice}>
           <Printer />
@@ -369,9 +387,9 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           </Button>
         )}
         {draft.status === "Draft" && (
-          <Button onClick={onIssue}>
+          <Button onClick={onIssue} disabled={issuing}>
             <Send />
-            <span className="button-text">Issue invoice</span>
+            <span className="button-text">{issuing ? "Issuing…" : "Issue invoice"}</span>
           </Button>
         )}
       </div>
@@ -746,10 +764,13 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
               invoice={draft}
               onChanged={(next) => {
                 const persisted = updateIssued(next);
-                dirty.current = false;
-                setDraft(next);
-                if (persisted) toast.success("Payment recorded");
-                else toast.error("Payment could not be saved");
+                if (persisted) {
+                  dirty.current = false;
+                  setDraft(next);
+                  toast.success("Payment recorded");
+                } else {
+                  toast.error("Payment could not be saved. The invoice remains unchanged.");
+                }
               }}
             />
           )}

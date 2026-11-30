@@ -450,18 +450,58 @@ export async function downloadInvoicePdf(invoice: Invoice) {
       import("react-dom"),
     ]);
   const host = document.createElement("div");
-  host.style.cssText = "position:fixed;left:-10000px;top:0;z-index:-1;background:white";
+  host.className = "invoice-pdf-export-host";
+  host.style.cssText = "position:fixed;left:0;top:0;width:794px;z-index:-1;pointer-events:none;--ink:#1f1f1f;--paper:#ebeae5;--paper-white:#ffffff;--foreground:#1f1f1f;--background:#ffffff;--border:#d8d7d2;--selection:#5262a8";
   document.body.append(host);
   const root = createRoot(host);
   try {
     flushSync(() => root.render(<InvoiceDocument invoice={invoice} />));
     await document.fonts.ready;
-    await Promise.all([...host.querySelectorAll<HTMLImageElement>("img")].map((image) => image.decode().catch(() => undefined)));
+    await Promise.all([...host.querySelectorAll<HTMLImageElement>("img")].map(async (image) => {
+      await image.decode().catch(() => undefined);
+      if (!image.naturalWidth || !image.naturalHeight) throw new Error("A company logo could not be loaded. Check the logo and try again.");
+    }));
     const pages = [...host.querySelectorAll<HTMLElement>(".invoice-paper")];
     if (!pages.length) throw new Error("The invoice document is empty.");
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
     for (const [index, page] of pages.entries()) {
-      const canvas = await html2canvas(page, { scale: 2, backgroundColor: null, useCORS: true });
+      const canvas = await html2canvas(page, {
+        scale: 2,
+        backgroundColor: null,
+        useCORS: true,
+        logging: false,
+        onclone: (clonedDocument) => {
+          // html2canvas 1.x does not understand modern CSS colors. Convert the
+          // invoice's computed colors with the browser's own color parser.
+          const colorCanvas = clonedDocument.createElement("canvas");
+          const context = colorCanvas.getContext("2d");
+          if (!context) throw new Error("This browser could not prepare invoice colors for PDF export.");
+          const colorProperties = [
+            "color", "background-color", "border-top-color", "border-right-color",
+            "border-bottom-color", "border-left-color", "outline-color",
+            "text-decoration-color", "column-rule-color", "fill", "stroke",
+          ];
+          const clonedPage = clonedDocument.querySelectorAll<HTMLElement>(".invoice-paper")[index];
+          if (!clonedPage) throw new Error(`PDF page ${index + 1} could not be prepared.`);
+          const nodes = [clonedPage, ...clonedPage.querySelectorAll<HTMLElement>("*")];
+          for (const node of nodes) {
+            const computed = clonedDocument.defaultView?.getComputedStyle(node);
+            if (!computed) continue;
+            for (const property of colorProperties) {
+              const value = computed.getPropertyValue(property);
+              if (!/(?:oklch|oklab|color-mix|color|lab|lch|hwb)\(/i.test(value)) continue;
+              context.clearRect(0, 0, 1, 1);
+              context.fillStyle = "#000000";
+              context.fillStyle = value;
+              context.fillRect(0, 0, 1, 1);
+              const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+              node.style.setProperty(property, `rgba(${red}, ${green}, ${blue}, ${(alpha ?? 255) / 255})`, "important");
+            }
+            node.style.setProperty("box-shadow", "none", "important");
+          }
+        },
+      });
+      if (!canvas.width || !canvas.height) throw new Error(`PDF page ${index + 1} could not be rendered.`);
       if (index) pdf.addPage();
       pdf.addImage(canvas.toDataURL("image/jpeg", 0.94), "JPEG", 0, 0, 210, 297, undefined, "FAST");
     }

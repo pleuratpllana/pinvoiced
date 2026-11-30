@@ -225,16 +225,6 @@ export function SettingsPage() {
     }, 650);
     return () => window.clearTimeout(timeout);
   }, [business, data.business, ready, saveBusiness]);
-  const save = () => {
-    const persisted = saveBusiness(business);
-    setMessage(
-      persisted
-        ? "Business settings saved."
-        : "Settings could not be saved.",
-    );
-    if (persisted) toast.success("Settings saved");
-    else toast.error("Settings could not be saved");
-  };
   const uploadCompanyLogo = async (file?: File) => {
     if (!file) return;
     if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
@@ -506,7 +496,7 @@ export function SettingsPage() {
         <Field label="Default legal terms">
           <textarea value={business.legalTerms} onChange={(e) => setBusiness({ ...business, legalTerms: e.target.value })} placeholder="Optional service, delivery, or late-payment terms" />
         </Field>
-        <div className="settings-save-row"><Button onClick={save}>Save now</Button><span role="status">{saving ? "Saving changes…" : "Changes save automatically"}</span></div>
+        <div className="settings-save-row"><span role="status">{saving ? "Saving changes…" : "Changes save automatically"}</span></div>
       </section>
       <section className="settings-section">
         <h2>Data portability</h2>

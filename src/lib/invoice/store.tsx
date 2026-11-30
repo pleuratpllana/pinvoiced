@@ -49,7 +49,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       if (previous?.status !== 'Draft') throw new Error('This invoice has already been issued.');
       const errors = issueErrors(invoice);
       if (errors.length) throw new Error(errors.join(' '));
-      return persist({ ...data, invoices: data.invoices.map(i => i.id === invoice.id ? structuredClone({ ...invoice, status: 'Sent', issuedAt: new Date().toISOString(), updatedAt: new Date().toISOString() }) : i) });
+      const number = invoice.number.trim();
+      if (data.invoices.some(i => i.id !== invoice.id && i.number.trim().toLocaleLowerCase() === number.toLocaleLowerCase())) {
+        throw new Error(`Invoice number “${number}” is already in use. Choose a unique number before issuing.`);
+      }
+      const now = new Date().toISOString();
+      return persist({ ...data, invoices: data.invoices.map(i => i.id === invoice.id ? structuredClone({ ...invoice, number, status: 'Sent', issuedAt: invoice.issuedAt || now, updatedAt: now }) : i) });
     },
     updateIssued(invoice) {
       const original = data.invoices.find(i => i.id === invoice.id); if (!original || original.status === 'Draft') return false;
