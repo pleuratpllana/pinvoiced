@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { initialData, validBackup, type StudioData, type Invoice, updateDraft, createInvoice, type Client, type Template, type Business } from './model';
+import { initialData, validBackup, type StudioData, type Invoice, updateDraft, createInvoice, issueErrors, type Client, type Template, type Business } from './model';
 
 const STORAGE_KEY = 'personal-invoice-studio.v1';
 interface Store {
@@ -36,6 +36,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     issueInvoice(invoice) {
       const previous = data.invoices.find(i => i.id === invoice.id);
       if (previous?.status !== 'Draft') throw new Error('This invoice has already been issued.');
+      const errors = issueErrors(invoice);
+      if (errors.length) throw new Error(errors.join(' '));
       persist({ ...data, invoices: data.invoices.map(i => i.id === invoice.id ? structuredClone({ ...invoice, status: 'Sent', issuedAt: new Date().toISOString(), updatedAt: new Date().toISOString() }) : i) });
     },
     updateIssued(invoice) {

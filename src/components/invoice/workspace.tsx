@@ -2,7 +2,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { ArrowUpRight, Plus, ArrowRight, FileText, ChevronRight, Check, Sparkles, CircleArrowUp, CircleArrowDown, Clock3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useStudio } from '@/lib/invoice/store';
-import { calculate, createInvoice, displayDate, formatMoney, invoiceStatus, turnover } from '@/lib/invoice/model';
+import { calculate, createInvoice, displayDate, formatMoney, invoiceStatus, previewInvoice, turnover } from '@/lib/invoice/model';
 import { InvoiceDocument } from './document';
 export function Workspace() {
   const { data, ready, newInvoice } = useStudio(); const navigate = useNavigate();
@@ -11,7 +11,7 @@ export function Workspace() {
   const paid = issued.reduce((s,i) => s + calculate(i).paid * (i.currency === 'EUR' ? 1 : i.exchangeRate), 0);
   const outstanding = issued.reduce((s,i) => s + calculate(i).balance * (i.currency === 'EUR' ? 1 : i.exchangeRate), 0);
   const overdue = issued.filter(i => invoiceStatus(i) === 'Overdue').reduce((s,i) => s + calculate(i).balance * (i.currency === 'EUR' ? 1 : i.exchangeRate),0);
-  const annual = turnover(data.invoices); const preview = createInvoice({ ...data, business: { ...data.business, nextNumber: 1 } });
+  const annual = turnover(data.invoices); const preview = previewInvoice(data);
   preview.items = [{ id: 'preview', description: 'Website design & development', detail: 'Design, build, and the details in between.', quantity: 1, price: 0 }];
   return <main className="workspace page-content"><div className="page-title-row"><div><p className="eyebrow">{ready ? new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'YOUR PERSONAL STUDIO'}</p><h1>Your workspace<span className="heading-period">.</span></h1><p className="page-subtitle">Good work. Beautifully invoiced.</p></div><Button size="lg" onClick={create}><Plus />Create invoice<ArrowUpRight /></Button></div>
     <section className="workspace-metrics" aria-label="Invoice overview">{[{ label: 'Total received', amount: paid, icon: CircleArrowDown, detail: `${issued.filter(i => invoiceStatus(i) === 'Paid').length} paid invoices` }, { label: 'Outstanding', amount: outstanding, icon: CircleArrowUp, detail: `${issued.filter(i => calculate(i).balance > 0).length} awaiting payment` }, { label: 'Overdue', amount: overdue, icon: Clock3, detail: `${issued.filter(i => invoiceStatus(i) === 'Overdue').length} past their due date` }].map(m => <div className="metric" key={m.label}><div className="metric-label">{m.label}<m.icon size={17} /></div><strong>{formatMoney(m.amount)}</strong><span>{m.detail}</span></div>)}</section>

@@ -1,133 +1,555 @@
-import Decimal from 'decimal.js';
+import Decimal from "decimal.js";
 
-export type Currency = 'EUR' | 'USD' | 'GBP' | 'CHF';
-export type Treatment = 'standard' | 'reduced' | 'zero' | 'exempt' | 'outside' | 'reverse' | 'unregistered';
-export type Status = 'Draft' | 'Sent' | 'Partially Paid' | 'Paid' | 'Overdue' | 'Cancelled';
+export type Currency = "EUR" | "USD" | "GBP" | "CHF";
+export type Treatment =
+  "standard" | "reduced" | "zero" | "exempt" | "outside" | "reverse" | "unregistered";
+export type Status = "Draft" | "Sent" | "Partially Paid" | "Paid" | "Overdue" | "Cancelled";
 export interface Business {
-  name: string; address: string; email: string; phone: string; website: string; logo: string;
-  registrationNumber: string; fiscalNumber: string; vatNumber: string; vatRegistered: boolean;
-  vatDate: string; defaultTreatment: Treatment; pricesInclusive: boolean;
-  bankName: string; iban: string; swift: string; currency: Currency; prefix: string; nextNumber: number;
-  paymentTerms: number; notes: string; defaultTemplate: string;
+  name: string;
+  address: string;
+  email: string;
+  phone: string;
+  website: string;
+  logo: string;
+  registrationNumber: string;
+  fiscalNumber: string;
+  vatNumber: string;
+  vatRegistered: boolean;
+  vatDate: string;
+  defaultTreatment: Treatment;
+  pricesInclusive: boolean;
+  bankName: string;
+  iban: string;
+  swift: string;
+  currency: Currency;
+  prefix: string;
+  nextNumber: number;
+  paymentTerms: number;
+  notes: string;
+  defaultTemplate: string;
 }
 export interface Client {
-  id: string; name: string; company: string; email: string; address: string; country: string;
-  type: 'Business' | 'Individual'; taxId: string; currency: Currency; paymentTerms: number; notes: string;
+  id: string;
+  name: string;
+  company: string;
+  email: string;
+  address: string;
+  country: string;
+  type: "Business" | "Individual";
+  taxId: string;
+  currency: Currency;
+  paymentTerms: number;
+  notes: string;
 }
-export interface LineItem { id: string; description: string; detail: string; quantity: number; price: number }
-export interface Payment { id: string; amount: number; date: string; method: string; notes: string }
-export type ElementKind = 'business' | 'meta' | 'client' | 'heading' | 'services' | 'totals' | 'bank' | 'terms' | 'footer' | 'text' | 'divider' | 'logo' | 'spacer';
+export interface LineItem {
+  id: string;
+  description: string;
+  detail: string;
+  quantity: number;
+  price: number;
+}
+export interface Payment {
+  id: string;
+  amount: number;
+  date: string;
+  method: string;
+  notes: string;
+}
+export type ElementKind =
+  | "business"
+  | "meta"
+  | "client"
+  | "heading"
+  | "services"
+  | "totals"
+  | "bank"
+  | "terms"
+  | "footer"
+  | "text"
+  | "divider"
+  | "logo"
+  | "spacer";
 export interface Element {
-  id: string; kind: ElementKind; name: string; x: number; y: number; width: number; height: number;
-  text: string; fontSize: number; fontFamily: string; fontWeight: number; letterSpacing: number;
-  align: 'left' | 'center' | 'right'; color: string; background: string; padding: number;
-  hidden: boolean; locked: boolean;
+  id: string;
+  kind: ElementKind;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  text: string;
+  fontSize: number;
+  fontFamily: string;
+  fontWeight: number;
+  letterSpacing: number;
+  align: "left" | "center" | "right";
+  color: string;
+  background: string;
+  padding: number;
+  hidden: boolean;
+  locked: boolean;
 }
-export interface Template { id: string; name: string; description: string; elements: Element[]; paper: string }
+export interface Template {
+  id: string;
+  name: string;
+  description: string;
+  elements: Element[];
+  paper: string;
+}
 export interface Invoice {
-  id: string; name: string; number: string; issueDate: string; dueDate: string; client: Client | null;
-  currency: Currency; items: LineItem[]; discount: number; treatment: Treatment; pricesInclusive: boolean;
-  taxBasis: string; taxReviewed: boolean; qualifyingTurnover: boolean; exchangeRate: number;
-  notes: string; paymentInstructions: string; business: Business; elements: Element[]; paper: string;
-  status: 'Draft' | 'Sent' | 'Cancelled'; issuedAt: string; payments: Payment[]; createdAt: string; updatedAt: string;
+  id: string;
+  name: string;
+  number: string;
+  issueDate: string;
+  dueDate: string;
+  client: Client | null;
+  currency: Currency;
+  items: LineItem[];
+  discount: number;
+  treatment: Treatment;
+  pricesInclusive: boolean;
+  taxBasis: string;
+  taxReviewed: boolean;
+  qualifyingTurnover: boolean;
+  exchangeRate: number;
+  notes: string;
+  paymentInstructions: string;
+  business: Business;
+  elements: Element[];
+  paper: string;
+  status: "Draft" | "Sent" | "Cancelled";
+  issuedAt: string;
+  payments: Payment[];
+  createdAt: string;
+  updatedAt: string;
 }
-export interface StudioData { version: 1; business: Business; clients: Client[]; invoices: Invoice[]; templates: Template[] }
+export interface StudioData {
+  version: 1;
+  business: Business;
+  clients: Client[];
+  invoices: Invoice[];
+  templates: Template[];
+}
 export const VAT_THRESHOLD = 30000;
 export const treatments: Record<Treatment, string> = {
-  standard: 'Standard VAT · 18%', reduced: 'Reduced VAT · 8%', zero: 'Zero-rated · 0%',
-  exempt: 'VAT exempt', outside: 'Outside Kosovo VAT scope', reverse: 'Reverse charge', unregistered: 'Not VAT registered',
+  standard: "Standard VAT · 18%",
+  reduced: "Reduced VAT · 8%",
+  zero: "Zero-rated · 0%",
+  exempt: "VAT exempt",
+  outside: "Outside Kosovo VAT scope",
+  reverse: "Reverse charge",
+  unregistered: "Not VAT registered",
 };
-export const serviceSuggestions = ['Website design', 'UI/UX design', 'Frontend development', 'Website development', 'Landing page development', 'Website maintenance', 'Design systems', 'Custom development', 'Monthly retainer', 'Consulting'];
+export const serviceSuggestions = [
+  "Website design",
+  "UI/UX design",
+  "Frontend development",
+  "Website development",
+  "Landing page development",
+  "Website maintenance",
+  "Design systems",
+  "Custom development",
+  "Monthly retainer",
+  "Consulting",
+];
 export const emptyBusiness: Business = {
-  name: '', address: '', email: '', phone: '', website: '', logo: '', registrationNumber: '', fiscalNumber: '',
-  vatNumber: '', vatRegistered: false, vatDate: '', defaultTreatment: 'standard', pricesInclusive: false,
-  bankName: '', iban: '', swift: '', currency: 'EUR', prefix: 'INV-', nextNumber: 1, paymentTerms: 14,
-  notes: '', defaultTemplate: 'editorial',
+  name: "",
+  address: "",
+  email: "",
+  phone: "",
+  website: "",
+  logo: "",
+  registrationNumber: "",
+  fiscalNumber: "",
+  vatNumber: "",
+  vatRegistered: false,
+  vatDate: "",
+  defaultTreatment: "standard",
+  pricesInclusive: false,
+  bankName: "",
+  iban: "",
+  swift: "",
+  currency: "EUR",
+  prefix: "INV-",
+  nextNumber: 1,
+  paymentTerms: 14,
+  notes: "",
+  defaultTemplate: "editorial",
 };
-export const emptyClient: Omit<Client, 'id'> = { name: '', company: '', email: '', address: '', country: 'Kosovo', type: 'Business', taxId: '', currency: 'EUR', paymentTerms: 14, notes: '' };
+export const emptyClient: Omit<Client, "id"> = {
+  name: "",
+  company: "",
+  email: "",
+  address: "",
+  country: "Kosovo",
+  type: "Business",
+  taxId: "",
+  currency: "EUR",
+  paymentTerms: 14,
+  notes: "",
+};
 export const uid = () => crypto.randomUUID();
 export const today = () => new Date().toISOString().slice(0, 10);
-export function dueDate(date: string, days: number) { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
+export function dueDate(date: string, days: number) {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
 const money = (v: Decimal.Value) => new Decimal(v).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-export function calculate(invoice: Pick<Invoice, 'items' | 'discount' | 'treatment' | 'pricesInclusive' | 'business' | 'payments'>) {
-  const rate = invoice.business.vatRegistered ? invoice.treatment === 'standard' ? 18 : invoice.treatment === 'reduced' ? 8 : 0 : 0;
-  const grossLines = invoice.items.map(i => money(new Decimal(i.price).mul(i.quantity)));
+export function calculate(
+  invoice: Pick<
+    Invoice,
+    "items" | "discount" | "treatment" | "pricesInclusive" | "business" | "payments"
+  >,
+) {
+  const rate = invoice.business.vatRegistered
+    ? invoice.treatment === "standard"
+      ? 18
+      : invoice.treatment === "reduced"
+        ? 8
+        : 0
+    : 0;
+  const grossLines = invoice.items.map((i) =>
+    money(
+      new Decimal(Number.isFinite(i.price) ? i.price : 0).mul(
+        Number.isFinite(i.quantity) ? i.quantity : 0,
+      ),
+    ),
+  );
   const original = grossLines.reduce((a, b) => a.add(b), new Decimal(0));
-  const discount = money(original.mul(new Decimal(invoice.discount).div(100)));
+  const discountPercent = Math.min(
+    100,
+    Math.max(0, Number.isFinite(invoice.discount) ? invoice.discount : 0),
+  );
+  const discount = money(original.mul(new Decimal(discountPercent).div(100)));
   const discounted = money(original.sub(discount));
-  const net = rate && invoice.pricesInclusive ? money(discounted.div(new Decimal(1).add(new Decimal(rate).div(100)))) : discounted;
-  const vat = rate ? invoice.pricesInclusive ? money(discounted.sub(net)) : money(net.mul(rate).div(100)) : new Decimal(0);
+  const net =
+    rate && invoice.pricesInclusive
+      ? money(discounted.div(new Decimal(1).add(new Decimal(rate).div(100))))
+      : discounted;
+  const vat = rate
+    ? invoice.pricesInclusive
+      ? money(discounted.sub(net))
+      : money(net.mul(rate).div(100))
+    : new Decimal(0);
   const total = money(net.add(vat));
-  const paid = money(invoice.payments.reduce((a, p) => a.add(p.amount), new Decimal(0)));
-  return { subtotal: original.toNumber(), discount: discount.toNumber(), net: net.toNumber(), vat: vat.toNumber(), total: total.toNumber(), paid: paid.toNumber(), balance: Decimal.max(0, total.sub(paid)).toNumber(), rate, showVat: invoice.business.vatRegistered };
+  const paid = money(
+    invoice.payments.reduce(
+      (a, p) => a.add(Number.isFinite(p.amount) ? p.amount : 0),
+      new Decimal(0),
+    ),
+  );
+  return {
+    subtotal: original.toNumber(),
+    discount: discount.toNumber(),
+    net: net.toNumber(),
+    vat: vat.toNumber(),
+    total: total.toNumber(),
+    paid: paid.toNumber(),
+    balance: Decimal.max(0, total.sub(paid)).toNumber(),
+    rate,
+    showVat: invoice.business.vatRegistered,
+  };
 }
-export function formatMoney(amount: number, currency: Currency = 'EUR') { return new Intl.NumberFormat('en-IE', { style: 'currency', currency, minimumFractionDigits: 2 }).format(amount); }
-export function displayDate(date: string) { return date ? new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'; }
+export function formatMoney(amount: number, currency: Currency = "EUR") {
+  return new Intl.NumberFormat("en-IE", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+  }).format(amount);
+}
+export function displayDate(date: string) {
+  return date
+    ? new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : "—";
+}
 export function invoiceStatus(invoice: Invoice, now = today()): Status {
-  if (invoice.status === 'Draft' || invoice.status === 'Cancelled') return invoice.status;
+  if (invoice.status === "Draft" || invoice.status === "Cancelled") return invoice.status;
   const c = calculate(invoice);
-  if (c.balance === 0) return 'Paid';
-  if (invoice.dueDate < now) return 'Overdue';
-  if (c.paid > 0) return 'Partially Paid';
-  return 'Sent';
+  if (c.balance === 0) return "Paid";
+  if (invoice.dueDate < now) return "Overdue";
+  if (c.paid > 0) return "Partially Paid";
+  return "Sent";
 }
-export function taxSuggestion(business: Business, client: Client | null): { treatment: Treatment; review: boolean; reason: string } {
-  if (!business.vatRegistered) return { treatment: 'unregistered', review: false, reason: 'No VAT is charged because your business is not VAT registered.' };
-  if (!client || client.country.trim().toLowerCase() === 'kosovo') return { treatment: 'standard', review: false, reason: 'Ordinary domestic web design and development services: standard 18% VAT.' };
-  if (client.type === 'Business') return { treatment: 'outside', review: true, reason: 'International B2B service: suggested outside Kosovo VAT scope under the general place-of-supply rule. Verify business status, service exceptions, and any reverse-charge wording.' };
-  return { treatment: 'standard', review: true, reason: 'International individual: general B2C rules may apply, but electronically supplied services and other exceptions need review. Confirm the service and place of supply.' };
+export function taxSuggestion(
+  business: Business,
+  client: Client | null,
+): { treatment: Treatment; review: boolean; reason: string } {
+  if (!business.vatRegistered)
+    return {
+      treatment: "unregistered",
+      review: false,
+      reason: "No VAT is charged because your business is not VAT registered.",
+    };
+  if (!client || client.country.trim().toLowerCase() === "kosovo")
+    return {
+      treatment: "standard",
+      review: false,
+      reason: "Ordinary domestic web design and development services: standard 18% VAT.",
+    };
+  if (client.type === "Business")
+    return {
+      treatment: "outside",
+      review: true,
+      reason:
+        "International B2B service: suggested outside Kosovo VAT scope under the general place-of-supply rule. Verify business status, service exceptions, and any reverse-charge wording.",
+    };
+  return {
+    treatment: "standard",
+    review: true,
+    reason:
+      "International individual: general B2C rules may apply, but electronically supplied services and other exceptions need review. Confirm the service and place of supply.",
+  };
 }
 export function turnover(invoices: Invoice[], year = new Date().getFullYear()) {
-  const value = invoices.filter(i => i.status === 'Sent' && i.qualifyingTurnover && Number(i.issueDate.slice(0, 4)) === year)
-    .reduce((sum, i) => sum.add(new Decimal(calculate(i).net).mul(i.currency === 'EUR' ? 1 : i.exchangeRate)), new Decimal(0));
+  const value = invoices
+    .filter(
+      (i) =>
+        i.status === "Sent" && i.qualifyingTurnover && Number(i.issueDate.slice(0, 4)) === year,
+    )
+    .reduce(
+      (sum, i) =>
+        sum.add(new Decimal(calculate(i).net).mul(i.currency === "EUR" ? 1 : i.exchangeRate)),
+      new Decimal(0),
+    );
   const amount = money(value).toNumber();
-  return { amount, remaining: Math.max(0, VAT_THRESHOLD - amount), percent: amount / VAT_THRESHOLD * 100, exceeded: amount > VAT_THRESHOLD, approaching: amount >= VAT_THRESHOLD * .8 };
+  return {
+    amount,
+    remaining: Math.max(0, VAT_THRESHOLD - amount),
+    percent: (amount / VAT_THRESHOLD) * 100,
+    exceeded: amount > VAT_THRESHOLD,
+    approaching: amount >= VAT_THRESHOLD * 0.8,
+  };
 }
-function el(kind: ElementKind, name: string, x: number, y: number, width: number, height: number, text = '', fontSize = 12): Element {
-  return { id: kind, kind, name, x, y, width, height, text, fontSize, fontFamily: 'Geist', fontWeight: 400, letterSpacing: 0, align: 'left', color: 'ink', background: kind === 'business' ? 'ink' : 'transparent', padding: kind === 'business' ? 14 : 0, hidden: false, locked: false };
+function el(
+  kind: ElementKind,
+  name: string,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  text = "",
+  fontSize = 12,
+): Element {
+  return {
+    id: kind,
+    kind,
+    name,
+    x,
+    y,
+    width,
+    height,
+    text,
+    fontSize,
+    fontFamily: "Geist",
+    fontWeight: 400,
+    letterSpacing: 0,
+    align: "left",
+    color: "ink",
+    background: kind === "business" ? "ink" : "transparent",
+    padding: kind === "business" ? 14 : 0,
+    hidden: false,
+    locked: false,
+  };
 }
 export const editorialTemplate: Template = {
-  id: 'editorial', name: 'The Editorial', description: 'Quiet confidence. Precise by design.', paper: 'warm',
-  elements: [el('business', 'Business information', 32, 32, 178, 245), el('meta', 'Invoice details', 290, 32, 472, 58), el('client', 'Bill to', 290, 110, 310, 142), el('heading', 'Services heading', 32, 380, 730, 48, 'Services', 34), el('services', 'Line items', 32, 444, 730, 250), el('totals', 'Invoice totals', 470, 725, 292, 144), el('bank', 'Bank details', 32, 930, 335, 130), el('terms', 'Terms & notes', 425, 930, 337, 130), el('footer', 'Footer', 32, 1086, 730, 16)],
+  id: "editorial",
+  name: "The Editorial",
+  description: "Quiet confidence. Precise by design.",
+  paper: "warm",
+  elements: [
+    el("business", "Business information", 32, 32, 178, 245),
+    el("meta", "Invoice details", 290, 32, 472, 58),
+    el("client", "Bill to", 290, 110, 310, 142),
+    el("heading", "Services heading", 32, 380, 730, 48, "Services", 34),
+    el("services", "Line items", 32, 444, 730, 250),
+    el("totals", "Invoice totals", 470, 725, 292, 144),
+    el("bank", "Bank details", 32, 930, 335, 130),
+    el("terms", "Terms & notes", 425, 930, 337, 130),
+    el("footer", "Footer", 32, 1086, 730, 16),
+  ],
 };
-export function initialData(): StudioData { return { version: 1, business: { ...emptyBusiness }, clients: [], invoices: [], templates: [structuredClone(editorialTemplate)] }; }
+export function initialData(): StudioData {
+  return {
+    version: 1,
+    business: { ...emptyBusiness },
+    clients: [],
+    invoices: [],
+    templates: [structuredClone(editorialTemplate)],
+  };
+}
+export function previewInvoice(data: StudioData): Invoice {
+  const template =
+    data.templates.find((t) => t.id === data.business.defaultTemplate) ?? editorialTemplate;
+  return {
+    id: "template-preview",
+    name: "Preview",
+    number: "INV-0001",
+    issueDate: "",
+    dueDate: "",
+    client: null,
+    currency: data.business.currency,
+    items: [
+      { id: "preview-line", description: "Website design", detail: "", quantity: 1, price: 0 },
+    ],
+    discount: 0,
+    treatment: data.business.vatRegistered ? data.business.defaultTreatment : "unregistered",
+    pricesInclusive: data.business.pricesInclusive,
+    taxBasis: "",
+    taxReviewed: false,
+    qualifyingTurnover: false,
+    exchangeRate: 1,
+    notes: "",
+    paymentInstructions: data.business.notes,
+    business: structuredClone(data.business),
+    elements: structuredClone(template.elements),
+    paper: template.paper,
+    status: "Draft",
+    issuedAt: "",
+    payments: [],
+    createdAt: "",
+    updatedAt: "",
+  };
+}
 export function createInvoice(data: StudioData, base?: Invoice): Invoice {
-  const template = data.templates.find(t => t.id === data.business.defaultTemplate) ?? editorialTemplate;
+  const template =
+    data.templates.find((t) => t.id === data.business.defaultTemplate) ?? editorialTemplate;
   const date = today();
   return {
-    id: uid(), name: base ? `${base.name} · copy` : 'Untitled invoice', number: `${data.business.prefix}${String(data.business.nextNumber).padStart(4, '0')}`,
-    issueDate: date, dueDate: dueDate(date, data.business.paymentTerms), client: base?.client ? structuredClone(base.client) : null,
-    currency: base?.currency ?? data.business.currency, items: base ? structuredClone(base.items) : [{ id: uid(), description: 'Website design', detail: '', quantity: 1, price: 0 }],
-    discount: base?.discount ?? 0, treatment: data.business.vatRegistered ? data.business.defaultTreatment : 'unregistered', pricesInclusive: data.business.pricesInclusive,
-    taxBasis: '', taxReviewed: false, qualifyingTurnover: true, exchangeRate: 1, notes: base?.notes ?? '', paymentInstructions: base?.paymentInstructions ?? data.business.notes,
-    business: structuredClone(data.business), elements: structuredClone(base?.elements ?? template.elements), paper: base?.paper ?? template.paper,
-    status: 'Draft', issuedAt: '', payments: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    id: uid(),
+    name: base ? `${base.name} · copy` : "Untitled invoice",
+    number: `${data.business.prefix}${String(data.business.nextNumber).padStart(4, "0")}`,
+    issueDate: date,
+    dueDate: dueDate(date, data.business.paymentTerms),
+    client: base?.client ? structuredClone(base.client) : null,
+    currency: base?.currency ?? data.business.currency,
+    items: base
+      ? structuredClone(base.items)
+      : [{ id: uid(), description: "Website design", detail: "", quantity: 1, price: 0 }],
+    discount: base?.discount ?? 0,
+    treatment: data.business.vatRegistered ? data.business.defaultTreatment : "unregistered",
+    pricesInclusive: data.business.pricesInclusive,
+    taxBasis: "",
+    taxReviewed: false,
+    qualifyingTurnover: true,
+    exchangeRate: 1,
+    notes: base?.notes ?? "",
+    paymentInstructions: base?.paymentInstructions ?? data.business.notes,
+    business: structuredClone(data.business),
+    elements: structuredClone(base?.elements ?? template.elements),
+    paper: base?.paper ?? template.paper,
+    status: "Draft",
+    issuedAt: "",
+    payments: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   };
 }
 export function updateDraft(existing: Invoice, next: Invoice): Invoice {
-  if (existing.status !== 'Draft') throw new Error('Issued invoices cannot be edited. Create a new version instead.');
+  if (existing.status !== "Draft")
+    throw new Error("Issued invoices cannot be edited. Create a new version instead.");
   return { ...next, id: existing.id, updatedAt: new Date().toISOString() };
 }
 export function issueErrors(invoice: Invoice): string[] {
   const errors: string[] = [];
-  if (!invoice.business.name || !invoice.business.address || !invoice.business.email) errors.push('Add your business name, billing address, and email in Settings.');
-  if (!invoice.client?.name || !invoice.client.address) errors.push('Select a client with a name and billing address.');
-  if (!invoice.number || !invoice.items.length || !invoice.items.every(i => i.description.trim() && i.quantity > 0 && i.price >= 0)) errors.push('Check the invoice number, service descriptions, quantities, and prices.');
-  if (calculate(invoice).total <= 0) errors.push('Invoice total must be greater than zero.');
-  if (invoice.dueDate < invoice.issueDate) errors.push('Due date cannot be before the issue date.');
-  if (invoice.business.vatRegistered && (!invoice.business.vatNumber || !invoice.business.vatDate || invoice.issueDate < invoice.business.vatDate)) errors.push('Establish your VAT number and effective registration date before issuing a VAT invoice.');
+  if (!invoice.business.name || !invoice.business.address || !invoice.business.email)
+    errors.push("Add your business name, billing address, and email in Settings.");
+  if (!invoice.client?.name || !invoice.client.address)
+    errors.push("Select a client with a name and billing address.");
+  if (
+    !invoice.number ||
+    !invoice.items.length ||
+    !invoice.items.every(
+      (i) =>
+        i.description.trim() &&
+        Number.isFinite(i.quantity) &&
+        i.quantity > 0 &&
+        Number.isFinite(i.price) &&
+        i.price >= 0,
+    )
+  )
+    errors.push("Check the invoice number, service descriptions, quantities, and prices.");
+  if (!Number.isFinite(invoice.discount) || invoice.discount < 0 || invoice.discount > 100)
+    errors.push("Discount must be between 0% and 100%.");
+  if (calculate(invoice).total <= 0) errors.push("Invoice total must be greater than zero.");
+  if (invoice.dueDate < invoice.issueDate) errors.push("Due date cannot be before the issue date.");
+  if (
+    invoice.business.vatRegistered &&
+    (!invoice.business.vatNumber ||
+      !invoice.business.vatDate ||
+      invoice.issueDate < invoice.business.vatDate)
+  )
+    errors.push(
+      "Establish your VAT number and effective registration date before issuing a VAT invoice.",
+    );
+  if (invoice.business.vatRegistered && invoice.treatment === "unregistered")
+    errors.push(
+      "A VAT registered business cannot issue an invoice using the not registered treatment.",
+    );
   const suggestion = taxSuggestion(invoice.business, invoice.client);
-  if ((suggestion.review || !['standard', 'unregistered'].includes(invoice.treatment)) && (!invoice.taxReviewed || !invoice.taxBasis.trim())) errors.push('Confirm the tax review and record the legal basis for this treatment.');
-  if (invoice.currency !== 'EUR' && (!invoice.taxReviewed || !invoice.taxBasis.trim() || invoice.exchangeRate <= 0)) errors.push('Confirm the EUR exchange rate and record your currency/tax review; Kosovo taxable amounts and VAT must be expressed in EUR.');
+  if (
+    (suggestion.review || !["standard", "unregistered"].includes(invoice.treatment)) &&
+    (!invoice.taxReviewed || !invoice.taxBasis.trim())
+  )
+    errors.push("Confirm the tax review and record the legal basis for this treatment.");
+  if (
+    invoice.currency !== "EUR" &&
+    (!invoice.taxReviewed ||
+      !invoice.taxBasis.trim() ||
+      !Number.isFinite(invoice.exchangeRate) ||
+      invoice.exchangeRate <= 0)
+  )
+    errors.push(
+      "Confirm the EUR exchange rate and record your currency/tax review; Kosovo taxable amounts and VAT must be expressed in EUR.",
+    );
   return errors;
 }
 export function addPayment(invoice: Invoice, payment: Payment): Invoice {
-  if (invoice.status !== 'Sent') throw new Error('Only issued invoices can receive payments.');
-  if (!Number.isFinite(payment.amount) || payment.amount <= 0 || payment.amount > calculate(invoice).balance) throw new Error('Payment must be positive and cannot exceed the remaining balance.');
-  return { ...invoice, payments: [...invoice.payments, payment], updatedAt: new Date().toISOString() };
+  if (invoice.status !== "Sent") throw new Error("Only issued invoices can receive payments.");
+  if (
+    !Number.isFinite(payment.amount) ||
+    payment.amount <= 0 ||
+    money(payment.amount).gt(calculate(invoice).balance)
+  )
+    throw new Error("Payment must be positive and cannot exceed the remaining balance.");
+  return {
+    ...invoice,
+    payments: [...invoice.payments, payment],
+    updatedAt: new Date().toISOString(),
+  };
 }
 export function validBackup(raw: unknown): raw is StudioData {
-  if (!raw || typeof raw !== 'object') return false;
+  if (!raw || typeof raw !== "object") return false;
   const r = raw as Record<string, unknown>;
-  return r['version'] === 1 && !!r['business'] && typeof r['business'] === 'object' && Array.isArray(r['clients']) && Array.isArray(r['invoices']) && Array.isArray(r['templates']);
+  const object = (value: unknown): value is Record<string, unknown> =>
+    !!value && typeof value === "object" && !Array.isArray(value);
+  const has = (value: unknown, fields: string[]) =>
+    object(value) && fields.every((field) => field in value);
+  if (
+    r["version"] !== 1 ||
+    !has(r["business"], ["name", "currency", "vatRegistered", "nextNumber"]) ||
+    !Array.isArray(r["clients"]) ||
+    !Array.isArray(r["invoices"]) ||
+    !Array.isArray(r["templates"])
+  )
+    return false;
+  if (!r["clients"].every((c) => has(c, ["id", "name", "country", "currency"]))) return false;
+  if (
+    !r["templates"].every(
+      (t) => has(t, ["id", "name", "elements", "paper"]) && Array.isArray(t["elements"]),
+    )
+  )
+    return false;
+  return r["invoices"].every(
+    (i) =>
+      has(i, ["id", "number", "status", "items", "payments", "business", "elements", "currency"]) &&
+      Array.isArray(i["items"]) &&
+      Array.isArray(i["payments"]) &&
+      Array.isArray(i["elements"]) &&
+      has(i["business"], ["name", "currency", "vatRegistered"]),
+  );
 }

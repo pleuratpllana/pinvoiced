@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import {
+  addPayment,
+  calculate,
+  createInvoice,
+  initialData,
+  invoiceStatus,
+  issueErrors,
+  taxSuggestion,
+  turnover,
+  validBackup,
+} from "@/lib/invoice/model";
+
+function invoice(overrides: Record<string, unknown> = {}) {
+  const data = initialData();
+  const value = createInvoice(data);
+  return {
+    ...value,
+    business: {
+      ...value.business,
+      name: "Studio",
+      address: "Pristina",
+      email: "a@example.test",
+      vatRegistered: true,
+      vatNumber: "VAT1",
+      vatDate: "2020-01-01",
+    },
+    client: {
+      id: "c1",
+      name: "Client",
+      company: "",
+      email: "",
+      address: "Pristina",
+      country: "Kosovo",
+      type: "Business" as const,
+      taxId: "",
+      currency: "EUR" as const,
+      paymentTerms: 14,
+      notes: "",
+    },
+    items: [{ id: "l1", description: "Design", detail: "", quantity: 1, price: 100 }],
+    treatment: "standard" as const,
+    status: "Sent" as const,
+    ...overrides,
+  };
+}
+
+describe("invoice model", () => {
+  it("calculates exclusive and inclusive Kosovo VAT with half-up rounding", () => {
+    expect(
+      calculate(
+        invoice({ items: [{ id: "1", description: "A", detail: "", quantity: 1, price: 100 }] }),
+      ).total,
+    ).toBe(118);
+    const inclusive = invoice({
+      pricesInclusive: true,
+      items: [{ id: "l1", description: "Design", detail: "", quantity: 1, price: 118 }],
+    });
+    expect(calculate(inclusive)).toMatchObject({ net: 100, vat: 18, total: 118 });
+    expect(
+      calculate(
+        invoice({
+          treatment: "reduced",
+          items: [{ id: "1", description: "A", detail: "", quantity: 1, price: 10 }],
+        }),
+      ).vat,
+    ).toBe(0.8);
+  });
+  it("applies discounts before VAT and prevents invalid discount totals", () => {
+    expect(
+      calculate(
+        invoice({
+          discount: 10,
+          items: [{ id: "1", description: "A", detail: "", quantity: 1, price: 100 }],
+        }),
+      ),
+    ).toMatchObject({ discount: 10, net: 90, vat: 16.2, total: 106.2 });
+    expect(calculate(invoice({ discount: 150 })).total).toBe(0);
+    expect(issueErrors(invoice({ discount: 150 }))).toContain(
+      "Discount must be between 0% and 100%.",
+    );
+  });
+  it("tracks payments and derives invoice status", () => {
+    const sent = invoice();
+    const partlyPaid = addPayment(sent, {
+      id: "p1",
+      amount: 50,
+      date: "2026-01-01",
+      method: "Transfer",
+      notes: "",
+    });
+    expect(calculate(partlyPaid).balance).toBe(68);
+    expect(invoiceStatus(partlyPaid, "2026-01-02")).toBe("Partially Paid");
+    expect(() =>
+      addPayment(partlyPaid, {
+        id: "p2",
+        amount: 69,
+        date: "2026-01-02",
+        method: "Cash",
+        notes: "",
+      }),
+    ).toThrow();
+  });
+  it("suggests review for international B2B and totals qualifying yearly turnover in EUR", () => {
+    const sample = invoice({ issueDate: "2026-03-10", currency: "USD", exchangeRate: 1.1 });
+    const client = { ...sample.client!, country: "Germany" };
+    expect(taxSuggestion(sample.business, client).review).toBe(true);
+    expect(turnover([sample], 2026).amount).toBeCloseTo(110);
+  });
+  it("accepts a valid backup and rejects malformed nested records", () => {
+    expect(validBackup(initialData())).toBe(true);
+    expect(validBackup({ ...initialData(), invoices: [{ id: "bad" }] })).toBe(false);
+  });
+});
