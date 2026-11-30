@@ -224,8 +224,13 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .tax-summary-total > strong { font-size:16px; font-weight:550; font-variant-numeric:tabular-nums; }
 .tax-summary-total > span:last-child { width:100%; text-align:right; color:var(--muted-foreground); font-size:10px; }
 @media(max-width:680px) { .tax-quarter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.tax-quarter:nth-child(2) { border-right:0; }.tax-quarter:nth-child(-n+2) { border-bottom:1px solid var(--border); }.tax-summary { padding:14px; }.tax-separate-label { display:none; } }
+.record-actions-trigger { width:30px; height:30px; flex:0 0 30px; color:var(--muted-foreground); }.record-actions-trigger:hover,.record-actions-trigger[data-state=open] { color:var(--foreground); background:var(--muted); }.record-actions-menu { min-width:164px; padding:5px; }.record-actions-menu [role=menuitem] { min-height:34px; font-size:11px; }.record-action-destructive { color:var(--destructive); }.record-action-destructive:focus { color:var(--destructive)!important; }
+.template-card-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }.template-card-heading h2 { min-width:0; }.template-card-heading .record-actions-trigger { margin:-6px -8px -6px 0; }
+.recent-invoice-link { display:flex; align-items:center; flex:1; min-width:0; gap:12px; color:inherit; }.recent-invoice-link > strong { min-width:85px; text-align:right; font-weight:500; }.recent-invoice-link > .status { flex:0 0 auto; }.recent-invoice .record-actions-trigger { margin-left:2px; }
+.studio-start-invoice-row { display:flex; align-items:center; width:100%; border-bottom:1px solid var(--border); }.studio-start .studio-start-invoice-open { display:flex; justify-content:space-between; flex:1; min-width:0; height:auto; padding:13px 10px; text-align:left; background:transparent; }.studio-start-invoice-open > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.studio-start-invoice-open > span:last-child { color:var(--muted-foreground); font-size:10px; }.studio-start-invoice-row .record-actions-trigger { margin-right:7px; }
 .document-business { padding-top:14px; box-sizing:border-box; height:217px; }
 .document-business > .document-section-heading { margin-bottom:2px; }
+.document-issuer-tools { min-height:23px; }
 .document-business-fields { min-height:0; overflow:visible; font-size:9px; line-height:1.3; }
 .document-section-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
 .document-section-heading h2 { font-size:9px; font-weight:600; letter-spacing:.1em; }

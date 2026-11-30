@@ -5,6 +5,7 @@ import {
   createInvoice,
   DEFAULT_ISSUER_FIELDS,
   DEFAULT_RECIPIENT_FIELDS,
+  normalizeIssuerLogoPosition,
   initialData,
   invoiceStatus,
   issueErrors,
@@ -61,8 +62,20 @@ describe("invoice model", () => {
     expect(draft.terms).toEqual([]);
     expect(draft.elements.some((element) => element.kind === "logo")).toBe(true);
     expect(draft.business.logo).toBe(data.business.logo);
+    const issuer = draft.elements.find((element) => element.kind === "business")!;
+    const logo = draft.elements.find((element) => element.kind === "logo")!;
+    expect(logo).toMatchObject({ x: issuer.x + 14, y: issuer.y + 14 });
     draft.business.logo = "";
     expect(data.business.logo).toBe("data:image/png;base64,logo");
+  });
+  it("moves the old default logo into the upper-left slot while preserving custom placement", () => {
+    const elements = createInvoice(initialData()).elements;
+    const issuer = elements.find((element) => element.kind === "business")!;
+    const logo = elements.find((element) => element.kind === "logo")!;
+    logo.y = issuer.y + 38;
+    expect(normalizeIssuerLogoPosition(elements).find((element) => element.kind === "logo")?.y).toBe(issuer.y + 14);
+    logo.x += 20;
+    expect(normalizeIssuerLogoPosition(elements).find((element) => element.kind === "logo")?.x).toBe(logo.x);
   });
   it("copies the selected Payoneer profile onto an invoice without changing business defaults", () => {
     const data = initialData();

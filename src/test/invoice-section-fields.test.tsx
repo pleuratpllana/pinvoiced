@@ -4,13 +4,13 @@ import { ElementContent } from "@/components/invoice/document";
 import { createInvoice, initialData } from "@/lib/invoice/model";
 
 describe("invoice party sections", () => {
-  it("shows BILL TO defaults and lets the user remove and reorder fields for this invoice", () => {
+  it("shows To with the default fields and lets the user remove and reorder fields for this invoice", () => {
     const invoice = createInvoice(initialData());
     const change = vi.fn();
     const section = invoice.elements.find((element) => element.kind === "client")!;
     render(<ElementContent element={section} invoice={invoice} editable onRecipientFieldsChange={change} />);
 
-    expect(screen.getByRole("heading", { name: "BILL TO" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "To" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit Company name" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit Website URL" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit Email address" })).toBeInTheDocument();
@@ -29,7 +29,8 @@ describe("invoice party sections", () => {
     const section = invoice.elements.find((element) => element.kind === "business")!;
     render(<ElementContent element={section} invoice={invoice} editable onIssuerFieldsChange={change} />);
 
-    expect(screen.getByRole("heading", { name: "ISSUER" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "ISSUER" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Add issuer field" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove logo field" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Move logo field down" }));
     expect(change).toHaveBeenCalledWith(["name", "logo", "website", "email", "phone", "address"]);

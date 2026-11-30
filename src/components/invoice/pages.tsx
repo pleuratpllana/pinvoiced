@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Download, FileText, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Check, Copy, Download, FileText, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ClientDialog } from "./client-dialog";
 import { InvoiceDocument } from "./document";
 import { PaymentMethodDialog } from "./payment-method-dialog";
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
+import { RecordActionsMenu } from "./record-actions-menu";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
 import {
@@ -20,12 +21,13 @@ import {
   type Client,
   type Business,
   type Invoice,
+  type Template,
 } from "@/lib/invoice/model";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export function InvoicesPage() {
-  const { data, newInvoice, deleteInvoices } = useStudio();
+  const { data, newInvoice, duplicateInvoice, deleteInvoices } = useStudio();
   const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -43,6 +45,12 @@ export function InvoicesPage() {
     setSelectedIds(current => current.filter(id => !deleteTarget.ids.includes(id)));
     setDeleteTarget(null);
     return true;
+  };
+  const duplicate = (id: string) => {
+    const copy = duplicateInvoice(id);
+    if (!copy) { toast.error("Invoice could not be duplicated. Check available storage."); return; }
+    toast.success(`Draft ${copy.number} created`);
+    void navigate({ to: "/studio", search: { invoice: copy.id } });
   };
   return (
     <main className="page-content">
@@ -84,7 +92,11 @@ export function InvoicesPage() {
                   <td>{i.client?.company || i.client?.name || "—"}</td>
                   <td><span className={`status status-${invoiceStatus(i).toLowerCase()}`}>{invoiceStatus(i)}</span></td>
                   <td className="amount-cell">{formatMoney(calculate(i).total, i.currency)}</td>
-                  <td><div className="row-actions"><Button asChild variant="ghost" size="icon"><Link to="/invoices/$invoiceId/edit" params={{ invoiceId: i.id }} aria-label={`Edit invoice ${i.number}`} title="Edit invoice"><Pencil size={15} /></Link></Button><Button variant="ghost" size="icon" aria-label={`Delete invoice ${i.number}`} title="Delete invoice" onClick={() => setDeleteTarget({ ids: [i.id], label: `${i.number} · ${i.name}` })}><Trash2 size={15} /></Button></div></td>
+                  <td><div className="row-actions"><RecordActionsMenu label={`invoice ${i.number}`} actions={[
+                    { label: "Edit", icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } }); } },
+                    { label: "Duplicate", icon: <Copy size={15} />, onSelect: () => duplicate(i.id) },
+                    { label: "Delete", icon: <Trash2 size={15} />, destructive: true, onSelect: () => setDeleteTarget({ ids: [i.id], label: `${i.number} · ${i.name}` }) },
+                  ]} /></div></td>
                 </tr>
               ))}
             </tbody>
@@ -100,6 +112,7 @@ export function InvoicesPage() {
 }
 export function ClientsPage() {
   const { data, deleteClient } = useStudio();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
   const removeClient = () => {
@@ -146,10 +159,10 @@ export function ClientsPage() {
                   </td>
                   <td>{c.email || "—"}</td>
                   <td>{c.country}</td>
-                  <td><div className="row-actions">
-                    <Button asChild variant="ghost" size="icon"><Link to="/clients/$clientId/edit" params={{ clientId: c.id }} aria-label={`Edit ${c.company || c.name}`} title="Edit client"><Pencil size={15} /></Link></Button>
-                    <Button variant="ghost" size="icon" aria-label={`Delete ${c.company || c.name}`} title="Delete client" onClick={() => setDeleteTarget(c)}><Trash2 size={15} /></Button>
-                  </div>
+                  <td><div className="row-actions"><RecordActionsMenu label={`client ${c.company || c.name}`} actions={[
+                    { label: "Edit", icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: "/clients/$clientId/edit", params: { clientId: c.id } }); } },
+                    { label: "Delete", icon: <Trash2 size={15} />, destructive: true, onSelect: () => setDeleteTarget(c) },
+                  ]} /></div>
                   </td>
                 </tr>
               ))}
@@ -165,7 +178,16 @@ export function ClientsPage() {
   );
 }
 export function TemplatesPage() {
-  const { data } = useStudio();
+  const { data, saveBusiness, deleteTemplate } = useStudio();
+  const [deleteTarget, setDeleteTarget] = useState<Template | null>(null);
+  const removeTemplate = () => {
+    if (!deleteTarget) return false;
+    const removed = deleteTemplate(deleteTarget.id);
+    if (!removed) { toast.error("Template could not be deleted. Check available storage."); return false; }
+    toast.success("Template deleted");
+    setDeleteTarget(null);
+    return true;
+  };
   return (
     <main className="page-content">
       <header className="page-title-row">
@@ -195,7 +217,13 @@ export function TemplatesPage() {
                 </div>
               </div>
               <div className="template-card-info">
-                <h2>{t.name}</h2>
+                <div className="template-card-heading"><h2>{t.name}</h2><RecordActionsMenu label={`template ${t.name}`} actions={[
+                  ...(t.id !== data.business.defaultTemplate ? [{ label: "Set as default", icon: <Check size={15} />, onSelect: () => {
+                    if (saveBusiness({ ...data.business, defaultTemplate: t.id })) toast.success(`${t.name} set as the default template`);
+                    else toast.error("Default template could not be saved");
+                  } }] : []),
+                  ...(t.id !== data.business.defaultTemplate && data.templates.length > 1 ? [{ label: "Delete", icon: <Trash2 size={15} />, destructive: true, onSelect: () => setDeleteTarget(t) }] : []),
+                ]} /></div>
                 <p>{t.description}</p>
                 <span className="small-tag">
                   {t.id === data.business.defaultTemplate ? "DEFAULT" : "TEMPLATE"}
@@ -205,6 +233,7 @@ export function TemplatesPage() {
           );
         })}
       </div>
+      <ConfirmDeleteDialog open={deleteTarget !== null} onOpenChange={open => { if (!open) setDeleteTarget(null); }} title="Delete this template?" description="This removes the template from your saved styles. Existing invoices keep their current layout." itemName={deleteTarget?.name} deleteLabel="Delete template" onConfirm={removeTemplate} />
     </main>
   );
 }

@@ -36,5 +36,11 @@ describe("invoice issuing", () => {
     act(() => { expect(store.saveInvoice(duplicateReady)).toBe(true); });
     expect(() => store.issueInvoice(duplicateReady)).toThrow("already in use");
     expect(store.data.invoices.find(invoice => invoice.id === secondReady.id)?.status).toBe("Draft");
+
+    let copy!: ReturnType<typeof store.duplicateInvoice>;
+    act(() => { copy = store.duplicateInvoice(first.id); });
+    expect(copy).toMatchObject({ status: "Draft", client: firstReady.client, items: firstReady.items, payments: [] });
+    expect(copy?.id).not.toBe(first.id);
+    expect(copy?.number).not.toBe(first.number);
   });
 });

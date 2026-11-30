@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChoiceField, Field, NumberField } from "./fields";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 export function ClientEditPage({ clientId }: { clientId: string }) {
   const { data, ready, saveClient, storageError } = useStudio();
+  const navigate = useNavigate();
   const client = data.clients.find(item => item.id === clientId);
   const [draft, setDraft] = useState<Client | null>(client ? { ...client } : null);
   useEffect(() => setDraft(client ? { ...client } : null), [client]);
@@ -18,7 +19,10 @@ export function ClientEditPage({ clientId }: { clientId: string }) {
   const save = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (storageError) { toast.error("Client changes could not be saved because storage is unavailable."); return; }
-    if (saveClient(draft)) toast.success("Client profile saved");
+    if (saveClient(draft)) {
+      toast.success("Client profile saved");
+      void navigate({ to: "/clients" });
+    }
     else toast.error("Client profile could not be saved");
   };
   return <main className="page-content client-edit-page">

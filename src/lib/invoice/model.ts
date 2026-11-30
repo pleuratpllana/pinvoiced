@@ -529,7 +529,7 @@ export const editorialTemplate: Template = {
 export const DEFAULT_ISSUER_FIELDS: IssuerField[] = ["logo", "name", "website", "email", "phone", "address"];
 export const DEFAULT_RECIPIENT_FIELDS: RecipientField[] = ["company", "website", "email", "phone", "address"];
 function withCompanyLogoElement(elements: Element[]): Element[] {
-  if (elements.some((element) => element.kind === "logo")) return structuredClone(elements);
+  if (elements.some((element) => element.kind === "logo")) return normalizeIssuerLogoPosition(elements);
   const issuer = elements.find((element) => element.kind === "business");
   return [
     ...structuredClone(elements),
@@ -537,11 +537,22 @@ function withCompanyLogoElement(elements: Element[]): Element[] {
       "logo",
       "Company logo",
       (issuer?.x ?? 32) + 14,
-      (issuer?.y ?? 32) + 38,
+      (issuer?.y ?? 32) + 14,
       Math.min(140, (issuer?.width ?? 178) - 28),
       46,
     ),
   ];
+}
+export function normalizeIssuerLogoPosition(elements: Element[]): Element[] {
+  const next = structuredClone(elements);
+  const issuer = next.find((element) => element.kind === "business");
+  const logo = next.find((element) => element.kind === "logo");
+  // Older defaults reserved a heading above the logo. Move only that original
+  // default placement; deliberately positioned logos remain user-controlled.
+  if (issuer && logo && logo.x === issuer.x + 14 && logo.y === issuer.y + 38) {
+    logo.y = issuer.y + 14;
+  }
+  return next;
 }
 export function initialData(): StudioData {
   return {

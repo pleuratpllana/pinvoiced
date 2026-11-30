@@ -129,6 +129,7 @@ export function ElementContent({
   switch (el.kind) {
     case "business": {
       const fields = invoice.issuerFields ?? DEFAULT_ISSUER_FIELDS;
+      const displayFields: IssuerField[] = fields.includes("logo") ? ["logo", ...fields.filter((key) => key !== "logo")] : fields;
       const definitions: Record<IssuerField, { label: string; value: string; type: "text" | "email" | "url" | "tel" | "multiline" }> = {
         logo: { label: "Company logo", value: b.logo, type: "url" },
         name: { label: "Company name", value: b.name, type: "text" },
@@ -143,9 +144,10 @@ export function ElementContent({
       const compactLabels: Partial<Record<IssuerField, string>> = { website: "W", email: "E", phone: "P", address: "A", registrationNumber: "FBN", fiscalNumber: "Fiscal", vatNumber: "VAT" };
       return (
         <div className="document-business">
-          <div className="document-section-heading"><h2>ISSUER</h2>{addFieldSelect("issuer", fields, [{ key: "logo", label: "Company logo" }, ...Object.entries(definitions).map(([key, value]) => ({ key: key as IssuerField, label: value.label }))], onIssuerFieldsChange ?? (() => {}))}</div>
+          {editable && <div className="document-section-heading document-issuer-tools">{addFieldSelect("issuer", fields, [{ key: "logo", label: "Company logo" }, ...Object.entries(definitions).map(([key, value]) => ({ key: key as IssuerField, label: value.label }))], onIssuerFieldsChange ?? (() => {}))}</div>}
           <div className="document-business-fields">
-            {fields.map((key, index) => {
+            {displayFields.map((key) => {
+              const index = fields.indexOf(key);
               if (key === "logo") return <div className="invoice-logo-slot" key={key} aria-label="Company logo">{fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}</div>;
               const definition = definitions[key];
               return <div className={`invoice-data-row ${key === "name" ? "issuer-company-name" : ""}`} key={key}>
@@ -193,10 +195,6 @@ export function ElementContent({
               )}
             </strong>
           </div>
-          <div>
-            <span>Payment terms</span>
-            <strong>{field("invoice.paymentTerms", "Payment terms in days", String(invoice.paymentTerms), "number", "14 days", `${invoice.paymentTerms} days`)}</strong>
-          </div>
           <h1>Invoice</h1>
         </div>
       );
@@ -216,7 +214,7 @@ export function ElementContent({
       const choices = Object.entries(definitions).map(([key, value]) => ({ key: key as RecipientField, label: value.label }));
       return (
         <div className="document-client">
-          <div className="document-section-heading"><h2>BILL TO</h2>{addFieldSelect("recipient", fields, choices, onRecipientFieldsChange ?? (() => {}))}</div>
+          <div className="document-section-heading"><h2>To</h2>{addFieldSelect("recipient", fields, choices, onRecipientFieldsChange ?? (() => {}))}</div>
           {fields.map((key, index) => {
             const definition = definitions[key];
             return <div className="invoice-data-row" key={key}>
@@ -321,8 +319,8 @@ export function ElementContent({
       }
     case "bank": {
       const hasPaymentProfile = invoice.paymentMethod === "payoneer"
-        ? Boolean(b.payoneerEmail || b.payoneerCustomerId || invoice.paymentInstructions)
-        : Boolean(b.bankName || b.iban || b.swift || invoice.paymentInstructions);
+        ? Boolean(b.payoneerEmail || b.payoneerCustomerId)
+        : Boolean(b.bankName || b.iban || b.swift);
       if (!editable && !hasPaymentProfile) return null;
       return (
         <div className="document-bank">
@@ -348,7 +346,6 @@ export function ElementContent({
               </div>
             ) : null;
           })}
-          {(invoice.paymentInstructions || editable) && <div className="document-payment-instructions"><span>Payment instructions</span><strong>{field("invoice.paymentInstructions", "Payment instructions", invoice.paymentInstructions, "multiline", "Add payment instructions")}</strong></div>}
         </div>
       );
     }

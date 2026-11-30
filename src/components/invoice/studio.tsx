@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Download, Plus, Printer, Save, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, Pencil, Plus, Printer, Save, Send, Trash2 } from "lucide-react";
 import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ClientDialog } from "./client-dialog";
 import { PaymentMethodDialog } from "./payment-method-dialog";
+import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
+import { RecordActionsMenu } from "./record-actions-menu";
 import { downloadInvoicePdf, ElementContent, elementStyle, InvoiceDocument, pageItems, printInvoice, PAGE_HEIGHT, PAGE_WIDTH } from "./document";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
@@ -36,6 +38,8 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     ready,
     storageError,
     newInvoice,
+    duplicateInvoice,
+    deleteInvoice,
     saveInvoice,
     issueInvoice,
     updateIssued,
@@ -50,6 +54,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const [issuing, setIssuing] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
   const [snapToGrid, setSnapToGrid] = useState(false);
   const [gridSpacing, setGridSpacing] = useState(8);
   const [dragFeedback, setDragFeedback] = useState<{ id: string; x: number; y: number; vertical: number[]; horizontal: number[] } | null>(null);
@@ -88,6 +93,19 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   useEffect(() => {
     if (storageError) setSaveState("error");
   }, [storageError]);
+  const duplicate = (id: string) => {
+    const copy = duplicateInvoice(id);
+    if (!copy) { toast.error("Invoice could not be duplicated. Check available storage."); return; }
+    toast.success(`Draft ${copy.number} created`);
+    void navigate({ to: "/studio", search: { invoice: copy.id } });
+  };
+  const removeInvoice = () => {
+    if (!deleteTarget) return false;
+    if (!deleteInvoice(deleteTarget.id)) { toast.error("Invoice could not be deleted. Check available storage."); return false; }
+    toast.success("Invoice deleted");
+    setDeleteTarget(null);
+    return true;
+  };
   if (!ready)
     return (
       <main className="page-content">
@@ -115,19 +133,21 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
         {data.invoices.length > 0 && (
           <div className="recent-list">
             {data.invoices.slice(0, 10).map((i) => (
-              <button
-                key={i.id}
-                className="recent-invoice"
-                onClick={() => void navigate({ to: "/studio", search: { invoice: i.id } })}
-              >
-                <span>
-                  {i.number} · {i.client?.name || "No client"}
-                </span>
-                <span>{i.status}</span>
-              </button>
+              <div className="studio-start-invoice-row" key={i.id}>
+                <Button variant="ghost" className="studio-start-invoice-open" onClick={() => void navigate({ to: "/studio", search: { invoice: i.id } })}>
+                  <span>{i.number} · {i.client?.name || "No client"}</span>
+                  <span>{invoiceStatus(i)}</span>
+                </Button>
+                <RecordActionsMenu label={`invoice ${i.number}`} actions={[
+                  { label: "Edit", icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } }); } },
+                  { label: "Duplicate", icon: <Copy size={15} />, onSelect: () => duplicate(i.id) },
+                  { label: "Delete", icon: <Trash2 size={15} />, destructive: true, onSelect: () => setDeleteTarget(i) },
+                ]} />
+              </div>
             ))}
           </div>
         )}
+        <ConfirmDeleteDialog open={deleteTarget !== null} onOpenChange={open => { if (!open) setDeleteTarget(null); }} title="Delete this invoice?" description="This permanently removes the invoice record from your workspace." itemName={deleteTarget ? `${deleteTarget.number} · ${deleteTarget.name}` : undefined} deleteLabel="Delete invoice" onConfirm={removeInvoice} />
       </main>
     );
   const update = (changes: Partial<Invoice>) => {
@@ -170,11 +190,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
       issuerFields,
       elements: draft.elements.map((element) => {
         if (element.kind === "business") return { ...element, height: Math.max(element.height, minimumHeight) };
-        if (element.kind === "logo" && businessElement) {
-          if (logoIndex < 0) return { ...element, hidden: true };
-          const beforeLogo = issuerFields.slice(0, logoIndex).reduce((height, key) => height + (key === "logo" ? 46 : 22), 0);
-          return { ...element, hidden: false, y: businessElement.y + 38 + beforeLogo };
-        }
+        if (element.kind === "logo" && businessElement) return { ...element, hidden: logoIndex < 0 };
         return element;
       }),
     });

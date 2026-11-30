@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, issueErrors, type Client, type Template, type Business, type PaymentMethod } from './model';
+import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, issueErrors, normalizeIssuerLogoPosition, type Client, type Template, type Business, type PaymentMethod } from './model';
 
 const STORAGE_KEY = 'personal-invoice-studio.v1';
 interface Store {
   data: StudioData; ready: boolean; storageError: string;
-  newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice; saveInvoice: (invoice: Invoice) => boolean;
+  newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice; duplicateInvoice: (id: string) => Invoice | null; saveInvoice: (invoice: Invoice) => boolean;
   deleteInvoice: (id: string) => boolean; deleteInvoices: (ids: string[]) => boolean;
   issueInvoice: (invoice: Invoice) => boolean; updateIssued: (invoice: Invoice) => boolean;
   saveClient: (client: Client) => boolean; deleteClient: (id: string) => boolean;
@@ -21,7 +21,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) { const parsed: unknown = JSON.parse(raw); if (!validBackup(parsed)) throw new Error('Saved data is invalid.');
       const saved = parsed as StudioData;
       const migratedBusiness = { ...emptyBusiness, ...saved.business };
-      const migrated = { ...saved, business: migratedBusiness, clients: saved.clients.map(client => ({ ...emptyClient, ...client })), taxPayments: saved.taxPayments ?? [], invoices: saved.invoices.map(invoice => ({ ...invoice, terms: invoice.terms ?? (invoice.legalTerms ? [{ id: 'legacy-legal-term', text: invoice.legalTerms }] : []), paymentSummaryFields: invoice.paymentSummaryFields ?? ['subtotal', 'taxes', 'total'] as Invoice['paymentSummaryFields'], paymentMethod: invoice.paymentMethod ?? 'bank', business: { ...emptyBusiness, ...invoice.business }, client: invoice.client ? { ...emptyClient, ...invoice.client } : null, issuerFields: invoice.issuerFields ?? [...DEFAULT_ISSUER_FIELDS], recipientFields: invoice.recipientFields ?? [...DEFAULT_RECIPIENT_FIELDS], paymentTerms: invoice.paymentTerms ?? migratedBusiness.paymentTerms, legalTerms: invoice.legalTerms ?? migratedBusiness.legalTerms })) };
+      const migrated = { ...saved, business: migratedBusiness, clients: saved.clients.map(client => ({ ...emptyClient, ...client })), taxPayments: saved.taxPayments ?? [], invoices: saved.invoices.map(invoice => ({ ...invoice, elements: normalizeIssuerLogoPosition(invoice.elements), terms: invoice.terms ?? (invoice.legalTerms ? [{ id: 'legacy-legal-term', text: invoice.legalTerms }] : []), paymentSummaryFields: invoice.paymentSummaryFields ?? ['subtotal', 'taxes', 'total'] as Invoice['paymentSummaryFields'], paymentMethod: invoice.paymentMethod ?? 'bank', business: { ...emptyBusiness, ...invoice.business }, client: invoice.client ? { ...emptyClient, ...invoice.client } : null, issuerFields: invoice.issuerFields ?? [...DEFAULT_ISSUER_FIELDS], recipientFields: invoice.recipientFields ?? [...DEFAULT_RECIPIENT_FIELDS], paymentTerms: invoice.paymentTerms ?? migratedBusiness.paymentTerms, legalTerms: invoice.legalTerms ?? migratedBusiness.legalTerms })) };
       setData(migrated);
     } }
     catch { setStorageError('Saved records could not be loaded. Avoid making changes until storage is available.'); }
@@ -40,6 +40,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const invoice = createInvoice(data, base, paymentMethod);
       persist({ ...data, business: { ...data.business, nextNumber: data.business.nextNumber + 1 }, invoices: [invoice, ...data.invoices] });
       return invoice;
+    },
+    duplicateInvoice(id) {
+      const original = data.invoices.find(invoice => invoice.id === id);
+      if (!original) return null;
+      const invoice = createInvoice(data, original, original.paymentMethod);
+      return persist({ ...data, business: { ...data.business, nextNumber: data.business.nextNumber + 1 }, invoices: [invoice, ...data.invoices] }) ? invoice : null;
     },
     saveInvoice(invoice) { const previous = data.invoices.find(i => i.id === invoice.id); const next = previous?.status === 'Draft' ? updateDraft(previous, invoice) : { ...invoice, id: previous?.id ?? invoice.id, updatedAt: new Date().toISOString() }; return persist({ ...data, invoices: [next, ...data.invoices.filter(i => i.id !== invoice.id)] }); },
     deleteInvoice(id) { return persist({ ...data, invoices: data.invoices.filter(invoice => invoice.id !== id) }); },
@@ -74,7 +80,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     },
     saveTemplate(template) { return persist({ ...data, templates: [...data.templates.filter(t => t.id !== template.id), template] }); },
     deleteTemplate(id) { return persist({ ...data, templates: data.templates.filter(t => t.id !== id) }); },
-    replace(next) { return persist({ ...next, business: { ...emptyBusiness, ...next.business }, clients: next.clients.map(client => ({ ...emptyClient, ...client })), taxPayments: next.taxPayments ?? [], invoices: next.invoices.map(invoice => ({ ...invoice, terms: invoice.terms ?? (invoice.legalTerms ? [{ id: 'legacy-legal-term', text: invoice.legalTerms }] : []), paymentSummaryFields: invoice.paymentSummaryFields ?? ['subtotal', 'taxes', 'total'] as Invoice['paymentSummaryFields'], paymentMethod: invoice.paymentMethod ?? 'bank', business: { ...emptyBusiness, ...invoice.business }, client: invoice.client ? { ...emptyClient, ...invoice.client } : null, issuerFields: invoice.issuerFields ?? [...DEFAULT_ISSUER_FIELDS], recipientFields: invoice.recipientFields ?? [...DEFAULT_RECIPIENT_FIELDS], paymentTerms: invoice.paymentTerms ?? next.business.paymentTerms, legalTerms: invoice.legalTerms ?? next.business.legalTerms })) }); },
+    replace(next) { return persist({ ...next, business: { ...emptyBusiness, ...next.business }, clients: next.clients.map(client => ({ ...emptyClient, ...client })), taxPayments: next.taxPayments ?? [], invoices: next.invoices.map(invoice => ({ ...invoice, elements: normalizeIssuerLogoPosition(invoice.elements), terms: invoice.terms ?? (invoice.legalTerms ? [{ id: 'legacy-legal-term', text: invoice.legalTerms }] : []), paymentSummaryFields: invoice.paymentSummaryFields ?? ['subtotal', 'taxes', 'total'] as Invoice['paymentSummaryFields'], paymentMethod: invoice.paymentMethod ?? 'bank', business: { ...emptyBusiness, ...invoice.business }, client: invoice.client ? { ...emptyClient, ...invoice.client } : null, issuerFields: invoice.issuerFields ?? [...DEFAULT_ISSUER_FIELDS], recipientFields: invoice.recipientFields ?? [...DEFAULT_RECIPIENT_FIELDS], paymentTerms: invoice.paymentTerms ?? next.business.paymentTerms, legalTerms: invoice.legalTerms ?? next.business.legalTerms })) }); },
   };
   return <Context.Provider value={store}>{children}</Context.Provider>;
 }
