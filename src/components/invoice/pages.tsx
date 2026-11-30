@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Download, FileText, Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ClientDialog } from "./client-dialog";
 import { InvoiceDocument } from "./document";
+import { PaymentMethodDialog } from "./payment-method-dialog";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
 import {
@@ -22,7 +23,14 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export function InvoicesPage() {
-  const { data } = useStudio();
+  const { data, newInvoice } = useStudio();
+  const navigate = useNavigate();
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const create = (method: import("@/lib/invoice/model").PaymentMethod) => {
+    const invoice = newInvoice(undefined, method);
+    setPaymentDialogOpen(false);
+    void navigate({ to: "/studio", search: { invoice: invoice.id } });
+  };
   return (
     <main className="page-content">
       <header className="page-title-row">
@@ -33,11 +41,9 @@ export function InvoicesPage() {
           </h1>
           <p className="page-subtitle">Every draft and issued invoice, together.</p>
         </div>
-        <Button asChild>
-          <Link to="/studio">
+        <Button onClick={() => setPaymentDialogOpen(true)}>
             <Plus />
             Create invoice
-          </Link>
         </Button>
       </header>
       {data.invoices.length ? (
@@ -71,6 +77,7 @@ export function InvoicesPage() {
       ) : (
         <Empty title="No invoices yet." />
       )}
+      <PaymentMethodDialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} onSelect={create} bankName={data.business.bankName} iban={data.business.iban} payoneerEmail={data.business.payoneerEmail} />
     </main>
   );
 }
@@ -431,6 +438,7 @@ export function SettingsPage() {
         <p className="field-hint">Quarterly gross-income estimates use 3% for trade or 9% for services, with minimum €37.50 when a quarter has income. Eligibility depends on entity type and annual gross income (individual businesses up to €50,000; small corporations up to €30,000). Pension contributions are tracked separately; update the minimum when the wage regulation changes. This is a planning estimate, not a filing.</p>
         <TaxQuarterlySummary business={business} invoices={data.invoices} payments={data.taxPayments} year={new Date().getFullYear()} onPaymentChange={saveTaxPayment} />
         <h2>Payment & invoice defaults</h2>
+        <h3 className="settings-subheading">Local bank account</h3>
         <div className="form-grid">
           <Field label="Bank name">
             <input
@@ -471,6 +479,13 @@ export function SettingsPage() {
             step={1}
             max={365}
           />
+        </div>
+        <h3 className="settings-subheading">Payoneer</h3>
+        <p className="field-hint">Saved to your business profile and copied to new Payoneer invoices.</p>
+        <div className="form-grid">
+          <Field label="Payoneer email"><input type="email" autoComplete="email" value={business.payoneerEmail} onChange={(e) => setBusiness({ ...business, payoneerEmail: e.target.value })} placeholder="payments@example.com" /></Field>
+          <Field label="Customer ID"><input value={business.payoneerCustomerId} onChange={(e) => setBusiness({ ...business, payoneerCustomerId: e.target.value })} placeholder="Optional" /></Field>
+          <Field label="Additional payment information" className="field-span"><textarea value={business.payoneerInstructions} onChange={(e) => setBusiness({ ...business, payoneerInstructions: e.target.value })} placeholder="Payment reference, preferred currency, or other instructions" /></Field>
         </div>
         <ChoiceField label="Default invoice template" value={business.defaultTemplate} onChange={(defaultTemplate) => setBusiness({ ...business, defaultTemplate })} options={data.templates.map(template => ({value:template.id,label:template.name}))} />
         <Field label="Default payment instructions">

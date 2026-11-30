@@ -5,6 +5,7 @@ import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ClientDialog } from "./client-dialog";
+import { PaymentMethodDialog } from "./payment-method-dialog";
 import { downloadInvoicePdf, ElementContent, elementStyle, InvoiceDocument, pageItems, printInvoice } from "./document";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
@@ -22,6 +23,7 @@ import {
   type LineItem,
   type IssuerField,
   type RecipientField,
+  type PaymentMethod,
 } from "@/lib/invoice/model";
 
 export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) {
@@ -41,6 +43,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
   const [clientOpen, setClientOpen] = useState(false);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const latestInvoices = useRef(data.invoices);
   const dirty = useRef(false);
   const autoSaveTimer = useRef<number | null>(null);
@@ -90,14 +93,16 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
         <p className="page-subtitle">Build, review, and issue an invoice in one place.</p>
         <Button
           className="mt-6"
-          onClick={() => {
-            const i = newInvoice();
-            void navigate({ to: "/studio", search: { invoice: i.id } });
-          }}
+          onClick={() => setPaymentDialogOpen(true)}
         >
           <Plus />
           Create invoice
         </Button>
+        <PaymentMethodDialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} onSelect={(method: PaymentMethod) => {
+            const i = newInvoice(undefined, method);
+            setPaymentDialogOpen(false);
+            void navigate({ to: "/studio", search: { invoice: i.id } });
+          }} bankName={data.business.bankName} iban={data.business.iban} payoneerEmail={data.business.payoneerEmail} />
         {data.invoices.length > 0 && (
           <div className="recent-list">
             {data.invoices.slice(0, 10).map((i) => (
@@ -159,7 +164,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
     const [group, ...rest] = path.split(".");
     const key = rest.pop() ?? "";
     const id = rest.join(".");
-    if (key === "email" && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+    if ((key === "email" || key === "payoneerEmail") && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
       toast.error("Enter a valid email address.");
       return false;
     }
@@ -496,6 +501,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
               disabled={lock}
             />
           )}
+          <ChoiceField label="Payment method" value={draft.paymentMethod} onChange={(method) => update({ paymentMethod: method as PaymentMethod, paymentInstructions: method === "payoneer" ? draft.business.payoneerInstructions : draft.business.notes })} disabled={lock} options={[{ value: "bank", label: "Local bank account" }, { value: "payoneer", label: "Payoneer" }]} />
           <Field label="Invoice notes">
             <textarea
               value={draft.notes}

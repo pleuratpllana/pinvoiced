@@ -252,3 +252,13 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .business-logo-upload > img { width:100px; height:64px; object-fit:contain; border:1px solid var(--border); border-radius:6px; padding:5px; background:var(--background); }
 .business-logo-upload > input[type=file] { max-width:290px; padding:7px; font-size:11px; }
 @media(hover:none) { .invoice-field-actions { opacity:1; pointer-events:auto; } }
+.settings-subheading { margin: 1.5rem 0 .75rem; font-size: .9rem; font-weight: 600; letter-spacing: -.01em; }
+.payment-method-dialog { max-width: 34rem; }
+.payment-method-options { display: grid; gap: .65rem; }
+.payment-method-option { display: flex; align-items: center; gap: .9rem; width: 100%; padding: 1rem; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--background)); color: inherit; text-align: left; cursor: pointer; transition: border-color .18s ease, background-color .18s ease, transform .18s ease; }
+.payment-method-option:hover { border-color: hsl(var(--foreground) / .35); background: hsl(var(--muted) / .45); transform: translateY(-1px); }
+.payment-method-option:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.payment-method-option > span:last-child { display: grid; gap: .25rem; min-width: 0; }
+.payment-method-option strong { font-size: .92rem; font-weight: 600; }
+.payment-method-option small { color: hsl(var(--muted-foreground)); font-size: .78rem; overflow-wrap: anywhere; }
+.payment-method-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; border-radius: 10px; background: hsl(var(--muted)); color: hsl(var(--foreground)); }

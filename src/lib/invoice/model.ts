@@ -7,6 +7,7 @@ export type Status = "Draft" | "Sent" | "Partially Paid" | "Paid" | "Overdue" | 
 export type LegalEntityType = "individual-business" | "company" | "partnership";
 export type IncomeTaxRegime = "unconfigured" | "gross-turnover" | "net-profit" | "corporate";
 export type BusinessActivity = "services" | "trade" | "other";
+export type PaymentMethod = "bank" | "payoneer";
 export interface Business {
   name: string;
   address: string;
@@ -27,6 +28,9 @@ export interface Business {
   bankName: string;
   iban: string;
   swift: string;
+  payoneerEmail: string;
+  payoneerCustomerId: string;
+  payoneerInstructions: string;
   currency: Currency;
   prefix: string;
   nextNumber: number;
@@ -135,6 +139,7 @@ export interface Invoice {
   exchangeRate: number;
   notes: string;
   paymentInstructions: string;
+  paymentMethod: PaymentMethod;
   paymentTerms: number;
   legalTerms: string;
   issuerFields: IssuerField[];
@@ -205,6 +210,9 @@ export const emptyBusiness: Business = {
   bankName: "",
   iban: "",
   swift: "",
+  payoneerEmail: "",
+  payoneerCustomerId: "",
+  payoneerInstructions: "",
   currency: "EUR",
   prefix: "INV-",
   nextNumber: 1,
@@ -558,6 +566,7 @@ export function previewInvoice(data: StudioData): Invoice {
     exchangeRate: 1,
     notes: "",
     paymentInstructions: data.business.notes,
+    paymentMethod: "bank",
     paymentTerms: data.business.paymentTerms,
     legalTerms: data.business.legalTerms,
     issuerFields: [...DEFAULT_ISSUER_FIELDS],
@@ -572,7 +581,7 @@ export function previewInvoice(data: StudioData): Invoice {
     updatedAt: "",
   };
 }
-export function createInvoice(data: StudioData, base?: Invoice): Invoice {
+export function createInvoice(data: StudioData, base?: Invoice, paymentMethod: PaymentMethod = "bank"): Invoice {
   const template =
     data.templates.find((t) => t.id === data.business.defaultTemplate) ?? editorialTemplate;
   const date = today();
@@ -595,7 +604,8 @@ export function createInvoice(data: StudioData, base?: Invoice): Invoice {
     qualifyingTurnover: true,
     exchangeRate: 1,
     notes: base?.notes ?? "",
-    paymentInstructions: base?.paymentInstructions ?? data.business.notes,
+    paymentInstructions: base?.paymentInstructions ?? (paymentMethod === "payoneer" ? data.business.payoneerInstructions : data.business.notes),
+    paymentMethod: base?.paymentMethod ?? paymentMethod,
     paymentTerms: base?.paymentTerms ?? data.business.paymentTerms,
     legalTerms: base?.legalTerms ?? data.business.legalTerms,
     issuerFields: [...(base?.issuerFields ?? DEFAULT_ISSUER_FIELDS)],

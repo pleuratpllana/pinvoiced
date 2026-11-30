@@ -459,8 +459,14 @@ export function ElementContent({
     case "bank":
       return (
         <div className="document-bank">
-          <h3>Bank Details</h3>
-          {(
+          <h3>{invoice.paymentMethod === "payoneer" ? "Payoneer" : "Bank Details"}</h3>
+          {invoice.paymentMethod === "payoneer" ? ([
+            ["Payoneer email", "payoneerEmail"],
+            ["Customer ID", "payoneerCustomerId"],
+          ] as const).map(([label, key]) => {
+            const value = b[key];
+            return value || editable ? <div key={key}><span>{label}</span><strong>{field(`business.${key}`, label, value, key === "payoneerEmail" ? "email" : "text", label)}</strong></div> : null;
+          }) : (
             [
               ["Bank", "bankName"],
               ["IBAN", "iban"],
@@ -475,7 +481,7 @@ export function ElementContent({
               </div>
             ) : null;
           })}
-          {!b.iban && !editable && (
+          {invoice.paymentMethod === "bank" && !b.iban && !editable && (
             <div className="document-empty-bank">
               {invoice.paymentInstructions || "Payment details"}
             </div>

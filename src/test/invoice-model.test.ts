@@ -62,6 +62,20 @@ describe("invoice model", () => {
     draft.business.logo = "";
     expect(data.business.logo).toBe("data:image/png;base64,logo");
   });
+  it("copies the selected Payoneer profile onto an invoice without changing business defaults", () => {
+    const data = initialData();
+    data.business.iban = "XK051212012345678906";
+    data.business.payoneerEmail = "billing@example.com";
+    data.business.payoneerCustomerId = "12345678";
+    data.business.payoneerInstructions = "Use invoice number as reference.";
+    const draft = createInvoice(data, undefined, "payoneer");
+    expect(draft.paymentMethod).toBe("payoneer");
+    expect(draft.paymentInstructions).toBe("Use invoice number as reference.");
+    expect(draft.business.payoneerEmail).toBe("billing@example.com");
+    expect(draft.business.payoneerCustomerId).toBe("12345678");
+    draft.business.payoneerEmail = "invoice-only@example.com";
+    expect(data.business.payoneerEmail).toBe("billing@example.com");
+  });
   it("calculates exclusive and inclusive Kosovo VAT with half-up rounding", () => {
     expect(
       calculate(
