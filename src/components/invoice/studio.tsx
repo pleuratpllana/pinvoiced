@@ -20,6 +20,8 @@ import {
   type Invoice,
   type Element,
   type LineItem,
+  type IssuerField,
+  type RecipientField,
 } from "@/lib/invoice/model";
 
 export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) {
@@ -120,12 +122,39 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
   };
   const changeItem = (id: string, changes: Partial<LineItem>) =>
     update({ items: draft.items.map((item) => (item.id === id ? { ...item, ...changes } : item)) });
-  const changeElement = (id: string, changes: Partial<Element>) =>
+  const changeElement = (id: string, changes: Partial<Element>) => {
+    const selected = draft.elements.find((element) => element.id === id);
+    const moveLogo = selected?.kind === "business" &&
+      (typeof changes.x === "number" || typeof changes.y === "number");
+    const dx = typeof changes.x === "number" && selected ? changes.x - selected.x : 0;
+    const dy = typeof changes.y === "number" && selected ? changes.y - selected.y : 0;
     update({
-      elements: draft.elements.map((element) =>
-        element.id === id ? { ...element, ...changes } : element,
-      ),
+      elements: draft.elements.map((element) => {
+        if (element.id === id) return { ...element, ...changes };
+        if (moveLogo && element.kind === "logo") return { ...element, x: element.x + dx, y: element.y + dy };
+        return element;
+      }),
     });
+  };
+  const changeIssuerFields = (issuerFields: IssuerField[]) => {
+    const businessElement = draft.elements.find((element) => element.kind === "business");
+    const logoIndex = issuerFields.indexOf("logo");
+    const fieldHeight = issuerFields.reduce((height, key) => height + (key === "logo" ? 46 : 22), 0);
+    const minimumHeight = 53 + fieldHeight;
+    update({
+      issuerFields,
+      elements: draft.elements.map((element) => {
+        if (element.kind === "business") return { ...element, height: Math.max(element.height, minimumHeight) };
+        if (element.kind === "logo" && businessElement) {
+          if (logoIndex < 0) return { ...element, hidden: true };
+          const beforeLogo = issuerFields.slice(0, logoIndex).reduce((height, key) => height + (key === "logo" ? 46 : 22), 0);
+          return { ...element, hidden: false, y: businessElement.y + 38 + beforeLogo };
+        }
+        return element;
+      }),
+    });
+  };
+  const changeRecipientFields = (recipientFields: RecipientField[]) => update({ recipientFields });
   const changeInlineField = (path: string, value: string): boolean => {
     const [group, ...rest] = path.split(".");
     const key = rest.pop() ?? "";
@@ -495,7 +524,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
                       position={{ x: element.x, y: element.y }}
                       size={{ width: element.width, height: element.height }}
                       bounds="parent"
-                      cancel=".inline-field-trigger, .inline-field-control"
+                      cancel=".inline-field-trigger, .inline-field-control, .invoice-field-actions, .invoice-add-field, .invoice-logo-remove"
                       disableDragging={lock || element.locked}
                       enableResizing={!lock && !element.locked}
                       minWidth={24}
@@ -522,6 +551,8 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
                           pages={pageItems(draft.items).length}
                           editable={!lock && !element.locked}
                           onFieldChange={changeInlineField}
+                          onIssuerFieldsChange={changeIssuerFields}
+                          onRecipientFieldsChange={changeRecipientFields}
                         />
                       </div>
                     </Rnd>

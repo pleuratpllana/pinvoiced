@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 import {
+  DEFAULT_ISSUER_FIELDS,
+  DEFAULT_RECIPIENT_FIELDS,
   calculate,
   displayDate,
   formatMoney,
@@ -7,8 +9,12 @@ import {
   type Element,
   type Invoice,
   type LineItem,
+  type IssuerField,
+  type RecipientField,
 } from "@/lib/invoice/model";
 import { InlineField } from "./inline-field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 export const PAGE_WIDTH = 794;
 export const PAGE_HEIGHT = 1123;
 export function pageItems(items: LineItem[]): LineItem[][] {
@@ -61,6 +67,8 @@ export function ElementContent({
   pages = 1,
   editable = false,
   onFieldChange,
+  onIssuerFieldsChange,
+  onRecipientFieldsChange,
 }: {
   element: Element;
   invoice: Invoice;
@@ -69,6 +77,8 @@ export function ElementContent({
   pages?: number;
   editable?: boolean;
   onFieldChange?: (path: string, value: string) => boolean | void;
+  onIssuerFieldsChange?: (fields: IssuerField[]) => void;
+  onRecipientFieldsChange?: (fields: RecipientField[]) => void;
 }) {
   const b = invoice.business;
   const c = invoice.client;
@@ -93,109 +103,56 @@ export function ElementContent({
       onCommit={(next) => onFieldChange?.(path, next)}
     />
   );
+  const reorderFields = <T extends string,>(fields: T[], index: number, shift: -1 | 1) => {
+    const next = [...fields];
+    const other = index + shift;
+    [next[index], next[other]] = [next[other]!, next[index]!];
+    return next;
+  };
+  const fieldActions = <T extends string,>(fields: T[], key: T, index: number, change: (fields: T[]) => void) => editable ? (
+    <span className="invoice-field-actions no-print">
+      <button type="button" aria-label={`Move ${key} field up`} title="Move up" disabled={index === 0} onPointerDown={event => event.stopPropagation()} onClick={() => change(reorderFields(fields, index, -1))}><ChevronUp size={11} /></button>
+      <button type="button" aria-label={`Move ${key} field down`} title="Move down" disabled={index === fields.length - 1} onPointerDown={event => event.stopPropagation()} onClick={() => change(reorderFields(fields, index, 1))}><ChevronDown size={11} /></button>
+      <button type="button" aria-label={`Remove ${key} field`} title="Remove field" onPointerDown={event => event.stopPropagation()} onClick={() => change(fields.filter(item => item !== key))}><X size={11} /></button>
+    </span>
+  ) : null;
+  const addFieldSelect = <T extends string,>(label: string, fields: T[], choices: { key: T; label: string }[], change: (fields: T[]) => void) => editable && (
+    <Select value="" onValueChange={value => { if (fields.includes(value as T)) return; change([...fields, value as T]); }}>
+      <SelectTrigger aria-label={`Add ${label} field`} className="invoice-add-field"><SelectValue placeholder="Add field" /></SelectTrigger>
+      <SelectContent>{choices.filter(choice => !fields.includes(choice.key)).map(choice => <SelectItem key={choice.key} value={choice.key}>{choice.label}</SelectItem>)}</SelectContent>
+    </Select>
+  );
   switch (el.kind) {
-    case "business":
+    case "business": {
+      const fields = invoice.issuerFields ?? DEFAULT_ISSUER_FIELDS;
+      const definitions: Record<IssuerField, { label: string; value: string; type: "text" | "email" | "url" | "tel" | "multiline" }> = {
+        logo: { label: "Company logo", value: b.logo, type: "url" },
+        name: { label: "Company name", value: b.name, type: "text" },
+        website: { label: "Website URL", value: b.website, type: "url" },
+        email: { label: "Email address", value: b.email, type: "email" },
+        phone: { label: "Phone number", value: b.phone, type: "tel" },
+        address: { label: "Business address", value: b.address, type: "multiline" },
+        registrationNumber: { label: "ARBK business number (FBN)", value: b.registrationNumber, type: "text" },
+        fiscalNumber: { label: "Fiscal number", value: b.fiscalNumber, type: "text" },
+        vatNumber: { label: "VAT number", value: b.vatNumber, type: "text" },
+      };
       return (
         <div className="document-business">
-          {b.logo && <img src={b.logo} alt={b.name || "Business logo"} className="document-logo" />}
-          <div className="document-business-name">
-            {field("business.name", "Business name", b.name, "text", "Your business name")}
-          </div>
-          <div className="document-business-contact">
-            {editable && (
-              <div>
-                <span>Logo &nbsp;</span>
-                {field("business.logo", "Logo image URL", b.logo, "url", "Add logo URL")}
-              </div>
-            )}
-            {(b.website || editable) && (
-              <div>
-                <span>W. &nbsp;</span>
-                {field("business.website", "Website URL", b.website, "url", "Website URL")}
-              </div>
-            )}
-            <div>
-              <span>A. &nbsp;</span>
-              {field(
-                "business.address",
-                "Business address",
-                b.address,
-                "multiline",
-                "Business address",
-              )}
-            </div>
-            <div>
-              <span>E. &nbsp;</span>
-              {field("business.email", "Business email", b.email, "email", "Business email")}
-            </div>
-            {(b.phone || editable) && (
-              <div>
-                <span>T. &nbsp;</span>
-                {field("business.phone", "Phone number", b.phone, "tel", "Phone number")}
-              </div>
-            )}
-            {(b.registrationNumber || editable) && (
-              <div>
-                <span>Reg. &nbsp;</span>
-                {field(
-                  "business.registrationNumber",
-                  "Registration number",
-                  b.registrationNumber,
-                  "text",
-                  "Registration number",
-                )}
-              </div>
-            )}
-            {(b.fiscalNumber || editable) && (
-              <div>
-                <span>Fiscal &nbsp;</span>
-                {field(
-                  "business.fiscalNumber",
-                  "Fiscal number",
-                  b.fiscalNumber,
-                  "text",
-                  "Fiscal number",
-                )}
-              </div>
-            )}
-            {(b.vatNumber || editable) && (
-              <div>
-                <span>VAT ID &nbsp;</span>
-                {field("business.vatNumber", "VAT number", b.vatNumber, "text", "VAT number")}
-              </div>
-            )}
-            {editable && (
-              <>
-                <div>
-                  <span>VAT registered &nbsp;</span>
-                  {field(
-                    "business.vatRegistered",
-                    "Business VAT registered",
-                    String(b.vatRegistered),
-                    "text",
-                    "Choose",
-                    b.vatRegistered ? "Yes" : "No",
-                    [
-                      { value: "true", label: "Yes" },
-                      { value: "false", label: "No" },
-                    ],
-                  )}
-                </div>
-                <div>
-                  <span>VAT start date &nbsp;</span>
-                  {field(
-                    "business.vatDate",
-                    "VAT effective date",
-                    b.vatDate,
-                    "date",
-                    "Registration date",
-                  )}
-                </div>
-              </>
-            )}
+          <div className="document-section-heading"><h2>ISSUER</h2>{addFieldSelect("issuer", fields, [{ key: "logo", label: "Company logo" }, ...Object.entries(definitions).map(([key, value]) => ({ key: key as IssuerField, label: value.label }))], onIssuerFieldsChange ?? (() => {}))}</div>
+          <div className="document-business-fields">
+            {fields.map((key, index) => {
+              if (key === "logo") return <div className="invoice-logo-slot" key={key} aria-label="Company logo">{fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}</div>;
+              const definition = definitions[key];
+              return <div className={`invoice-data-row ${key === "name" ? "issuer-company-name" : ""}`} key={key}>
+                <span>{definition.label}</span>
+                <div className="invoice-data-value">{field(`business.${key}`, definition.label, definition.value, definition.type, definition.label)}</div>
+                {fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}
+              </div>;
+            })}
           </div>
         </div>
       );
+    }
     case "meta":
       return (
         <div className="document-meta">
@@ -238,69 +195,34 @@ export function ElementContent({
           <h1>Invoice</h1>
         </div>
       );
-    case "client":
+    case "client": {
+      const fields = invoice.recipientFields ?? DEFAULT_RECIPIENT_FIELDS;
+      const definitions: Record<RecipientField, { label: string; value: string; type: "text" | "email" | "url" | "tel" | "multiline"; options?: { value: string; label: string }[] }> = {
+        company: { label: "Company name", value: c?.company || c?.name || "", type: "text" },
+        website: { label: "Website URL", value: c?.website ?? "", type: "url" },
+        email: { label: "Email address", value: c?.email ?? "", type: "email" },
+        phone: { label: "Phone number", value: c?.phone ?? "", type: "tel" },
+        address: { label: "Address", value: c?.address ?? "", type: "multiline" },
+        name: { label: "Contact name", value: c?.name ?? "", type: "text" },
+        country: { label: "Country", value: c?.country ?? "", type: "text" },
+        type: { label: "Client type", value: c?.type ?? "Business", type: "text", options: [{ value: "Business", label: "Business" }, { value: "Individual", label: "Individual" }] },
+        taxId: { label: "Tax ID", value: c?.taxId ?? "", type: "text" },
+      };
+      const choices = Object.entries(definitions).map(([key, value]) => ({ key: key as RecipientField, label: value.label }));
       return (
         <div className="document-client">
-          <p>To</p>
-          {(c?.company || editable) && <div>
-            <span>Company</span>
-            <strong>{field("client.company", "Client company", c?.company ?? "", "text", "Company name")}</strong>
-          </div>}
-          <div>
-            <span>Name</span>
-            <strong>
-              {field("client.name", "Client name", c?.name ?? "", "text", "Client name")}
-            </strong>
-          </div>
-          {(c?.email || editable) && <div>
-            <span>Email</span>
-            <strong>
-              {field("client.email", "Client email", c?.email ?? "", "email", editable ? "Client email" : "—")}
-            </strong>
-          </div>}
-          <div>
-            <span>Address</span>
-            <strong>
-              {field(
-                "client.address",
-                "Billing address",
-                c?.address ?? "",
-                "multiline",
-                "Billing address",
-              )}
-            </strong>
-          </div>
-          <div>
-            <span>Country</span>
-            <strong>
-              {field("client.country", "Country", c?.country ?? "", "text", "Country")}
-            </strong>
-          </div>
-          {editable && <div>
-            <span>Type</span>
-            <strong>
-              {field(
-                "client.type",
-                "Client type",
-                c?.type ?? "Business",
-                "text",
-                "Client type",
-                c?.type ?? "Business",
-                [
-                  { value: "Business", label: "Business" },
-                  { value: "Individual", label: "Individual" },
-                ],
-              )}
-            </strong>
-          </div>}
-          {(c?.taxId || editable) && <div>
-            <span>Tax ID</span>
-            <strong>
-              {field("client.taxId", "Client tax ID", c?.taxId ?? "", "text", "Tax ID")}
-            </strong>
-          </div>}
+          <div className="document-section-heading"><h2>BILL TO</h2>{addFieldSelect("recipient", fields, choices, onRecipientFieldsChange ?? (() => {}))}</div>
+          {fields.map((key, index) => {
+            const definition = definitions[key];
+            return <div className="invoice-data-row" key={key}>
+              <span>{definition.label}</span>
+              <div className="invoice-data-value">{field(`client.${key}`, definition.label, definition.value, definition.type, definition.label, undefined, definition.options)}</div>
+              {fieldActions(fields, key, index, onRecipientFieldsChange ?? (() => {}))}
+            </div>;
+          })}
         </div>
       );
+    }
     case "heading":
     case "text":
       return (
@@ -611,11 +533,15 @@ export function ElementContent({
     case "divider":
       return <div className="document-divider" />;
     case "logo":
+      if (!(invoice.issuerFields ?? DEFAULT_ISSUER_FIELDS).includes("logo")) return null;
       return b.logo ? (
-        <img src={b.logo} alt={b.name || "Logo"} className="custom-logo" />
-      ) : (
-        <div className="document-logo-empty">Logo</div>
-      );
+        <div className="invoice-logo-frame">
+          <img src={b.logo} alt={b.name || "Company logo"} className="custom-logo" />
+          {editable && <button type="button" className="invoice-logo-remove no-print" onPointerDown={event => event.stopPropagation()} onClick={() => onFieldChange?.("business.logo", "")}><X size={12} />Remove logo from this invoice</button>}
+        </div>
+      ) : editable ? (
+        <div className="document-logo-empty">{field("business.logo", "Company logo URL", "", "url", "Add logo URL")}</div>
+      ) : null;
     case "spacer":
       return null;
   }

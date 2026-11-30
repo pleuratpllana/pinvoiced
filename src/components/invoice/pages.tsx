@@ -219,6 +219,41 @@ export function SettingsPage() {
     if (persisted) toast.success("Settings saved");
     else toast.error("Settings could not be saved");
   };
+  const uploadCompanyLogo = async (file?: File) => {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
+      toast.error("Choose a PNG, JPG, WebP, or GIF logo.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Logo files must be 2 MB or smaller.");
+      return;
+    }
+    try {
+      const original = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read logo"));
+        reader.onerror = () => reject(new Error("Could not read logo"));
+        reader.readAsDataURL(file);
+      });
+      const image = new Image();
+      image.src = original;
+      await image.decode();
+      const scale = Math.min(1, 1200 / image.naturalWidth, 800 / image.naturalHeight);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Could not process logo");
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const logo = canvas.toDataURL("image/webp", 0.88);
+      if (logo.length > 1_200_000) throw new Error("This logo is too detailed. Choose a smaller image file.");
+      setBusiness((current) => ({ ...current, logo }));
+      toast.success("Logo added to your business profile");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "This logo could not be read.");
+    }
+  };
   const exportBackup = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -288,23 +323,26 @@ export function SettingsPage() {
         <div className="form-grid">
           <Field label="Phone">
             <input
+              type="tel"
               value={business.phone}
               onChange={(e) => setBusiness({ ...business, phone: e.target.value })}
             />
           </Field>
           <Field label="Website">
             <input
+              type="url"
               value={business.website}
               onChange={(e) => setBusiness({ ...business, website: e.target.value })}
             />
           </Field>
         </div>
-        <Field label="Logo image URL">
-          <input
-            value={business.logo}
-            onChange={(e) => setBusiness({ ...business, logo: e.target.value })}
-            placeholder="https://…"
-          />
+        <Field label="Company logo">
+          <div className="business-logo-upload">
+            {business.logo && <img src={business.logo} alt="Saved company logo preview" />}
+            <input aria-label="Upload company logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => { uploadCompanyLogo(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+            {business.logo && <Button type="button" variant="ghost" onClick={() => setBusiness({ ...business, logo: "" })}>Remove saved logo</Button>}
+          </div>
+          <span className="field-hint">PNG, JPG, WebP, or GIF · up to 2 MB. New invoices use this saved image; existing invoices keep their copy.</span>
         </Field>
         <div className="form-grid">
           <Field label="ARBK business number (FBN)">

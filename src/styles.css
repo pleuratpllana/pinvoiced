@@ -224,3 +224,31 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .tax-summary-total > strong { font-size:16px; font-weight:550; font-variant-numeric:tabular-nums; }
 .tax-summary-total > span:last-child { width:100%; text-align:right; color:var(--muted-foreground); font-size:10px; }
 @media(max-width:680px) { .tax-quarter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.tax-quarter:nth-child(2) { border-right:0; }.tax-quarter:nth-child(-n+2) { border-bottom:1px solid var(--border); }.tax-summary { padding:14px; }.tax-separate-label { display:none; } }
+.document-business { padding-top:14px; box-sizing:border-box; height:217px; }
+.document-business > .document-section-heading { margin-bottom:2px; }
+.document-business-fields { min-height:0; overflow:visible; font-size:9px; line-height:1.3; }
+.document-section-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.document-section-heading h2 { font-size:9px; font-weight:600; letter-spacing:.1em; }
+.document-client .document-section-heading { margin:0 0 8px; }
+.document-client > .document-section-heading { display:flex; grid-template-columns:none; border:0; padding:0; }
+.invoice-data-row { position:relative; display:grid; grid-template-columns:minmax(54px,72px) minmax(0,1fr); align-items:start; gap:4px; min-width:0; border-top:1px solid color-mix(in oklab,currentColor 12%,transparent); padding:4px 0; }
+.invoice-data-row > span { font-size:8px; opacity:.75; }
+.invoice-data-value { min-width:0; overflow-wrap:anywhere; }
+.invoice-data-value .inline-field-trigger { width:100%; max-width:100%; justify-content:flex-start; white-space:pre-wrap; text-align:left; }
+.issuer-company-name { font-size:17px; line-height:1.15; }
+.invoice-logo-slot { position:relative; flex:0 0 46px; height:46px; }
+.invoice-field-actions { position:absolute; z-index:2; top:2px; right:0; display:inline-flex; align-items:center; gap:1px; padding-left:3px; opacity:0; pointer-events:none; background:var(--background); color:var(--foreground); border-radius:4px; box-shadow:0 1px 4px oklch(0 0 0 / .12); }
+.invoice-field-actions button { display:grid; place-items:center; width:15px; height:16px; padding:0; border:0; border-radius:3px; background:transparent; color:inherit; }
+.invoice-field-actions button:hover:not(:disabled) { background:color-mix(in oklab,var(--selection) 18%,transparent); color:var(--selection); }
+.invoice-field-actions button:disabled { opacity:.25; cursor:not-allowed; }
+.invoice-data-row:hover .invoice-field-actions,.invoice-field-actions:focus-within { opacity:1; pointer-events:auto; }
+.invoice-add-field { width:88px; height:23px!important; padding:2px 5px!important; font-size:8px!important; background:color-mix(in oklab,var(--paper-white) 88%,transparent)!important; color:var(--ink)!important; }
+.document-business .invoice-add-field { background:color-mix(in oklab,var(--paper-white) 94%,transparent)!important; }
+.invoice-logo-frame { position:relative; width:100%; height:100%; display:grid; place-items:center; }
+.invoice-logo-frame .custom-logo { width:100%; height:100%; object-fit:contain; }
+.invoice-logo-remove { position:absolute; right:2px; bottom:2px; display:flex; align-items:center; gap:3px; padding:3px 5px; border:1px solid var(--border); border-radius:4px; background:var(--background); color:var(--destructive); font-size:8px; }
+.invoice-logo-remove:hover { background:var(--destructive); color:white; }
+.business-logo-upload { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.business-logo-upload > img { width:100px; height:64px; object-fit:contain; border:1px solid var(--border); border-radius:6px; padding:5px; background:var(--background); }
+.business-logo-upload > input[type=file] { max-width:290px; padding:7px; font-size:11px; }
+@media(hover:none) { .invoice-field-actions { opacity:1; pointer-events:auto; } }

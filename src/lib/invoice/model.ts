@@ -50,6 +50,8 @@ export interface Client {
   name: string;
   company: string;
   email: string;
+  website: string;
+  phone: string;
   address: string;
   country: string;
   type: "Business" | "Individual";
@@ -86,6 +88,8 @@ export type ElementKind =
   | "divider"
   | "logo"
   | "spacer";
+export type IssuerField = "logo" | "name" | "website" | "email" | "phone" | "address" | "registrationNumber" | "fiscalNumber" | "vatNumber";
+export type RecipientField = "company" | "website" | "email" | "phone" | "address" | "name" | "country" | "type" | "taxId";
 export interface Element {
   id: string;
   kind: ElementKind;
@@ -133,6 +137,8 @@ export interface Invoice {
   paymentInstructions: string;
   paymentTerms: number;
   legalTerms: string;
+  issuerFields: IssuerField[];
+  recipientFields: RecipientField[];
   business: Business;
   elements: Element[];
   paper: string;
@@ -221,6 +227,8 @@ export const emptyClient: Omit<Client, "id"> = {
   name: "",
   company: "",
   email: "",
+  website: "",
+  phone: "",
   address: "",
   country: "Kosovo",
   type: "Business",
@@ -489,7 +497,7 @@ export const editorialTemplate: Template = {
   description: "Quiet confidence. Precise by design.",
   paper: "warm",
   elements: [
-    el("business", "Business information", 32, 32, 178, 245),
+    el("business", "Business information", 32, 32, 240, 245),
     el("meta", "Invoice details", 290, 32, 472, 58),
     el("client", "Bill to", 290, 110, 310, 142),
     el("heading", "Services heading", 32, 380, 730, 48, "Services", 34),
@@ -500,6 +508,23 @@ export const editorialTemplate: Template = {
     el("footer", "Footer", 32, 1086, 730, 16),
   ],
 };
+export const DEFAULT_ISSUER_FIELDS: IssuerField[] = ["logo", "name", "website", "email", "phone", "address"];
+export const DEFAULT_RECIPIENT_FIELDS: RecipientField[] = ["company", "website", "email", "phone", "address"];
+function withCompanyLogoElement(elements: Element[]): Element[] {
+  if (elements.some((element) => element.kind === "logo")) return structuredClone(elements);
+  const issuer = elements.find((element) => element.kind === "business");
+  return [
+    ...structuredClone(elements),
+    el(
+      "logo",
+      "Company logo",
+      (issuer?.x ?? 32) + 14,
+      (issuer?.y ?? 32) + 38,
+      Math.min(140, (issuer?.width ?? 178) - 28),
+      46,
+    ),
+  ];
+}
 export function initialData(): StudioData {
   return {
     version: 1,
@@ -535,8 +560,10 @@ export function previewInvoice(data: StudioData): Invoice {
     paymentInstructions: data.business.notes,
     paymentTerms: data.business.paymentTerms,
     legalTerms: data.business.legalTerms,
+    issuerFields: [...DEFAULT_ISSUER_FIELDS],
+    recipientFields: [...DEFAULT_RECIPIENT_FIELDS],
     business: structuredClone(data.business),
-    elements: structuredClone(template.elements),
+    elements: withCompanyLogoElement(template.elements),
     paper: template.paper,
     status: "Draft",
     issuedAt: "",
@@ -571,8 +598,10 @@ export function createInvoice(data: StudioData, base?: Invoice): Invoice {
     paymentInstructions: base?.paymentInstructions ?? data.business.notes,
     paymentTerms: base?.paymentTerms ?? data.business.paymentTerms,
     legalTerms: base?.legalTerms ?? data.business.legalTerms,
+    issuerFields: [...(base?.issuerFields ?? DEFAULT_ISSUER_FIELDS)],
+    recipientFields: [...(base?.recipientFields ?? DEFAULT_RECIPIENT_FIELDS)],
     business: structuredClone(data.business),
-    elements: structuredClone(base?.elements ?? template.elements),
+    elements: withCompanyLogoElement(base?.elements ?? template.elements),
     paper: base?.paper ?? template.paper,
     status: "Draft",
     issuedAt: "",

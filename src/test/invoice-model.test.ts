@@ -3,6 +3,8 @@ import {
   addPayment,
   calculate,
   createInvoice,
+  DEFAULT_ISSUER_FIELDS,
+  DEFAULT_RECIPIENT_FIELDS,
   initialData,
   invoiceStatus,
   issueErrors,
@@ -31,6 +33,8 @@ function invoice(overrides: Record<string, unknown> = {}) {
       name: "Client",
       company: "",
       email: "",
+      website: "",
+      phone: "",
       address: "Pristina",
       country: "Kosovo",
       type: "Business" as const,
@@ -47,6 +51,17 @@ function invoice(overrides: Record<string, unknown> = {}) {
 }
 
 describe("invoice model", () => {
+  it("creates the default issuer and recipient fields and snapshots the saved logo per invoice", () => {
+    const data = initialData();
+    data.business.logo = "data:image/png;base64,logo";
+    const draft = createInvoice(data);
+    expect(draft.issuerFields).toEqual(DEFAULT_ISSUER_FIELDS);
+    expect(draft.recipientFields).toEqual(DEFAULT_RECIPIENT_FIELDS);
+    expect(draft.elements.some((element) => element.kind === "logo")).toBe(true);
+    expect(draft.business.logo).toBe(data.business.logo);
+    draft.business.logo = "";
+    expect(data.business.logo).toBe("data:image/png;base64,logo");
+  });
   it("calculates exclusive and inclusive Kosovo VAT with half-up rounding", () => {
     expect(
       calculate(
