@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 export function Field({
   label,
   children,
@@ -17,6 +18,9 @@ export function Field({
       {hint && <span className="field-hint">{hint}</span>}
     </label>
   );
+}
+export function ChoiceField({ label, value, onChange, options, disabled }: { label: string; value: string; onChange: (value: string) => void; options: { value: string; label: string }[]; disabled?: boolean }) {
+  return <Field label={label}><Select value={value} onValueChange={onChange} disabled={disabled}><SelectTrigger aria-label={label}><SelectValue /></SelectTrigger><SelectContent>{options.map(option => <SelectItem value={option.value} key={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></Field>;
 }
 export function NumberField({
   label,

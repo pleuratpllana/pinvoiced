@@ -41,9 +41,8 @@ describe("inline invoice fields", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Edit Currency" }));
-    fireEvent.change(screen.getByRole("combobox", { name: "Currency" }), {
-      target: { value: "USD" },
-    });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Currency" }), { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("option", { name: "US dollar" }));
     expect(commit).toHaveBeenCalledOnce();
     expect(commit).toHaveBeenCalledWith("USD");
   });

@@ -1,5 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { Pencil } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type InlineOption = { value: string; label: string };
 export function InlineField({
@@ -45,6 +46,15 @@ export function InlineField({
   };
   if (!editable)
     return <span className="inline-field-static">{displayValue ?? (value || placeholder)}</span>;
+  if (editing && options) return (
+    <Select value={draft} onValueChange={(next) => {
+      setDraft(next);
+      if (onCommit?.(next) !== false) setEditing(false);
+    }}>
+      <SelectTrigger aria-label={label} className="inline-field-control"><SelectValue /></SelectTrigger>
+      <SelectContent>{options.map((option) => <SelectItem value={option.value} key={option.value}>{option.label}</SelectItem>)}</SelectContent>
+    </Select>
+  );
   if (editing) {
     const common = {
       className: "inline-field-control",
@@ -57,23 +67,6 @@ export function InlineField({
       autoFocus: true,
       onPointerDown: (event: { stopPropagation: () => void }) => event.stopPropagation(),
     };
-    if (options)
-      return (
-        <select
-          {...common}
-          onChange={(event) => {
-            setDraft(event.currentTarget.value);
-            if (onCommit?.(event.currentTarget.value) === false) return;
-            setEditing(false);
-          }}
-        >
-          {options.map((option) => (
-            <option value={option.value} key={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      );
     if (type === "multiline") return <textarea {...common} rows={3} />;
     return <input {...common} type={type} step={type === "number" ? "0.01" : undefined} />;
   }

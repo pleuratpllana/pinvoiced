@@ -7,6 +7,7 @@ import {
   invoiceStatus,
   issueErrors,
   taxSuggestion,
+  quarterlyTaxEstimate,
   turnover,
   validBackup,
 } from "@/lib/invoice/model";
@@ -66,6 +67,13 @@ describe("invoice model", () => {
       ).vat,
     ).toBe(0.8);
   });
+  it("uses the invoice business VAT snapshot rates instead of a global rate", () => {
+    const sample = invoice({
+      business: { ...invoice().business, standardVatRate: 7.5 },
+      items: [{ id: "1", description: "A", detail: "", quantity: 1, price: 100 }],
+    });
+    expect(calculate(sample)).toMatchObject({ rate: 7.5, vat: 7.5, total: 107.5 });
+  });
   it("applies discounts before VAT and prevents invalid discount totals", () => {
     expect(
       calculate(
@@ -106,6 +114,26 @@ describe("invoice model", () => {
     const client = { ...sample.client!, country: "Germany" };
     expect(taxSuggestion(sample.business, client).review).toBe(true);
     expect(turnover([sample], 2026).amount).toBeCloseTo(110);
+  });
+  it("shows zero VAT for an unregistered business while keeping quarterly tax and pension reserves outside invoice totals", () => {
+    const sample = invoice({
+      issueDate: "2026-02-10",
+      business: { ...invoice().business, vatRegistered: false },
+    });
+    expect(calculate(sample)).toMatchObject({ rate: 0, vat: 0, total: 100 });
+    const reserve = quarterlyTaxEstimate({
+      ...sample.business,
+      legalEntityType: "individual-business",
+      incomeTaxRegime: "gross-turnover",
+      activityType: "services",
+      annualGrossIncome: 12000,
+      grossTaxRate: 9,
+      pensionRate: 10,
+      estimatedQuarterlyPensionBase: 500,
+      minimumQuarterlyPension: 150,
+    }, [sample], 2026);
+    expect(reserve.quarters[0]).toMatchObject({ grossIncome: 100, incomeTax: 37.5, pension: 150 });
+    expect(calculate(sample).total).toBe(100);
   });
   it("accepts a valid backup and rejects malformed nested records", () => {
     expect(validBackup(initialData())).toBe(true);

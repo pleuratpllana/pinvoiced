@@ -4,6 +4,9 @@ export type Currency = "EUR" | "USD" | "GBP" | "CHF";
 export type Treatment =
   "standard" | "reduced" | "zero" | "exempt" | "outside" | "reverse" | "unregistered";
 export type Status = "Draft" | "Sent" | "Partially Paid" | "Paid" | "Overdue" | "Cancelled";
+export type LegalEntityType = "individual-business" | "company" | "partnership";
+export type IncomeTaxRegime = "unconfigured" | "gross-turnover" | "net-profit" | "corporate";
+export type BusinessActivity = "services" | "trade" | "other";
 export interface Business {
   name: string;
   address: string;
@@ -16,6 +19,9 @@ export interface Business {
   vatNumber: string;
   vatRegistered: boolean;
   vatDate: string;
+  standardVatRate: number;
+  reducedVatRate: number;
+  vatRegistrationThreshold: number;
   defaultTreatment: Treatment;
   pricesInclusive: boolean;
   bankName: string;
@@ -27,6 +33,17 @@ export interface Business {
   paymentTerms: number;
   notes: string;
   defaultTemplate: string;
+  legalTerms: string;
+  legalEntityType: LegalEntityType;
+  incomeTaxRegime: IncomeTaxRegime;
+  activityType: BusinessActivity;
+  annualGrossIncome: number;
+  grossTaxRate: number;
+  incomeTaxRate: number;
+  pensionRate: number;
+  estimatedQuarterlyPensionBase: number;
+  estimatedQuarterlyTaxableProfit: number;
+  minimumQuarterlyPension: number;
 }
 export interface Client {
   id: string;
@@ -114,6 +131,8 @@ export interface Invoice {
   exchangeRate: number;
   notes: string;
   paymentInstructions: string;
+  paymentTerms: number;
+  legalTerms: string;
   business: Business;
   elements: Element[];
   paper: string;
@@ -123,12 +142,20 @@ export interface Invoice {
   createdAt: string;
   updatedAt: string;
 }
+export interface TaxPaymentRecord {
+  year: number;
+  quarter: number;
+  incomeTaxPaid: number;
+  pensionPaid: number;
+  updatedAt: string;
+}
 export interface StudioData {
   version: 1;
   business: Business;
   clients: Client[];
   invoices: Invoice[];
   templates: Template[];
+  taxPayments: TaxPaymentRecord[];
 }
 export const VAT_THRESHOLD = 30000;
 export const treatments: Record<Treatment, string> = {
@@ -164,6 +191,9 @@ export const emptyBusiness: Business = {
   vatNumber: "",
   vatRegistered: false,
   vatDate: "",
+  standardVatRate: 18,
+  reducedVatRate: 8,
+  vatRegistrationThreshold: VAT_THRESHOLD,
   defaultTreatment: "standard",
   pricesInclusive: false,
   bankName: "",
@@ -175,6 +205,17 @@ export const emptyBusiness: Business = {
   paymentTerms: 14,
   notes: "",
   defaultTemplate: "editorial",
+  legalTerms: "",
+  legalEntityType: "individual-business",
+  incomeTaxRegime: "unconfigured",
+  activityType: "services",
+  annualGrossIncome: 0,
+  grossTaxRate: 9,
+  incomeTaxRate: 10,
+  pensionRate: 10,
+  estimatedQuarterlyPensionBase: 0,
+  estimatedQuarterlyTaxableProfit: 0,
+  minimumQuarterlyPension: 150,
 };
 export const emptyClient: Omit<Client, "id"> = {
   name: "",
@@ -204,9 +245,9 @@ export function calculate(
 ) {
   const rate = invoice.business.vatRegistered
     ? invoice.treatment === "standard"
-      ? 18
+      ? invoice.business.standardVatRate
       : invoice.treatment === "reduced"
-        ? 8
+        ? invoice.business.reducedVatRate
         : 0
     : 0;
   const grossLines = invoice.items.map((i) =>
@@ -248,7 +289,7 @@ export function calculate(
     paid: paid.toNumber(),
     balance: Decimal.max(0, total.sub(paid)).toNumber(),
     rate,
-    showVat: invoice.business.vatRegistered,
+    showVat: true,
   };
 }
 export function formatMoney(amount: number, currency: Currency = "EUR") {
@@ -289,7 +330,7 @@ export function taxSuggestion(
     return {
       treatment: "standard",
       review: false,
-      reason: "Ordinary domestic web design and development services: standard 18% VAT.",
+      reason: `Ordinary domestic supplies: standard ${business.standardVatRate}% VAT unless a reduced, exempt, or zero-rated supply applies.`,
     };
   if (client.type === "Business")
     return {
@@ -305,7 +346,7 @@ export function taxSuggestion(
       "International individual: general B2C rules may apply, but electronically supplied services and other exceptions need review. Confirm the service and place of supply.",
   };
 }
-export function turnover(invoices: Invoice[], year = new Date().getFullYear()) {
+export function turnover(invoices: Invoice[], year = new Date().getFullYear(), threshold = VAT_THRESHOLD) {
   const value = invoices
     .filter(
       (i) =>
@@ -319,10 +360,96 @@ export function turnover(invoices: Invoice[], year = new Date().getFullYear()) {
   const amount = money(value).toNumber();
   return {
     amount,
-    remaining: Math.max(0, VAT_THRESHOLD - amount),
-    percent: (amount / VAT_THRESHOLD) * 100,
-    exceeded: amount > VAT_THRESHOLD,
-    approaching: amount >= VAT_THRESHOLD * 0.8,
+    remaining: Math.max(0, threshold - amount),
+    percent: (amount / threshold) * 100,
+    exceeded: amount > threshold,
+    approaching: amount >= threshold * 0.8,
+  };
+}
+
+/** Estimate business liabilities separately from customer invoice totals. */
+export function quarterlyTaxEstimate(
+  business: Business,
+  invoices: Invoice[],
+  year = new Date().getFullYear(),
+) {
+  const realizedAnnualGrossIncome = money(
+    invoices
+      .filter(
+        (invoice) =>
+          invoice.status === "Sent" &&
+          invoice.qualifyingTurnover &&
+          Number(invoice.issueDate.slice(0, 4)) === year,
+      )
+      .reduce(
+        (sum, invoice) =>
+          sum.add(
+            new Decimal(calculate(invoice).net).mul(
+              invoice.currency === "EUR" ? 1 : invoice.exchangeRate,
+            ),
+          ),
+        new Decimal(0),
+      ),
+  ).toNumber();
+  const annualGrossIncome = Math.max(business.annualGrossIncome || 0, realizedAnnualGrossIncome);
+  const eligible =
+    business.incomeTaxRegime === "gross-turnover" &&
+    ((business.legalEntityType === "individual-business" && annualGrossIncome <= 50_000) ||
+      (business.legalEntityType === "company" && annualGrossIncome <= 30_000));
+  const rate = Math.max(0, Math.min(100, business.grossTaxRate || 0));
+  const netRate = Math.max(0, Math.min(100, business.incomeTaxRate || 0));
+  const pensionRate = Math.max(0, Math.min(100, business.pensionRate || 0));
+  const quarters = [1, 2, 3, 4].map((quarter) => {
+    const amount = money(
+      invoices
+        .filter((invoice) => {
+          const month = Number(invoice.issueDate.slice(5, 7));
+          return (
+            invoice.status === "Sent" &&
+            invoice.qualifyingTurnover &&
+            Number(invoice.issueDate.slice(0, 4)) === year &&
+            Math.ceil(month / 3) === quarter
+          );
+        })
+        .reduce(
+          (sum, invoice) =>
+            sum.add(
+              new Decimal(calculate(invoice).net).mul(
+                invoice.currency === "EUR" ? 1 : invoice.exchangeRate,
+              ),
+            ),
+          new Decimal(0),
+        ),
+    ).toNumber();
+    const taxableProfit = Math.max(0, business.estimatedQuarterlyTaxableProfit || 0);
+    const incomeTax = eligible
+      ? amount > 0 ? Math.max(37.5, amount * rate / 100) : 0
+      : business.incomeTaxRegime === "net-profit" || business.incomeTaxRegime === "corporate"
+        ? money(taxableProfit * netRate / 100).toNumber()
+        : null;
+    const pensionBase = Math.max(0, business.estimatedQuarterlyPensionBase || 0);
+    const pension = business.legalEntityType === "individual-business"
+      ? eligible
+        ? amount > 0 ? Math.max(business.minimumQuarterlyPension || 0, (incomeTax ?? 0) / 3) : 0
+        : business.incomeTaxRegime === "net-profit"
+          ? pensionBase > 0 ? Math.max(business.minimumQuarterlyPension || 0, pensionBase * Math.max(10, Math.min(30, pensionRate)) / 100) : 0
+          : 0
+      : 0;
+    return {
+      quarter,
+      grossIncome: amount,
+      incomeTax: incomeTax === null ? null : money(incomeTax).toNumber(),
+      pensionBase,
+      pension: money(pension).toNumber(),
+    };
+  });
+  return {
+    eligible,
+    configured: business.incomeTaxRegime !== "unconfigured",
+    annualGrossIncome,
+    quarters,
+    incomeTaxTotal: quarters.reduce((sum, quarter) => sum + (quarter.incomeTax ?? 0), 0),
+    pensionTotal: quarters.reduce((sum, quarter) => sum + quarter.pension, 0),
   };
 }
 function el(
@@ -380,6 +507,7 @@ export function initialData(): StudioData {
     clients: [],
     invoices: [],
     templates: [structuredClone(editorialTemplate)],
+    taxPayments: [],
   };
 }
 export function previewInvoice(data: StudioData): Invoice {
@@ -405,6 +533,8 @@ export function previewInvoice(data: StudioData): Invoice {
     exchangeRate: 1,
     notes: "",
     paymentInstructions: data.business.notes,
+    paymentTerms: data.business.paymentTerms,
+    legalTerms: data.business.legalTerms,
     business: structuredClone(data.business),
     elements: structuredClone(template.elements),
     paper: template.paper,
@@ -439,6 +569,8 @@ export function createInvoice(data: StudioData, base?: Invoice): Invoice {
     exchangeRate: 1,
     notes: base?.notes ?? "",
     paymentInstructions: base?.paymentInstructions ?? data.business.notes,
+    paymentTerms: base?.paymentTerms ?? data.business.paymentTerms,
+    legalTerms: base?.legalTerms ?? data.business.legalTerms,
     business: structuredClone(data.business),
     elements: structuredClone(base?.elements ?? template.elements),
     paper: base?.paper ?? template.paper,

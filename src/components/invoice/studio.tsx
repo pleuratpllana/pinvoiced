@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Plus, Printer, Save, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Plus, Printer, Save, Send, Trash2 } from "lucide-react";
 import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ClientDialog } from "./client-dialog";
-import { ElementContent, elementStyle, InvoiceDocument, pageItems, printInvoice } from "./document";
-import { Field, NumberField } from "./fields";
+import { downloadInvoicePdf, ElementContent, elementStyle, InvoiceDocument, pageItems, printInvoice } from "./document";
+import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
 import {
   addPayment,
@@ -60,9 +60,9 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
       const persisted = saveInvoice(draft);
       dirty.current = false;
       setSaveState(persisted ? "saved" : "error");
-      if (persisted) toast.success("Draft saved on this device", { id: `autosave-${draft.id}` });
+      if (persisted) toast.success("Draft saved", { id: `autosave-${draft.id}` });
       else
-        toast.error("This change could not be saved. Export a backup before leaving.", {
+        toast.error("This change could not be saved. Check storage availability.", {
           id: `autosave-${draft.id}`,
         });
     }, 650);
@@ -85,7 +85,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
       <main className="page-content studio-start">
         <div className="eyebrow">INVOICE STUDIO</div>
         <h1>Create a considered invoice.</h1>
-        <p className="page-subtitle">Your draft stays on this device until you issue it.</p>
+        <p className="page-subtitle">Build, review, and issue an invoice in one place.</p>
         <Button
           className="mt-6"
           onClick={() => {
@@ -153,7 +153,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
     }
     if (group === "invoice" && key in draft) {
       let next: unknown = value;
-      if (["discount", "exchangeRate"].includes(key)) next = Number(value);
+      if (["discount", "exchangeRate", "paymentTerms"].includes(key)) next = Number(value);
       if (["pricesInclusive", "taxReviewed", "qualifyingTurnover"].includes(key))
         next = value === "true";
       if (
@@ -165,6 +165,10 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
       }
       if (key === "exchangeRate" && (!Number.isFinite(next) || (next as number) <= 0)) {
         toast.error("Enter a positive exchange rate.");
+        return false;
+      }
+      if (key === "paymentTerms" && (!Number.isInteger(next) || (next as number) < 0 || (next as number) > 365)) {
+        toast.error("Payment terms must be between 0 and 365 days.");
         return false;
       }
       update({ [key]: next } as Partial<Invoice>);
@@ -214,7 +218,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
         dirty.current = false;
         setDraft({ ...draft, status: "Sent", issuedAt: new Date().toISOString() });
         if (persisted) toast.success("Invoice issued and saved");
-        else toast.error("Invoice updated in this session, but could not be saved to this device.");
+        else toast.error("Invoice updated in this session, but could not be saved.");
       } catch (e) {
         setErrors([e instanceof Error ? e.message : "Invoice could not be issued."]);
         toast.error(e instanceof Error ? e.message : "Invoice could not be issued.");
@@ -227,8 +231,8 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
     dirty.current = false;
     const persisted = lock ? updateIssued(draft) : saveInvoice(draft);
     setSaveState(persisted ? "saved" : "error");
-    if (persisted) toast.success(lock ? "Invoice updates saved" : "Draft saved on this device");
-    else toast.error("Changes could not be saved. Export a backup before leaving.");
+    if (persisted) toast.success(lock ? "Invoice updates saved" : "Draft saved");
+    else toast.error("Changes could not be saved. Check storage availability.");
     setErrors([]);
   };
   return (
@@ -256,6 +260,10 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
         <Button variant="outline" onClick={onSave}>
           <Save />
           <span className="button-text">Save</span>
+        </Button>
+        <Button variant="outline" onClick={() => void downloadInvoicePdf(draft).then(() => toast.success("PDF downloaded")).catch(() => toast.error("PDF could not be generated. Try Print / PDF."))}>
+          <Download />
+          <span className="button-text">Download PDF</span>
         </Button>
         <Button variant="outline" onClick={printInvoice}>
           <Printer />
@@ -395,11 +403,8 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
               />
             </Field>
           </div>
-          <Field label="Client">
-            <select
-              value={draft.client?.id ?? ""}
-              onChange={(e) => {
-                const client = data.clients.find((c) => c.id === e.target.value) ?? null;
+          <ChoiceField label="Client" value={draft.client?.id ?? ""} onChange={(value) => {
+                const client = data.clients.find((c) => c.id === value) ?? null;
                 update({
                   client,
                   currency: client?.currency ?? draft.currency,
@@ -411,47 +416,13 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
                       }
                     : {}),
                 });
-              }}
-              disabled={lock}
-            >
-              <option value="">Choose a client</option>
-              {data.clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.company || c.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+              }} disabled={lock} options={[{value:"",label:"Choose a client"},...data.clients.map(c => ({value:c.id,label:c.company || c.name}))]} />
           <Button variant="outline" onClick={() => setClientOpen(true)}>
             Add client
           </Button>
-          <Field label="Currency">
-            <select
-              value={draft.currency}
-              onChange={(e) => update({ currency: e.target.value as Invoice["currency"] })}
-              disabled={lock}
-            >
-              {["EUR", "USD", "GBP", "CHF"].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="VAT treatment">
-            <select
-              value={draft.treatment}
-              onChange={(e) => update({ treatment: e.target.value as Invoice["treatment"] })}
-              disabled={lock}
-            >
-              {["standard", "reduced", "zero", "exempt", "outside", "reverse", "unregistered"].map(
-                (t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ),
-              )}
-            </select>
-            <span className="field-hint">Suggestion: {suggestion.reason}</span>
-          </Field>
+          <ChoiceField label="Currency" value={draft.currency} onChange={(value) => update({ currency: value as Invoice["currency"] })} disabled={lock} options={["EUR","USD","GBP","CHF"].map(value => ({value,label:value}))} />
+          <ChoiceField label="VAT treatment" value={draft.treatment} onChange={(value) => update({ treatment: value as Invoice["treatment"] })} disabled={lock} options={[{value:"standard",label:`Standard ${draft.business.standardVatRate}%`},{value:"reduced",label:`Reduced ${draft.business.reducedVatRate}%`},...(["zero","exempt","outside","reverse","unregistered"] as const).map(value => ({value,label:value}))]} />
+          <span className="field-hint">Suggestion: {suggestion.reason}</span>
           <label className="checkbox-field">
             <input
               type="checkbox"
@@ -653,7 +624,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
                 dirty.current = false;
                 setDraft(next);
                 if (persisted) toast.success("Payment recorded");
-                else toast.error("Payment could not be saved to this device");
+                else toast.error("Payment could not be saved");
               }}
             />
           )}

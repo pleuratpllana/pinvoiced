@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { initialData, validBackup, type StudioData, type Invoice, updateDraft, createInvoice, issueErrors, type Client, type Template, type Business } from './model';
+import { emptyBusiness, initialData, validBackup, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, issueErrors, type Client, type Template, type Business } from './model';
 
 const STORAGE_KEY = 'personal-invoice-studio.v1';
 interface Store {
@@ -8,6 +8,7 @@ interface Store {
   issueInvoice: (invoice: Invoice) => boolean; updateIssued: (invoice: Invoice) => boolean;
   saveClient: (client: Client) => boolean; deleteClient: (id: string) => boolean;
   saveBusiness: (business: Business) => boolean; saveTemplate: (template: Template) => boolean;
+  saveTaxPayment: (payment: Omit<TaxPaymentRecord, 'updatedAt'>) => boolean;
   deleteTemplate: (id: string) => boolean; replace: (data: StudioData) => boolean;
 }
 const Context = createContext<Store | null>(null);
@@ -16,14 +17,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [storageError, setStorageError] = useState('');
   useEffect(() => {
-    try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) { const parsed: unknown = JSON.parse(raw); if (!validBackup(parsed)) throw new Error('Saved data is invalid.'); setData(parsed); } }
-    catch { setStorageError('Your saved data could not be loaded. Export a backup before making changes.'); }
+    try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) { const parsed: unknown = JSON.parse(raw); if (!validBackup(parsed)) throw new Error('Saved data is invalid.');
+      const saved = parsed as StudioData;
+      const migratedBusiness = { ...emptyBusiness, ...saved.business };
+      const migrated = { ...saved, business: migratedBusiness, taxPayments: saved.taxPayments ?? [], invoices: saved.invoices.map(invoice => ({ ...invoice, business: { ...emptyBusiness, ...invoice.business }, paymentTerms: invoice.paymentTerms ?? migratedBusiness.paymentTerms, legalTerms: invoice.legalTerms ?? migratedBusiness.legalTerms })) };
+      setData(migrated);
+    } }
+    catch { setStorageError('Saved records could not be loaded. Avoid making changes until storage is available.'); }
     setReady(true);
   }, []);
   function persist(next: StudioData): boolean {
     let saved = true;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); setStorageError(''); }
-    catch { saved = false; setStorageError('Changes could not be saved on this browser. Export a backup now to avoid losing them.'); }
+    catch { saved = false; setStorageError('Changes could not be saved. Check available storage before continuing.'); }
     setData(next);
     return saved;
   }
@@ -49,9 +55,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     saveClient(client) { return persist({ ...data, clients: [...data.clients.filter(c => c.id !== client.id), client] }); },
     deleteClient(id) { return persist({ ...data, clients: data.clients.filter(c => c.id !== id) }); },
     saveBusiness(business) { return persist({ ...data, business }); },
+    saveTaxPayment(payment) {
+      const record = {
+        ...payment,
+        incomeTaxPaid: Number.isFinite(payment.incomeTaxPaid) ? Math.max(0, payment.incomeTaxPaid) : 0,
+        pensionPaid: Number.isFinite(payment.pensionPaid) ? Math.max(0, payment.pensionPaid) : 0,
+        updatedAt: new Date().toISOString(),
+      };
+      return persist({ ...data, taxPayments: [...data.taxPayments.filter(item => item.year !== payment.year || item.quarter !== payment.quarter), record] });
+    },
     saveTemplate(template) { return persist({ ...data, templates: [...data.templates.filter(t => t.id !== template.id), template] }); },
     deleteTemplate(id) { return persist({ ...data, templates: data.templates.filter(t => t.id !== id) }); },
-    replace(next) { return persist(next); },
+    replace(next) { return persist({ ...next, business: { ...emptyBusiness, ...next.business }, taxPayments: next.taxPayments ?? [], invoices: next.invoices.map(invoice => ({ ...invoice, business: { ...emptyBusiness, ...invoice.business }, paymentTerms: invoice.paymentTerms ?? next.business.paymentTerms, legalTerms: invoice.legalTerms ?? next.business.legalTerms })) }); },
   };
   return <Context.Provider value={store}>{children}</Context.Provider>;
 }

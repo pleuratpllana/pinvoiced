@@ -231,6 +231,10 @@ export function ElementContent({
               )}
             </strong>
           </div>
+          <div>
+            <span>Payment terms</span>
+            <strong>{field("invoice.paymentTerms", "Payment terms in days", String(invoice.paymentTerms), "number", "14 days", `${invoice.paymentTerms} days`)}</strong>
+          </div>
           <h1>Invoice</h1>
         </div>
       );
@@ -383,7 +387,10 @@ export function ElementContent({
                     "text",
                     "Treatment",
                     treatments[invoice.treatment],
-                    Object.entries(treatments).map(([value, label]) => ({ value, label })),
+                    Object.entries(treatments).map(([value, label]) => ({
+                      value,
+                      label: value === "standard" ? `Standard VAT · ${b.standardVatRate}%` : value === "reduced" ? `Reduced VAT · ${b.reducedVatRate}%` : label,
+                    })),
                   )}
                 </span>
               </div>
@@ -478,7 +485,9 @@ export function ElementContent({
               <span>
                 {total.rate
                   ? `VAT ${total.rate}%${invoice.pricesInclusive ? " (included)" : ""}`
-                  : treatments[invoice.treatment]}
+                  : !b.vatRegistered
+                    ? "VAT 0%"
+                    : treatments[invoice.treatment]}
               </span>
               <span>{formatMoney(total.vat, invoice.currency)}</span>
             </div>
@@ -578,7 +587,8 @@ export function ElementContent({
               {field("invoice.taxBasis", "Tax basis", invoice.taxBasis, "multiline", "Tax basis")}
             </p>
           )}
-          {!b.vatRegistered && <p>VAT not charged. Business not VAT registered.</p>}
+          {(invoice.legalTerms || editable) && <p>{field("invoice.legalTerms", "Legal terms", invoice.legalTerms, "multiline", "Legal terms & conditions")}</p>}
+          {!b.vatRegistered && <p>Business not registered for VAT.</p>}
         </div>
       );
     case "footer":
@@ -652,6 +662,38 @@ export function InvoiceDocument({
 }
 export function printInvoice() {
   window.print();
+}
+
+export async function downloadInvoicePdf(invoice: Invoice) {
+  const [{ default: html2canvas }, { default: jsPDF }, { createRoot }, { flushSync }] =
+    await Promise.all([
+      import("html2canvas"),
+      import("jspdf"),
+      import("react-dom/client"),
+      import("react-dom"),
+    ]);
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-10000px;top:0;z-index:-1;background:white";
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    flushSync(() => root.render(<InvoiceDocument invoice={invoice} />));
+    await document.fonts.ready;
+    await Promise.all([...host.querySelectorAll<HTMLImageElement>("img")].map((image) => image.decode().catch(() => undefined)));
+    const pages = [...host.querySelectorAll<HTMLElement>(".invoice-paper")];
+    if (!pages.length) throw new Error("The invoice document is empty.");
+    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+    for (const [index, page] of pages.entries()) {
+      const canvas = await html2canvas(page, { scale: 2, backgroundColor: null, useCORS: true });
+      if (index) pdf.addPage();
+      pdf.addImage(canvas.toDataURL("image/jpeg", 0.94), "JPEG", 0, 0, 210, 297, undefined, "FAST");
+    }
+    const safeName = (invoice.number || "invoice").replace(/[^a-z0-9-_]/gi, "-");
+    pdf.save(`${safeName}.pdf`);
+  } finally {
+    root.unmount();
+    host.remove();
+  }
 }
 export function PrintDocument({ invoice }: { invoice: Invoice }) {
   return (

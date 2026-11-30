@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ClientDialog } from "./client-dialog";
 import { InvoiceDocument } from "./document";
-import { Field, NumberField } from "./fields";
+import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
 import {
   calculate,
@@ -13,9 +13,13 @@ import {
   initialData,
   invoiceStatus,
   previewInvoice,
+  quarterlyTaxEstimate,
   validBackup,
   type Client,
+  type Business,
+  type Invoice,
 } from "@/lib/invoice/model";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export function InvoicesPage() {
   const { data } = useStudio();
@@ -189,16 +193,28 @@ export function TemplatesPage() {
   );
 }
 export function SettingsPage() {
-  const { data, ready, saveBusiness, replace, storageError } = useStudio();
+  const { data, ready, saveBusiness, saveTaxPayment, replace, storageError } = useStudio();
   const [business, setBusiness] = useState(data.business);
   const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
   useEffect(() => setBusiness(data.business), [data.business, ready]);
+  useEffect(() => {
+    if (!ready || business === data.business) return;
+    setSaving(true);
+    const timeout = window.setTimeout(() => {
+      const persisted = saveBusiness(business);
+      setSaving(false);
+      if (persisted) toast.success("Business settings saved");
+      else toast.error("Settings could not be saved");
+    }, 650);
+    return () => window.clearTimeout(timeout);
+  }, [business, data.business, ready, saveBusiness]);
   const save = () => {
     const persisted = saveBusiness(business);
     setMessage(
       persisted
-        ? "Business settings saved on this device."
-        : "Settings could not be saved to this device.",
+        ? "Business settings saved."
+        : "Settings could not be saved.",
     );
     if (persisted) toast.success("Settings saved");
     else toast.error("Settings could not be saved");
@@ -220,10 +236,10 @@ export function SettingsPage() {
       const persisted = replace(parsed);
       setBusiness(parsed.business);
       setMessage(
-        persisted ? "Backup imported." : "Backup imported but could not be saved to this device.",
+        persisted ? "Records imported." : "Records imported but could not be saved.",
       );
-      if (persisted) toast.success("Backup imported");
-      else toast.error("Backup import could not be saved");
+      if (persisted) toast.success("Records imported");
+      else toast.error("Record import could not be saved");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not read this backup.");
     }
@@ -242,7 +258,7 @@ export function SettingsPage() {
           <h1>
             Settings<span className="heading-period">.</span>
           </h1>
-          <p className="page-subtitle">Business identity, tax details and portable backups.</p>
+          <p className="page-subtitle">Business identity, tax details, and invoice defaults.</p>
         </div>
       </header>
       <section className="settings-section settings-form">
@@ -291,7 +307,7 @@ export function SettingsPage() {
           />
         </Field>
         <div className="form-grid">
-          <Field label="Registration number">
+          <Field label="ARBK business number (FBN)">
             <input
               value={business.registrationNumber}
               onChange={(e) => setBusiness({ ...business, registrationNumber: e.target.value })}
@@ -327,22 +343,55 @@ export function SettingsPage() {
                 onChange={(e) => setBusiness({ ...business, vatDate: e.target.value })}
               />
             </Field>
-            <Field label="Default VAT rate">
-              <select
-                value={business.defaultTreatment}
-                onChange={(e) =>
-                  setBusiness({
-                    ...business,
-                    defaultTreatment: e.target.value as typeof business.defaultTreatment,
-                  })
-                }
-              >
-                <option value="standard">Standard 18%</option>
-                <option value="reduced">Reduced 8%</option>
-              </select>
-            </Field>
+            <ChoiceField label="Default VAT rate" value={business.defaultTreatment} onChange={(value) => setBusiness({ ...business, defaultTreatment: value as typeof business.defaultTreatment })} options={[{value:"standard",label:`Standard ${business.standardVatRate}%`},{value:"reduced",label:`Reduced ${business.reducedVatRate}%`}]} />
+            <NumberField label="Standard VAT rate (%)" value={business.standardVatRate} onChange={(standardVatRate) => setBusiness({ ...business, standardVatRate })} min={0} max={100} step={0.5} />
+            <NumberField label="Reduced VAT rate (%)" value={business.reducedVatRate} onChange={(reducedVatRate) => setBusiness({ ...business, reducedVatRate })} min={0} max={100} step={0.5} />
           </div>
         )}
+        <NumberField label="VAT registration threshold (€)" value={business.vatRegistrationThreshold} onChange={(vatRegistrationThreshold) => setBusiness({ ...business, vatRegistrationThreshold })} min={1} step={1000} />
+        <h2>Tax profile</h2>
+        <p>Business tax is estimated separately from invoice totals. Confirm your regime with ATK or an accountant.</p>
+        <div className="form-grid">
+          <Field label="Legal entity">
+            <Select value={business.legalEntityType} onValueChange={(legalEntityType) => setBusiness({ ...business, legalEntityType: legalEntityType as typeof business.legalEntityType })}>
+              <SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
+                <SelectItem value="individual-business">Individual business (FBN)</SelectItem>
+                <SelectItem value="company">Company</SelectItem>
+                <SelectItem value="partnership">Partnership</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Income tax regime">
+            <Select value={business.incomeTaxRegime} onValueChange={(incomeTaxRegime) => setBusiness({ ...business, incomeTaxRegime: incomeTaxRegime as typeof business.incomeTaxRegime })}>
+              <SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
+                <SelectItem value="unconfigured">Choose / not configured</SelectItem>
+                <SelectItem value="gross-turnover">Quarterly gross income</SelectItem>
+                <SelectItem value="net-profit">Net profit estimate</SelectItem>
+                <SelectItem value="corporate">Corporate income tax</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Business activity">
+            <Select value={business.activityType} onValueChange={(activityType) => setBusiness({ ...business, activityType: activityType as typeof business.activityType, grossTaxRate: activityType === "trade" ? 3 : activityType === "services" ? 9 : business.grossTaxRate })}>
+              <SelectTrigger><SelectValue /></SelectTrigger><SelectContent>
+                <SelectItem value="services">Services / professional</SelectItem>
+                <SelectItem value="trade">Trade / commercial</SelectItem>
+                <SelectItem value="other">Other</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
+          <NumberField label="Expected annual gross income (€)" value={business.annualGrossIncome} onChange={(annualGrossIncome) => setBusiness({ ...business, annualGrossIncome })} min={0} step={500} />
+          {business.incomeTaxRegime === "gross-turnover" && <NumberField label="Quarterly gross tax rate (%)" value={business.grossTaxRate} onChange={(grossTaxRate) => setBusiness({ ...business, grossTaxRate })} min={0} max={100} step={0.5} />}
+          {business.incomeTaxRegime === "net-profit" || business.incomeTaxRegime === "corporate" ? <>
+            <NumberField label="Estimated quarterly taxable profit (€)" value={business.estimatedQuarterlyTaxableProfit} onChange={(estimatedQuarterlyTaxableProfit) => setBusiness({ ...business, estimatedQuarterlyTaxableProfit })} min={0} step={100} />
+            <NumberField label="Estimated income tax rate (%)" value={business.incomeTaxRate} onChange={(incomeTaxRate) => setBusiness({ ...business, incomeTaxRate })} min={0} max={100} step={0.5} />
+          </> : null}
+          <NumberField label="Pension contribution rate (%)" value={business.pensionRate} onChange={(pensionRate) => setBusiness({ ...business, pensionRate })} min={10} max={30} step={0.5} />
+          <NumberField label="Estimated quarterly pension base (€)" value={business.estimatedQuarterlyPensionBase} onChange={(estimatedQuarterlyPensionBase) => setBusiness({ ...business, estimatedQuarterlyPensionBase })} min={0} step={100} />
+          <NumberField label="Minimum quarterly pension (€)" value={business.minimumQuarterlyPension} onChange={(minimumQuarterlyPension) => setBusiness({ ...business, minimumQuarterlyPension })} min={0} step={10} />
+        </div>
+        <p className="field-hint">Quarterly gross-income estimates use 3% for trade or 9% for services, with minimum €37.50 when a quarter has income. Eligibility depends on entity type and annual gross income (individual businesses up to €50,000; small corporations up to €30,000). Pension contributions are tracked separately; update the minimum when the wage regulation changes. This is a planning estimate, not a filing.</p>
+        <TaxQuarterlySummary business={business} invoices={data.invoices} payments={data.taxPayments} year={new Date().getFullYear()} onPaymentChange={saveTaxPayment} />
         <h2>Payment & invoice defaults</h2>
         <div className="form-grid">
           <Field label="Bank name">
@@ -363,18 +412,7 @@ export function SettingsPage() {
               onChange={(e) => setBusiness({ ...business, swift: e.target.value })}
             />
           </Field>
-          <Field label="Currency">
-            <select
-              value={business.currency}
-              onChange={(e) =>
-                setBusiness({ ...business, currency: e.target.value as typeof business.currency })
-              }
-            >
-              {["EUR", "USD", "GBP", "CHF"].map((currency) => (
-                <option key={currency}>{currency}</option>
-              ))}
-            </select>
-          </Field>
+          <ChoiceField label="Currency" value={business.currency} onChange={(value) => setBusiness({ ...business, currency: value as typeof business.currency })} options={["EUR","USD","GBP","CHF"].map(value => ({value,label:value}))} />
           <Field label="Invoice prefix">
             <input
               value={business.prefix}
@@ -396,40 +434,29 @@ export function SettingsPage() {
             max={365}
           />
         </div>
-        <Field label="Default invoice template">
-          <select
-            value={business.defaultTemplate}
-            onChange={(e) => setBusiness({ ...business, defaultTemplate: e.target.value })}
-          >
-            {data.templates.map((template) => (
-              <option key={template.id} value={template.id}>
-                {template.name}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <ChoiceField label="Default invoice template" value={business.defaultTemplate} onChange={(defaultTemplate) => setBusiness({ ...business, defaultTemplate })} options={data.templates.map(template => ({value:template.id,label:template.name}))} />
         <Field label="Default payment instructions">
           <textarea
             value={business.notes}
             onChange={(e) => setBusiness({ ...business, notes: e.target.value })}
           />
         </Field>
-        <Button onClick={save}>Save settings</Button>
+        <Field label="Default legal terms">
+          <textarea value={business.legalTerms} onChange={(e) => setBusiness({ ...business, legalTerms: e.target.value })} placeholder="Optional service, delivery, or late-payment terms" />
+        </Field>
+        <div className="settings-save-row"><Button onClick={save}>Save now</Button><span role="status">{saving ? "Saving changes…" : "Changes save automatically"}</span></div>
       </section>
       <section className="settings-section">
-        <h2>Backup</h2>
-        <p>
-          Invoices stay in this browser. Export a copy before changing devices or clearing browser
-          data.
-        </p>
+        <h2>Data portability</h2>
+        <p>Download a portable copy of your studio data or restore records from a file.</p>
         <div className="backup-actions">
           <Button variant="outline" onClick={exportBackup}>
             <Download />
-            Export backup
+            Export data
           </Button>
           <label className="button button-outline">
             <Upload />
-            Import backup
+            Import data
             <input
               type="file"
               accept="application/json,.json"
@@ -453,7 +480,33 @@ function Empty({ title }: { title: string }) {
     <div className="collection-empty">
       <FileText />
       <h2>{title}</h2>
-      <p>Your records are stored privately in this browser.</p>
+      <p>Create your first invoice to start your records.</p>
+    </div>
+  );
+}
+
+function TaxQuarterlySummary({ business, invoices, payments, year, onPaymentChange }: { business: Business; invoices: Invoice[]; payments: { year:number; quarter:number; incomeTaxPaid:number; pensionPaid:number; updatedAt?: string }[]; year: number; onPaymentChange: (payment: {year:number;quarter:number;incomeTaxPaid:number;pensionPaid:number}) => boolean }) {
+  const summary = quarterlyTaxEstimate(business, invoices, year);
+  const savePayment = (payment: {year:number;quarter:number;incomeTaxPaid:number;pensionPaid:number}) => {
+    if (onPaymentChange(payment)) toast.success("Quarterly payment updated");
+    else toast.error("Quarterly payment could not be saved");
+  };
+  return (
+    <div className="tax-summary" aria-live="polite">
+      <div className="tax-summary-heading">
+        <div><span className="eyebrow">ESTIMATE · {year}</span><h3>Business tax reserve</h3></div>
+        <span className="tax-separate-label">Separate from customer invoices</span>
+      </div>
+      {!summary.configured ? <p>Choose a tax regime to see a quarterly estimate.</p> : business.incomeTaxRegime === "gross-turnover" && !summary.eligible ? <p>The selected gross-income regime does not match this entity type and entered turnover threshold. Review your applicable regime with ATK.</p> : (
+        <>
+          <div className="tax-quarter-grid">{summary.quarters.map((quarter) => {
+            const record = payments.find(payment => payment.year === year && payment.quarter === quarter.quarter);
+            const due = ["15 Apr","15 Jul","15 Oct",`15 Jan ${year + 1}`][quarter.quarter - 1];
+            return <div className="tax-quarter" key={quarter.quarter}><span>Q{quarter.quarter} · due {due}</span><strong>{quarter.incomeTax === null ? "Configure regime" : formatMoney(quarter.incomeTax)}</strong><small>{business.incomeTaxRegime === "gross-turnover" ? "income tax reserve" : "configured profit estimate"}</small><small>{formatMoney(quarter.pension)} pension estimate</small><label>Tax paid<input aria-label={`Q${quarter.quarter} income tax paid`} type="number" min="0" step="0.01" defaultValue={record?.incomeTaxPaid ?? 0} onBlur={event => savePayment({year,quarter:quarter.quarter,incomeTaxPaid:Number(event.target.value) || 0,pensionPaid:record?.pensionPaid ?? 0})} /></label><label>Pension paid<input aria-label={`Q${quarter.quarter} pension paid`} type="number" min="0" step="0.01" defaultValue={record?.pensionPaid ?? 0} onBlur={event => savePayment({year,quarter:quarter.quarter,incomeTaxPaid:record?.incomeTaxPaid ?? 0,pensionPaid:Number(event.target.value) || 0})} /></label></div>;
+          })}</div>
+          <div className="tax-summary-total"><span>Annual planning reserve</span><strong>{formatMoney(summary.incomeTaxTotal + summary.pensionTotal)}</strong><span>Income tax reserve {formatMoney(summary.incomeTaxTotal)} · Pension reserve {formatMoney(summary.pensionTotal)} · Payments recorded {formatMoney(payments.filter(payment => payment.year === year).reduce((sum,payment) => sum + payment.incomeTaxPaid + payment.pensionPaid,0))}</span></div>
+        </>
+      )}
     </div>
   );
 }
