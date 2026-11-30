@@ -4,7 +4,7 @@ import { Download, FileText, Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ClientDialog } from "./client-dialog";
 import { InvoiceDocument } from "./document";
-import { Field } from "./fields";
+import { Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
 import {
   calculate,
@@ -259,6 +259,27 @@ export function SettingsPage() {
           />
         </Field>
         <div className="form-grid">
+          <Field label="Phone">
+            <input
+              value={business.phone}
+              onChange={(e) => setBusiness({ ...business, phone: e.target.value })}
+            />
+          </Field>
+          <Field label="Website">
+            <input
+              value={business.website}
+              onChange={(e) => setBusiness({ ...business, website: e.target.value })}
+            />
+          </Field>
+        </div>
+        <Field label="Logo image URL">
+          <input
+            value={business.logo}
+            onChange={(e) => setBusiness({ ...business, logo: e.target.value })}
+            placeholder="https://…"
+          />
+        </Field>
+        <div className="form-grid">
           <Field label="Registration number">
             <input
               value={business.registrationNumber}
@@ -311,6 +332,77 @@ export function SettingsPage() {
             </Field>
           </div>
         )}
+        <h2>Payment & invoice defaults</h2>
+        <div className="form-grid">
+          <Field label="Bank name">
+            <input
+              value={business.bankName}
+              onChange={(e) => setBusiness({ ...business, bankName: e.target.value })}
+            />
+          </Field>
+          <Field label="IBAN">
+            <input
+              value={business.iban}
+              onChange={(e) => setBusiness({ ...business, iban: e.target.value })}
+            />
+          </Field>
+          <Field label="SWIFT / BIC">
+            <input
+              value={business.swift}
+              onChange={(e) => setBusiness({ ...business, swift: e.target.value })}
+            />
+          </Field>
+          <Field label="Currency">
+            <select
+              value={business.currency}
+              onChange={(e) =>
+                setBusiness({ ...business, currency: e.target.value as typeof business.currency })
+              }
+            >
+              {["EUR", "USD", "GBP", "CHF"].map((currency) => (
+                <option key={currency}>{currency}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Invoice prefix">
+            <input
+              value={business.prefix}
+              onChange={(e) => setBusiness({ ...business, prefix: e.target.value })}
+            />
+          </Field>
+          <NumberField
+            label="Next invoice number"
+            value={business.nextNumber}
+            onChange={(nextNumber) => setBusiness({ ...business, nextNumber })}
+            step={1}
+            min={1}
+          />
+          <NumberField
+            label="Payment terms (days)"
+            value={business.paymentTerms}
+            onChange={(paymentTerms) => setBusiness({ ...business, paymentTerms })}
+            step={1}
+            max={365}
+          />
+        </div>
+        <Field label="Default invoice template">
+          <select
+            value={business.defaultTemplate}
+            onChange={(e) => setBusiness({ ...business, defaultTemplate: e.target.value })}
+          >
+            {data.templates.map((template) => (
+              <option key={template.id} value={template.id}>
+                {template.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Default payment instructions">
+          <textarea
+            value={business.notes}
+            onChange={(e) => setBusiness({ ...business, notes: e.target.value })}
+          />
+        </Field>
         <Button onClick={save}>Save settings</Button>
       </section>
       <section className="settings-section">

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Plus, Printer, Save, Send, Trash2 } from "lucide-react";
+import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
 import { ClientDialog } from "./client-dialog";
-import { InvoiceDocument, printInvoice } from "./document";
+import { ElementContent, elementStyle, InvoiceDocument, pageItems, printInvoice } from "./document";
 import { Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
 import {
@@ -15,15 +16,18 @@ import {
   taxSuggestion,
   uid,
   type Invoice,
+  type Element,
   type LineItem,
 } from "@/lib/invoice/model";
 
 export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) {
-  const { data, ready, newInvoice, saveInvoice, issueInvoice, updateIssued } = useStudio();
+  const { data, ready, newInvoice, saveInvoice, issueInvoice, updateIssued, saveTemplate } =
+    useStudio();
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Invoice | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [clientOpen, setClientOpen] = useState(false);
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const saved = data.invoices.find((i) => i.id === invoiceId);
   useEffect(() => {
     if (saved) setDraft(structuredClone(saved));
@@ -74,6 +78,13 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
     setDraft((current) => (current ? { ...current, ...changes } : current));
   const changeItem = (id: string, changes: Partial<LineItem>) =>
     update({ items: draft.items.map((item) => (item.id === id ? { ...item, ...changes } : item)) });
+  const changeElement = (id: string, changes: Partial<Element>) =>
+    update({
+      elements: draft.elements.map((element) =>
+        element.id === id ? { ...element, ...changes } : element,
+      ),
+    });
+  const selectedElement = draft.elements.find((element) => element.id === selectedElementId);
   const lock = draft.status !== "Draft";
   const suggestion = taxSuggestion(draft.business, draft.client);
   const onIssue = () => {
@@ -124,6 +135,25 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
           <span className="button-text">Print / PDF</span>
         </Button>
         {!lock && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              const name = window.prompt("Name this invoice template");
+              if (name?.trim())
+                saveTemplate({
+                  id: uid(),
+                  name: name.trim(),
+                  description: "Saved from your invoice studio.",
+                  elements: structuredClone(draft.elements),
+                  paper: draft.paper,
+                });
+            }}
+          >
+            <Save />
+            <span className="button-text">Save template</span>
+          </Button>
+        )}
+        {!lock && (
           <Button onClick={onIssue}>
             <Send />
             <span className="button-text">Issue invoice</span>
@@ -133,6 +163,83 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
       <div className="studio-body">
         <section className="studio-left studio-panel-section no-print">
           <h2 className="right-title">Invoice details</h2>
+          <div className="studio-panel-section">
+            <h3>Page elements</h3>
+            {draft.elements.map((element) => (
+              <div
+                className={`layer-row ${selectedElementId === element.id ? "selected" : ""}`}
+                key={element.id}
+              >
+                <Button variant="ghost" onClick={() => setSelectedElementId(element.id)}>
+                  {element.name}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={element.hidden ? "Show element" : "Hide element"}
+                  disabled={lock}
+                  onClick={() => changeElement(element.id, { hidden: !element.hidden })}
+                >
+                  {element.hidden ? "○" : "●"}
+                </Button>
+              </div>
+            ))}
+          </div>
+          {selectedElement && (
+            <div className="studio-panel-section">
+              <h3>{selectedElement.name}</h3>
+              <div className="form-grid">
+                <NumberField
+                  label="X"
+                  value={selectedElement.x}
+                  onChange={(x) => changeElement(selectedElement.id, { x })}
+                  disabled={lock || selectedElement.locked}
+                  step={1}
+                />
+                <NumberField
+                  label="Y"
+                  value={selectedElement.y}
+                  onChange={(y) => changeElement(selectedElement.id, { y })}
+                  disabled={lock || selectedElement.locked}
+                  step={1}
+                />
+                <NumberField
+                  label="Width"
+                  value={selectedElement.width}
+                  onChange={(width) => changeElement(selectedElement.id, { width })}
+                  disabled={lock || selectedElement.locked}
+                  step={1}
+                  min={24}
+                />
+                <NumberField
+                  label="Height"
+                  value={selectedElement.height}
+                  onChange={(height) => changeElement(selectedElement.id, { height })}
+                  disabled={lock || selectedElement.locked}
+                  step={1}
+                  min={16}
+                />
+              </div>
+              {(selectedElement.kind === "heading" || selectedElement.kind === "text") && (
+                <Field label="Text">
+                  <textarea
+                    value={selectedElement.text}
+                    onChange={(e) => changeElement(selectedElement.id, { text: e.target.value })}
+                    disabled={lock || selectedElement.locked}
+                  />
+                </Field>
+              )}
+              <label className="checkbox-field">
+                <input
+                  type="checkbox"
+                  checked={selectedElement.locked}
+                  onChange={(e) => changeElement(selectedElement.id, { locked: e.target.checked })}
+                  disabled={lock}
+                />
+                Lock position
+              </label>
+            </div>
+          )}
           <Field label="Invoice number">
             <input
               value={draft.number}
@@ -276,7 +383,49 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
         </section>
         <section className="studio-canvas">
           <div className="studio-document-wrap">
-            <InvoiceDocument invoice={draft} />
+            {pageItems(draft.items).map((items, page) => (
+              <div className={`invoice-paper paper-${draft.paper} canvas-page`} key={page}>
+                {draft.elements
+                  .filter((element) => !element.hidden)
+                  .map((element) => (
+                    <Rnd
+                      key={`${page}-${element.id}`}
+                      className={`document-element canvas-element kind-${element.kind} ${selectedElementId === element.id ? "element-selected" : ""} ${element.locked ? "element-locked" : ""}`}
+                      position={{ x: element.x, y: element.y }}
+                      size={{ width: element.width, height: element.height }}
+                      bounds="parent"
+                      disableDragging={lock || element.locked}
+                      enableResizing={!lock && !element.locked}
+                      minWidth={24}
+                      minHeight={16}
+                      onMouseDown={() => setSelectedElementId(element.id)}
+                      onDragStop={(_event, position) =>
+                        changeElement(element.id, { x: position.x, y: position.y })
+                      }
+                      onResizeStop={(_event, _direction, ref, _delta, position) =>
+                        changeElement(element.id, {
+                          x: position.x,
+                          y: position.y,
+                          width: ref.offsetWidth,
+                          height: ref.offsetHeight,
+                        })
+                      }
+                    >
+                      <div className="element-inner" style={elementStyle(element)}>
+                        <ElementContent
+                          element={element}
+                          invoice={draft}
+                          items={items}
+                          page={page}
+                          pages={pageItems(draft.items).length}
+                          editable={!lock && !element.locked}
+                          onText={(text) => changeElement(element.id, { text })}
+                        />
+                      </div>
+                    </Rnd>
+                  ))}
+              </div>
+            ))}
           </div>
         </section>
         <aside className="studio-right no-print">
