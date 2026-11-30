@@ -5,6 +5,7 @@ const STORAGE_KEY = 'personal-invoice-studio.v1';
 interface Store {
   data: StudioData; ready: boolean; storageError: string;
   newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice; saveInvoice: (invoice: Invoice) => boolean;
+  deleteInvoice: (id: string) => boolean; deleteInvoices: (ids: string[]) => boolean;
   issueInvoice: (invoice: Invoice) => boolean; updateIssued: (invoice: Invoice) => boolean;
   saveClient: (client: Client) => boolean; deleteClient: (id: string) => boolean;
   saveBusiness: (business: Business) => boolean; saveTemplate: (template: Template) => boolean;
@@ -30,7 +31,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     let saved = true;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); setStorageError(''); }
     catch { saved = false; setStorageError('Changes could not be saved. Check available storage before continuing.'); }
-    setData(next);
+    if (saved) setData(next);
     return saved;
   }
   const store: Store = {
@@ -40,7 +41,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       persist({ ...data, business: { ...data.business, nextNumber: data.business.nextNumber + 1 }, invoices: [invoice, ...data.invoices] });
       return invoice;
     },
-    saveInvoice(invoice) { const previous = data.invoices.find(i => i.id === invoice.id); const next = previous ? updateDraft(previous, invoice) : invoice; return persist({ ...data, invoices: [next, ...data.invoices.filter(i => i.id !== invoice.id)] }); },
+    saveInvoice(invoice) { const previous = data.invoices.find(i => i.id === invoice.id); const next = previous?.status === 'Draft' ? updateDraft(previous, invoice) : { ...invoice, id: previous?.id ?? invoice.id, updatedAt: new Date().toISOString() }; return persist({ ...data, invoices: [next, ...data.invoices.filter(i => i.id !== invoice.id)] }); },
+    deleteInvoice(id) { return persist({ ...data, invoices: data.invoices.filter(invoice => invoice.id !== id) }); },
+    deleteInvoices(ids) { const removed = new Set(ids); return persist({ ...data, invoices: data.invoices.filter(invoice => !removed.has(invoice.id)) }); },
     issueInvoice(invoice) {
       const previous = data.invoices.find(i => i.id === invoice.id);
       if (previous?.status !== 'Draft') throw new Error('This invoice has already been issued.');

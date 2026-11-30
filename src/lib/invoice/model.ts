@@ -3,7 +3,8 @@ import Decimal from "decimal.js";
 export type Currency = "EUR" | "USD" | "GBP" | "CHF";
 export type Treatment =
   "standard" | "reduced" | "zero" | "exempt" | "outside" | "reverse" | "unregistered";
-export type Status = "Draft" | "Sent" | "Partially Paid" | "Paid" | "Overdue" | "Cancelled";
+export type Status = "Paid" | "Unpaid" | "Pending" | "Overdue" | "Draft" | "Cancelled";
+export type ManualInvoiceStatus = "Unpaid" | "Pending" | "Overdue";
 export type LegalEntityType = "individual-business" | "company" | "partnership";
 export type IncomeTaxRegime = "unconfigured" | "gross-turnover" | "net-profit" | "corporate";
 export type BusinessActivity = "services" | "trade" | "other";
@@ -155,6 +156,7 @@ export interface Invoice {
   elements: Element[];
   paper: string;
   status: "Draft" | "Sent" | "Cancelled";
+  statusOverride?: ManualInvoiceStatus | undefined;
   issuedAt: string;
   payments: Payment[];
   createdAt: string;
@@ -335,9 +337,10 @@ export function invoiceStatus(invoice: Invoice, now = today()): Status {
   if (invoice.status === "Draft" || invoice.status === "Cancelled") return invoice.status;
   const c = calculate(invoice);
   if (c.balance === 0) return "Paid";
+  if (invoice.statusOverride) return invoice.statusOverride;
   if (invoice.dueDate < now) return "Overdue";
-  if (c.paid > 0) return "Partially Paid";
-  return "Sent";
+  if (c.paid > 0) return "Pending";
+  return "Unpaid";
 }
 export function taxSuggestion(
   business: Business,

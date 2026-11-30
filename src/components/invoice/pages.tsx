@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Download, FileText, Plus, Trash2, Upload } from "lucide-react";
+import { Download, FileText, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ClientDialog } from "./client-dialog";
 import { InvoiceDocument } from "./document";
 import { PaymentMethodDialog } from "./payment-method-dialog";
+import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
 import {
@@ -21,15 +22,27 @@ import {
   type Invoice,
 } from "@/lib/invoice/model";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export function InvoicesPage() {
-  const { data, newInvoice } = useStudio();
+  const { data, newInvoice, deleteInvoices } = useStudio();
   const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<{ ids: string[]; label: string } | null>(null);
   const create = (method: import("@/lib/invoice/model").PaymentMethod) => {
     const invoice = newInvoice(undefined, method);
     setPaymentDialogOpen(false);
     void navigate({ to: "/studio", search: { invoice: invoice.id } });
+  };
+  const removeInvoices = () => {
+    if (!deleteTarget) return false;
+    const removed = deleteInvoices(deleteTarget.ids);
+    if (!removed) { toast.error("Selected invoices could not be deleted. Check available storage."); return false; }
+    toast.success(deleteTarget.ids.length === 1 ? "Invoice deleted" : `${deleteTarget.ids.length} invoices deleted`);
+    setSelectedIds(current => current.filter(id => !deleteTarget.ids.includes(id)));
+    setDeleteTarget(null);
+    return true;
   };
   return (
     <main className="page-content">
@@ -41,6 +54,7 @@ export function InvoicesPage() {
           </h1>
           <p className="page-subtitle">Every draft and issued invoice, together.</p>
         </div>
+        {selectedIds.length > 0 && <Button variant="destructive" onClick={() => setDeleteTarget({ ids: selectedIds, label: `${selectedIds.length} selected invoice${selectedIds.length === 1 ? "" : "s"}` })}><Trash2 size={15} />Delete selected · {selectedIds.length}</Button>}
         <Button onClick={() => setPaymentDialogOpen(true)}>
             <Plus />
             Create invoice
@@ -51,24 +65,26 @@ export function InvoicesPage() {
           <table className="data-table">
             <thead>
               <tr>
+                <th><Checkbox aria-label="Select all invoices" checked={data.invoices.length > 0 && selectedIds.length === data.invoices.length} onCheckedChange={checked => setSelectedIds(checked ? data.invoices.map(invoice => invoice.id) : [])} /></th>
                 <th>INVOICE</th>
                 <th>CLIENT</th>
                 <th>STATUS</th>
                 <th className="amount-cell">AMOUNT</th>
+                <th><span className="sr-only">ACTIONS</span></th>
               </tr>
             </thead>
             <tbody>
               {data.invoices.map((i) => (
                 <tr key={i.id}>
+                  <td><Checkbox aria-label={`Select invoice ${i.number}`} checked={selectedIds.includes(i.id)} onCheckedChange={checked => setSelectedIds(current => checked ? [...current, i.id] : current.filter(id => id !== i.id))} /></td>
                   <td>
-                    <Link to="/studio" search={{ invoice: i.id }}>
-                      {i.number}
-                    </Link>
+                    <strong>{i.number}</strong>
                     <span className="secondary">{i.name}</span>
                   </td>
                   <td>{i.client?.company || i.client?.name || "—"}</td>
-                  <td>{invoiceStatus(i)}</td>
+                  <td><span className={`status status-${invoiceStatus(i).toLowerCase()}`}>{invoiceStatus(i)}</span></td>
                   <td className="amount-cell">{formatMoney(calculate(i).total, i.currency)}</td>
+                  <td><div className="row-actions"><Button asChild variant="ghost" size="icon"><Link to="/invoices/$invoiceId/edit" params={{ invoiceId: i.id }} aria-label={`Edit invoice ${i.number}`} title="Edit invoice"><Pencil size={15} /></Link></Button><Button variant="ghost" size="icon" aria-label={`Delete invoice ${i.number}`} title="Delete invoice" onClick={() => setDeleteTarget({ ids: [i.id], label: `${i.number} · ${i.name}` })}><Trash2 size={15} /></Button></div></td>
                 </tr>
               ))}
             </tbody>
@@ -78,13 +94,21 @@ export function InvoicesPage() {
         <Empty title="No invoices yet." />
       )}
       <PaymentMethodDialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} onSelect={create} bankName={data.business.bankName} iban={data.business.iban} payoneerEmail={data.business.payoneerEmail} />
+      <ConfirmDeleteDialog open={deleteTarget !== null} onOpenChange={open => { if (!open) setDeleteTarget(null); }} title={deleteTarget?.ids.length === 1 ? "Delete this invoice?" : "Delete selected invoices?"} description="This permanently removes the selected invoice records from your workspace." itemName={deleteTarget?.label} deleteLabel={deleteTarget?.ids.length === 1 ? "Delete invoice" : `Delete ${deleteTarget?.ids.length ?? 0} invoices`} onConfirm={removeInvoices} />
     </main>
   );
 }
 export function ClientsPage() {
   const { data, deleteClient } = useStudio();
-  const [editing, setEditing] = useState<Client | undefined>();
   const [open, setOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
+  const removeClient = () => {
+    if (!deleteTarget) return false;
+    const removed = deleteClient(deleteTarget.id);
+    if (removed) { toast.success("Client deleted"); setDeleteTarget(null); return true; }
+    toast.error("Client could not be deleted. Check available storage.");
+    return false;
+  };
   return (
     <main className="page-content">
       <header className="page-title-row">
@@ -96,10 +120,7 @@ export function ClientsPage() {
           <p className="page-subtitle">Save billing details to use them again.</p>
         </div>
         <Button
-          onClick={() => {
-            setEditing(undefined);
-            setOpen(true);
-          }}
+          onClick={() => setOpen(true)}
         >
           <Plus />
           New client
@@ -113,35 +134,22 @@ export function ClientsPage() {
                 <th>CLIENT</th>
                 <th>EMAIL</th>
                 <th>COUNTRY</th>
-                <th />
+                <th>ACTIONS</th>
               </tr>
             </thead>
             <tbody>
               {data.clients.map((c) => (
                 <tr key={c.id}>
                   <td>
-                    <button
-                      className="text-left"
-                      onClick={() => {
-                        setEditing(c);
-                        setOpen(true);
-                      }}
-                    >
-                      {c.company || c.name}
-                    </button>
+                    <strong>{c.company || c.name}</strong>
                     <span className="secondary">{c.name}</span>
                   </td>
                   <td>{c.email || "—"}</td>
                   <td>{c.country}</td>
-                  <td>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Delete client"
-                      onClick={() => deleteClient(c.id)}
-                    >
-                      <Trash2 size={15} />
-                    </Button>
+                  <td><div className="row-actions">
+                    <Button asChild variant="ghost" size="icon"><Link to="/clients/$clientId/edit" params={{ clientId: c.id }} aria-label={`Edit ${c.company || c.name}`} title="Edit client"><Pencil size={15} /></Link></Button>
+                    <Button variant="ghost" size="icon" aria-label={`Delete ${c.company || c.name}`} title="Delete client" onClick={() => setDeleteTarget(c)}><Trash2 size={15} /></Button>
+                  </div>
                   </td>
                 </tr>
               ))}
@@ -151,7 +159,8 @@ export function ClientsPage() {
       ) : (
         <Empty title="Your client list is ready." />
       )}
-      <ClientDialog open={open} onOpenChange={setOpen} {...(editing ? { client: editing } : {})} />
+      <ClientDialog open={open} onOpenChange={setOpen} />
+      <ConfirmDeleteDialog open={deleteTarget !== null} onOpenChange={value => { if (!value) setDeleteTarget(null); }} title="Delete this client?" description="This permanently removes the saved client profile. Existing invoices keep their recipient snapshots." itemName={deleteTarget ? `${deleteTarget.company || deleteTarget.name}${deleteTarget.email ? ` · ${deleteTarget.email}` : ""}` : undefined} deleteLabel="Delete client" onConfirm={removeClient} />
     </main>
   );
 }

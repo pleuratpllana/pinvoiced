@@ -15,19 +15,22 @@ import {
   createInvoice,
   emptyClient,
   formatMoney,
+  invoiceStatus,
   issueErrors,
   taxSuggestion,
   uid,
   type Invoice,
+  type Client,
   type Element,
   type LineItem,
   type IssuerField,
   type RecipientField,
   type PaymentMethod,
   type PaymentSummaryField,
+  type ManualInvoiceStatus,
 } from "@/lib/invoice/model";
 
-export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) {
+export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: string | undefined; editMode?: boolean }) {
   const {
     data,
     ready,
@@ -63,7 +66,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
   }, [invoiceId, ready]);
   const totals = useMemo(() => (draft ? calculate(draft) : null), [draft]);
   useEffect(() => {
-    if (!ready || !draft || !dirty.current || draft.status !== "Draft") return;
+    if (!ready || !draft || !dirty.current || (draft.status !== "Draft" && !editMode)) return;
     setSaveState("saving");
     autoSaveTimer.current = window.setTimeout(() => {
       const persisted = saveInvoice(draft);
@@ -79,7 +82,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
       if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
       autoSaveTimer.current = null;
     };
-  }, [draft, ready, saveInvoice]);
+  }, [draft, editMode, ready, saveInvoice]);
   useEffect(() => {
     if (storageError) setSaveState("error");
   }, [storageError]);
@@ -260,7 +263,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
     return false;
   };
   const selectedElement = draft.elements.find((element) => element.id === selectedElementId);
-  const lock = draft.status !== "Draft";
+  const lock = draft.status !== "Draft" && !editMode;
   const suggestion = taxSuggestion(draft.business, draft.client);
   const onIssue = () => {
     const problems = issueErrors(draft);
@@ -290,6 +293,20 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
     else toast.error("Changes could not be saved. Check storage availability.");
     setErrors([]);
   };
+  const changeStatus = (value: string) => {
+    if (value === "Automatic") { update({ status: draft.status === "Draft" ? "Draft" : "Sent", issuedAt: draft.status === "Draft" ? "" : draft.issuedAt || new Date().toISOString(), statusOverride: undefined }); return; }
+    if (value === "Cancelled") { update({ status: "Cancelled", statusOverride: undefined }); return; }
+    if (value === "Draft") { update({ status: "Draft", statusOverride: undefined, issuedAt: "" }); return; }
+    const issuedAt = draft.issuedAt || new Date().toISOString();
+    if (value === "Paid") {
+      const balance = calculate(draft).balance;
+      if (balance > 0) {
+        update(addPayment({ ...draft, status: "Sent", issuedAt, statusOverride: undefined }, { id: uid(), amount: balance, date: new Date().toISOString().slice(0, 10), method: "Manual status update", notes: "Marked paid in invoice editor" }));
+      } else update({ status: "Sent", issuedAt, statusOverride: undefined });
+      return;
+    }
+    update({ status: "Sent", issuedAt, statusOverride: value as ManualInvoiceStatus });
+  };
   return (
     <main className="studio">
       <div className="studio-toolbar no-print">
@@ -297,7 +314,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
           variant="ghost"
           size="icon"
           aria-label="Back to workspace"
-          onClick={() => void navigate({ to: "/" })}
+          onClick={() => void navigate({ to: editMode ? "/invoices" : "/" })}
         >
           <ArrowLeft />
         </Button>
@@ -309,7 +326,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
             disabled={lock}
           />
           <span>
-            {draft.status} · {draft.number}
+            {editMode ? `Editing ${draft.number} · ${invoiceStatus(draft)}` : `${draft.status} · ${draft.number}`}
           </span>
         </label>
         <label className="snap-toggle" title="Snap elements to the selected grid spacing">
@@ -351,7 +368,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
             <span className="button-text">Save template</span>
           </Button>
         )}
-        {!lock && (
+        {draft.status === "Draft" && (
           <Button onClick={onIssue}>
             <Send />
             <span className="button-text">Issue invoice</span>
@@ -361,6 +378,16 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
       <div className="studio-body">
         <section className="studio-left studio-panel-section no-print">
           <h2 className="right-title">Invoice details</h2>
+          <div className="studio-panel-section">
+            <h3>Issuer details · this invoice</h3>
+            <Field label="Business name"><input value={draft.business.name} onChange={event => update({ business: { ...draft.business, name: event.target.value } })} disabled={lock} /></Field>
+            <Field label="Company logo URL · invoice only"><input value={draft.business.logo} onChange={event => update({ business: { ...draft.business, logo: event.target.value } })} disabled={lock} placeholder="https://… or a saved image URL" /></Field>
+            <Field label="Website"><input type="url" value={draft.business.website} onChange={event => update({ business: { ...draft.business, website: event.target.value } })} disabled={lock} /></Field>
+            <div className="form-grid"><Field label="Business email"><input type="email" value={draft.business.email} onChange={event => update({ business: { ...draft.business, email: event.target.value } })} disabled={lock} /></Field><Field label="Phone"><input type="tel" value={draft.business.phone} onChange={event => update({ business: { ...draft.business, phone: event.target.value } })} disabled={lock} /></Field></div>
+            <Field label="Business address"><textarea value={draft.business.address} onChange={event => update({ business: { ...draft.business, address: event.target.value } })} disabled={lock} rows={2} /></Field>
+            <div className="form-grid"><Field label="ARBK / FBN"><input value={draft.business.registrationNumber} onChange={event => update({ business: { ...draft.business, registrationNumber: event.target.value } })} disabled={lock} /></Field><Field label="Fiscal number"><input value={draft.business.fiscalNumber} onChange={event => update({ business: { ...draft.business, fiscalNumber: event.target.value } })} disabled={lock} /></Field></div>
+            <Field label="VAT number"><input value={draft.business.vatNumber} onChange={event => update({ business: { ...draft.business, vatNumber: event.target.value } })} disabled={lock} /></Field>
+          </div>
           <div className="studio-panel-section">
             <h3>Page elements</h3>
             {draft.elements.map((element) => (
@@ -445,6 +472,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
               disabled={lock}
             />
           </Field>
+          {editMode && <ChoiceField label="Invoice status" value={invoiceStatus(draft)} onChange={changeStatus} disabled={lock} options={[{ value: "Automatic", label: "Automatic" }, ...(draft.status === "Draft" ? [{ value: "Draft", label: "Draft" }] : []), { value: "Unpaid", label: "Unpaid" }, { value: "Pending", label: "Pending" }, { value: "Overdue", label: "Overdue" }, { value: "Paid", label: "Paid" }, { value: "Cancelled", label: "Cancelled" }]} />}
           <div className="form-grid">
             <Field label="Issue date">
               <input
@@ -463,6 +491,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
               />
             </Field>
           </div>
+          <NumberField label="Payment terms (days)" value={draft.paymentTerms} onChange={paymentTerms => update({ paymentTerms })} min={0} max={365} step={1} disabled={lock} />
           <ChoiceField label="Client" value={draft.client?.id ?? ""} onChange={(value) => {
                 const client = data.clients.find((c) => c.id === value) ?? null;
                 update({
@@ -599,7 +628,35 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
           </div>
         </section>
         <aside className="studio-right no-print">
-          <h2 className="right-title">Services & totals</h2>
+          <h2 className="right-title">Invoice content</h2>
+          <div className="studio-panel-section">
+            <h3>Recipient details · this invoice</h3>
+            {draft.client ? <>
+              <div className="form-grid"><Field label="Contact name"><input value={draft.client.name} onChange={event => update({ client: { ...draft.client!, name: event.target.value } })} disabled={lock} /></Field><Field label="Company"><input value={draft.client.company} onChange={event => update({ client: { ...draft.client!, company: event.target.value } })} disabled={lock} /></Field></div>
+              <Field label="Website"><input type="url" value={draft.client.website} onChange={event => update({ client: { ...draft.client!, website: event.target.value } })} disabled={lock} /></Field>
+              <div className="form-grid"><Field label="Email"><input type="email" value={draft.client.email} onChange={event => update({ client: { ...draft.client!, email: event.target.value } })} disabled={lock} /></Field><Field label="Phone"><input type="tel" value={draft.client.phone} onChange={event => update({ client: { ...draft.client!, phone: event.target.value } })} disabled={lock} /></Field></div>
+              <Field label="Billing address"><textarea rows={2} value={draft.client.address} onChange={event => update({ client: { ...draft.client!, address: event.target.value } })} disabled={lock} /></Field>
+              <div className="form-grid"><Field label="Country"><input value={draft.client.country} onChange={event => update({ client: { ...draft.client!, country: event.target.value } })} disabled={lock} /></Field><Field label="Tax ID"><input value={draft.client.taxId} onChange={event => update({ client: { ...draft.client!, taxId: event.target.value } })} disabled={lock} /></Field></div>
+              <div className="form-grid"><ChoiceField label="Recipient type" value={draft.client.type} onChange={value => update({ client: { ...draft.client!, type: value as Client["type"] } })} disabled={lock} options={[{ value: "Business", label: "Business" }, { value: "Individual", label: "Individual" }]} /><ChoiceField label="Recipient currency" value={draft.client.currency} onChange={value => update({ client: { ...draft.client!, currency: value as Invoice["currency"] } })} disabled={lock} options={["EUR", "USD", "GBP", "CHF"].map(value => ({ value, label: value }))} /></div>
+            </> : <p className="field-hint">Choose a client in Invoice details to enter recipient information.</p>}
+          </div>
+          <div className="studio-panel-section">
+            <h3>Payment details · this invoice</h3>
+            {draft.paymentMethod === "bank" ? <>
+              <Field label="Bank name"><input value={draft.business.bankName} onChange={event => update({ business: { ...draft.business, bankName: event.target.value } })} disabled={lock} /></Field>
+              <Field label="IBAN"><input value={draft.business.iban} onChange={event => update({ business: { ...draft.business, iban: event.target.value } })} disabled={lock} /></Field>
+              <Field label="SWIFT / BIC"><input value={draft.business.swift} onChange={event => update({ business: { ...draft.business, swift: event.target.value } })} disabled={lock} /></Field>
+            </> : <>
+              <Field label="Payoneer email"><input type="email" value={draft.business.payoneerEmail} onChange={event => update({ business: { ...draft.business, payoneerEmail: event.target.value } })} disabled={lock} /></Field>
+              <Field label="Payoneer customer ID"><input value={draft.business.payoneerCustomerId} onChange={event => update({ business: { ...draft.business, payoneerCustomerId: event.target.value } })} disabled={lock} /></Field>
+            </>}
+            <Field label="Payment instructions"><textarea rows={2} value={draft.paymentInstructions} onChange={event => update({ paymentInstructions: event.target.value })} disabled={lock} /></Field>
+          </div>
+          <div className="studio-panel-section">
+            <div className="section-heading"><h3>Terms & conditions</h3><Button size="sm" variant="outline" disabled={lock} onClick={() => update({ terms: [...draft.terms, { id: uid(), text: "" }] })}><Plus size={13} />Add term</Button></div>
+            {draft.terms.map((term, index) => <div className="invoice-term-form-row" key={term.id}><span>{index + 1}.</span><textarea aria-label={`Term ${index + 1}`} rows={2} value={term.text} onChange={event => update({ terms: draft.terms.map(item => item.id === term.id ? { ...item, text: event.target.value } : item) })} disabled={lock} /><div><Button size="icon" variant="ghost" aria-label={`Move term ${index + 1} up`} disabled={lock || index === 0} onClick={() => update({ terms: [...draft.terms.slice(0, index - 1), draft.terms[index]!, draft.terms[index - 1]!, ...draft.terms.slice(index + 1)] })}>↑</Button><Button size="icon" variant="ghost" aria-label={`Move term ${index + 1} down`} disabled={lock || index === draft.terms.length - 1} onClick={() => update({ terms: [...draft.terms.slice(0, index), draft.terms[index + 1]!, draft.terms[index]!, ...draft.terms.slice(index + 2)] })}>↓</Button><Button size="icon" variant="ghost" aria-label={`Remove term ${index + 1}`} disabled={lock} onClick={() => update({ terms: draft.terms.filter(item => item.id !== term.id) })}><Trash2 size={13} /></Button></div></div>)}
+          </div>
+          <h3 className="studio-panel-title">Line items</h3>
           {draft.items.map((item, index) => (
             <div className="studio-panel-section" key={item.id}>
               <div className="section-heading">
@@ -684,7 +741,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
               </div>
             </div>
           )}
-          {lock && (
+          {draft.status === "Sent" && (lock || editMode) && (
             <PaymentControl
               invoice={draft}
               onChanged={(next) => {
