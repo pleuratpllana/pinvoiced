@@ -34,4 +34,39 @@ describe("invoice party sections", () => {
     fireEvent.click(screen.getByRole("button", { name: "Move logo field down" }));
     expect(change).toHaveBeenCalledWith(["name", "logo", "website", "email", "phone", "address"]);
   });
+
+  it("starts with a minimal editable payment summary", () => {
+    const invoice = createInvoice(initialData());
+    const change = vi.fn();
+    const section = invoice.elements.find((element) => element.kind === "totals")!;
+    render(<ElementContent element={section} invoice={invoice} editable onPaymentSummaryFieldsChange={change} />);
+    expect(screen.getByText("Subtotal")).toBeInTheDocument();
+    expect(screen.getByText("VAT 0%")).toBeInTheDocument();
+    expect(screen.getByText("Total due")).toBeInTheDocument();
+    expect(screen.queryByText("Discount")).not.toBeInTheDocument();
+    expect(screen.queryByText("Currency")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove taxes field" }));
+    expect(change).toHaveBeenCalledWith(["subtotal", "total"]);
+  });
+
+  it("does not force terms and lets users add, reorder, and remove them", () => {
+    const invoice = createInvoice(initialData());
+    const change = vi.fn();
+    const section = invoice.elements.find((element) => element.kind === "terms")!;
+    const onFieldChange = vi.fn();
+    render(<ElementContent element={section} invoice={invoice} editable onTermsChange={change} onFieldChange={onFieldChange} />);
+    expect(invoice.terms).toEqual([]);
+    expect(screen.getByRole("heading", { name: "Terms & Conditions" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add term" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add term" }));
+    expect(change).toHaveBeenCalledWith([expect.objectContaining({ text: "" })]);
+    const terms = [{ id: "a", text: "Payment due in 14 days" }, { id: "b", text: "Late payment fee applies" }];
+    const { unmount } = render(<ElementContent element={section} invoice={{ ...invoice, terms }} editable onTermsChange={change} />);
+    expect(screen.getAllByRole("button", { name: /Move term/ })).toHaveLength(4);
+    fireEvent.click(screen.getByRole("button", { name: "Move term 2 up" }));
+    expect(change).toHaveBeenCalledWith([terms[1], terms[0]]);
+    fireEvent.click(screen.getByRole("button", { name: "Remove term 1" }));
+    expect(change).toHaveBeenLastCalledWith([terms[1]]);
+    unmount();
+  });
 });

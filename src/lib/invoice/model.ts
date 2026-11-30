@@ -78,6 +78,11 @@ export interface Payment {
   method: string;
   notes: string;
 }
+export interface InvoiceTerm {
+  id: string;
+  text: string;
+}
+export type PaymentSummaryField = "subtotal" | "discount" | "net" | "taxes" | "total" | "amountPaid" | "balanceDue";
 export type ElementKind =
   | "business"
   | "meta"
@@ -142,6 +147,8 @@ export interface Invoice {
   paymentMethod: PaymentMethod;
   paymentTerms: number;
   legalTerms: string;
+  terms: InvoiceTerm[];
+  paymentSummaryFields: PaymentSummaryField[];
   issuerFields: IssuerField[];
   recipientFields: RecipientField[];
   business: Business;
@@ -569,6 +576,8 @@ export function previewInvoice(data: StudioData): Invoice {
     paymentMethod: "bank",
     paymentTerms: data.business.paymentTerms,
     legalTerms: data.business.legalTerms,
+    terms: [],
+    paymentSummaryFields: ["subtotal", "taxes", "total"],
     issuerFields: [...DEFAULT_ISSUER_FIELDS],
     recipientFields: [...DEFAULT_RECIPIENT_FIELDS],
     business: structuredClone(data.business),
@@ -608,6 +617,8 @@ export function createInvoice(data: StudioData, base?: Invoice, paymentMethod: P
     paymentMethod: base?.paymentMethod ?? paymentMethod,
     paymentTerms: base?.paymentTerms ?? data.business.paymentTerms,
     legalTerms: base?.legalTerms ?? data.business.legalTerms,
+    terms: base?.terms ? structuredClone(base.terms) : data.business.legalTerms.split(/\r?\n/).map(text => text.trim()).filter(Boolean).map(text => ({ id: uid(), text })),
+    paymentSummaryFields: [...(base?.paymentSummaryFields ?? ["subtotal", "taxes", "total"])],
     issuerFields: [...(base?.issuerFields ?? DEFAULT_ISSUER_FIELDS)],
     recipientFields: [...(base?.recipientFields ?? DEFAULT_RECIPIENT_FIELDS)],
     business: structuredClone(data.business),

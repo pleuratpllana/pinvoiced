@@ -57,6 +57,8 @@ describe("invoice model", () => {
     const draft = createInvoice(data);
     expect(draft.issuerFields).toEqual(DEFAULT_ISSUER_FIELDS);
     expect(draft.recipientFields).toEqual(DEFAULT_RECIPIENT_FIELDS);
+    expect(draft.paymentSummaryFields).toEqual(["subtotal", "taxes", "total"]);
+    expect(draft.terms).toEqual([]);
     expect(draft.elements.some((element) => element.kind === "logo")).toBe(true);
     expect(draft.business.logo).toBe(data.business.logo);
     draft.business.logo = "";

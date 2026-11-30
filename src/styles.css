@@ -262,3 +262,36 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .payment-method-option strong { font-size: .92rem; font-weight: 600; }
 .payment-method-option small { color: hsl(var(--muted-foreground)); font-size: .78rem; overflow-wrap: anywhere; }
 .payment-method-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; border-radius: 10px; background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+.issuer-company-name { display: block; border-top: 0; padding: 4px 0 8px; font-size: 17px; line-height: 1.15; }
+.issuer-company-name > span { display: none; }
+.document-business-fields .invoice-data-row:not(.issuer-company-name) { grid-template-columns: 16px minmax(0,1fr); gap: 5px; padding: 4px 0; }
+.document-business-fields .invoice-data-row > span { font-size: 8px; font-weight: 600; opacity: .82; }
+.document-summary-heading,.document-terms-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 9px; }
+.document-summary-heading h3 { margin: 0; font-size: 12px; font-weight: 550; }
+.document-summary-row,.document-totals > .document-grand-total { position: relative; }
+.document-totals > .document-grand-total { margin-top: 8px; }
+.document-summary-row:hover .invoice-field-actions,.document-summary-row .invoice-field-actions:focus-within { opacity: 1; pointer-events: auto; }
+.document-terms h3 { margin: 0; font-size: 15px; }
+.document-terms-heading { margin-bottom: 10px; }
+.invoice-term-add { border: 1px solid color-mix(in oklab,currentColor 20%,transparent); border-radius: 4px; padding: 3px 7px; color: inherit; background: transparent; font: inherit; font-size: 8px; cursor: pointer; }
+.invoice-term-add:hover { background: color-mix(in oklab,currentColor 8%,transparent); }
+.invoice-terms-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; counter-reset: invoice-term; }
+.invoice-terms-list > li { position: relative; display: grid; grid-template-columns: 16px minmax(0,1fr); gap: 8px; align-items: start; counter-increment: invoice-term; font-size: 9px; line-height: 1.45; }
+.invoice-term-number::before { content: counter(invoice-term) "."; }
+.invoice-terms-list > li > div { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.invoice-terms-list .inline-field-trigger { width: 100%; justify-content: flex-start; white-space: pre-wrap; text-align: left; }
+.invoice-term-actions { top: -4px; }
+.document-invoice-note { margin: 0 0 8px; font-size: 9px; line-height: 1.4; white-space: pre-wrap; }
+.document-payment-instructions { display: grid!important; grid-template-columns: 86px minmax(0,1fr)!important; gap: 5px; margin-top: 5px; }
+.document-payment-instructions strong { white-space: pre-wrap; }
+.document-vat-note { margin-top: 8px!important; font-size: 8px!important; }
+.snap-toggle,.grid-spacing-control { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 10px; color: var(--muted-foreground); }
+.snap-toggle input { accent-color: var(--selection); }
+.grid-spacing-control input { width: 43px; height: 28px; padding: 3px 4px; border: 1px solid var(--border); border-radius: 5px; background: var(--background); color: var(--foreground); font: inherit; text-align: center; }
+.canvas-grid-visible { background-image: linear-gradient(to right, color-mix(in oklab,var(--ink) 7%,transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in oklab,var(--ink) 7%,transparent) 1px, transparent 1px)!important; }
+.alignment-guide { position: absolute; z-index: 20; display: block; pointer-events: none; background: #e5484d; opacity: .8; }
+.alignment-guide-vertical { top: 0; bottom: 0; width: 1px; }
+.alignment-guide-horizontal { left: 0; right: 0; height: 1px; }
+.drag-position-feedback { position: absolute; z-index: 30; padding: 3px 6px; border-radius: 4px; transform: translateY(-100%); background: var(--ink); color: var(--paper-white); font-size: 8px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.drag-position-status { color: var(--foreground); font-variant-numeric: tabular-nums; }
+@media print { .canvas-grid-visible { background-image: none!important; } }

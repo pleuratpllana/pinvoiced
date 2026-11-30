@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ClientDialog } from "./client-dialog";
 import { PaymentMethodDialog } from "./payment-method-dialog";
-import { downloadInvoicePdf, ElementContent, elementStyle, InvoiceDocument, pageItems, printInvoice } from "./document";
+import { downloadInvoicePdf, ElementContent, elementStyle, InvoiceDocument, pageItems, printInvoice, PAGE_HEIGHT, PAGE_WIDTH } from "./document";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
 import {
@@ -24,6 +24,7 @@ import {
   type IssuerField,
   type RecipientField,
   type PaymentMethod,
+  type PaymentSummaryField,
 } from "@/lib/invoice/model";
 
 export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) {
@@ -44,6 +45,9 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [snapToGrid, setSnapToGrid] = useState(false);
+  const [gridSpacing, setGridSpacing] = useState(8);
+  const [dragFeedback, setDragFeedback] = useState<{ id: string; x: number; y: number; vertical: number[]; horizontal: number[] } | null>(null);
   const latestInvoices = useRef(data.invoices);
   const dirty = useRef(false);
   const autoSaveTimer = useRef<number | null>(null);
@@ -141,6 +145,17 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
       }),
     });
   };
+  const showDragFeedback = (element: Element, x: number, y: number) => {
+    const tolerance = 5;
+    const peers = draft.elements.filter((item) => item.id !== element.id && !item.hidden);
+    const xCandidates = [x, x + element.width / 2, x + element.width];
+    const yCandidates = [y, y + element.height / 2, y + element.height];
+    const xTargets = [0, PAGE_WIDTH / 2, PAGE_WIDTH, ...peers.flatMap(item => [item.x, item.x + item.width / 2, item.x + item.width])];
+    const yTargets = [0, PAGE_HEIGHT / 2, PAGE_HEIGHT, ...peers.flatMap(item => [item.y, item.y + item.height / 2, item.y + item.height])];
+    const vertical = [...new Set(xCandidates.flatMap(point => xTargets.filter(target => Math.abs(point - target) <= tolerance)))];
+    const horizontal = [...new Set(yCandidates.flatMap(point => yTargets.filter(target => Math.abs(point - target) <= tolerance)))];
+    setDragFeedback({ id: element.id, x, y, vertical, horizontal });
+  };
   const changeIssuerFields = (issuerFields: IssuerField[]) => {
     const businessElement = draft.elements.find((element) => element.kind === "business");
     const logoIndex = issuerFields.indexOf("logo");
@@ -160,6 +175,8 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
     });
   };
   const changeRecipientFields = (recipientFields: RecipientField[]) => update({ recipientFields });
+  const changeTerms = (terms: Invoice["terms"]) => update({ terms });
+  const changePaymentSummaryFields = (paymentSummaryFields: PaymentSummaryField[]) => update({ paymentSummaryFields });
   const changeInlineField = (path: string, value: string): boolean => {
     const [group, ...rest] = path.split(".");
     const key = rest.pop() ?? "";
@@ -206,6 +223,10 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
         return false;
       }
       update({ [key]: next } as Partial<Invoice>);
+      return true;
+    }
+    if (group === "invoiceTerm" && key === "text" && id) {
+      update({ terms: draft.terms.map((term) => term.id === id ? { ...term, text: value } : term) });
       return true;
     }
     if (group === "item" && id) {
@@ -291,6 +312,11 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
             {draft.status} · {draft.number}
           </span>
         </label>
+        <label className="snap-toggle" title="Snap elements to the selected grid spacing">
+          <input type="checkbox" checked={snapToGrid} onChange={event => setSnapToGrid(event.target.checked)} disabled={lock} />
+          <span>Snap</span>
+        </label>
+        <label className="grid-spacing-control"><span>Grid</span><input type="number" aria-label="Grid spacing in pixels" min={4} max={64} step={2} value={gridSpacing} onChange={event => setGridSpacing(Math.max(4, Math.min(64, Number(event.target.value) || 8)))} disabled={lock || !snapToGrid} /><span>px</span></label>
         <Button variant="outline" onClick={onSave}>
           <Save />
           <span className="button-text">Save</span>
@@ -520,7 +546,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
         <section className="studio-canvas">
           <div className="studio-document-wrap">
             {pageItems(draft.items).map((items, page) => (
-              <div className={`invoice-paper paper-${draft.paper} canvas-page`} key={page}>
+              <div className={`invoice-paper paper-${draft.paper} canvas-page ${snapToGrid ? "canvas-grid-visible" : ""}`} key={page} style={snapToGrid ? { backgroundSize: `${gridSpacing}px ${gridSpacing}px` } : undefined}>
                 {draft.elements
                   .filter((element) => !element.hidden)
                   .map((element) => (
@@ -529,23 +555,23 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
                       className={`document-element canvas-element kind-${element.kind} ${selectedElementId === element.id ? "element-selected" : ""} ${element.locked ? "element-locked" : ""}`}
                       position={{ x: element.x, y: element.y }}
                       size={{ width: element.width, height: element.height }}
+                      {...(snapToGrid ? { dragGrid: [gridSpacing, gridSpacing] as [number, number] } : {})}
                       bounds="parent"
-                      cancel=".inline-field-trigger, .inline-field-control, .invoice-field-actions, .invoice-add-field, .invoice-logo-remove"
+                      cancel=".inline-field-trigger, .inline-field-control, .invoice-field-actions, .invoice-add-field, .invoice-logo-remove, .invoice-term-add"
                       disableDragging={lock || element.locked}
                       enableResizing={!lock && !element.locked}
                       minWidth={24}
                       minHeight={16}
                       onMouseDown={() => setSelectedElementId(element.id)}
-                      onDragStop={(_event, position) =>
-                        changeElement(element.id, { x: position.x, y: position.y })
-                      }
+                      onDrag={(_event, position) => showDragFeedback(element, position.x, position.y)}
+                      onDragStop={(_event, position) => { setDragFeedback(null); changeElement(element.id, { x: snapToGrid ? Math.round(position.x / gridSpacing) * gridSpacing : position.x, y: snapToGrid ? Math.round(position.y / gridSpacing) * gridSpacing : position.y }); }}
                       onResizeStop={(_event, _direction, ref, _delta, position) =>
-                        changeElement(element.id, {
+                        (setDragFeedback(null), changeElement(element.id, {
                           x: position.x,
                           y: position.y,
                           width: ref.offsetWidth,
                           height: ref.offsetHeight,
-                        })
+                        }))
                       }
                     >
                       <div className="element-inner" style={elementStyle(element)}>
@@ -559,10 +585,15 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
                           onFieldChange={changeInlineField}
                           onIssuerFieldsChange={changeIssuerFields}
                           onRecipientFieldsChange={changeRecipientFields}
+                          onTermsChange={changeTerms}
+                          onPaymentSummaryFieldsChange={changePaymentSummaryFields}
                         />
                       </div>
                     </Rnd>
                   ))}
+                {dragFeedback && dragFeedback.vertical.map((x, index) => <span aria-hidden="true" className="alignment-guide alignment-guide-vertical no-print" key={`v-${index}`} style={{ left: x }} />)}
+                {dragFeedback && dragFeedback.horizontal.map((y, index) => <span aria-hidden="true" className="alignment-guide alignment-guide-horizontal no-print" key={`h-${index}`} style={{ top: y }} />)}
+                {dragFeedback && <span className="drag-position-feedback no-print" style={{ left: dragFeedback.x, top: dragFeedback.y }}>{Math.round(dragFeedback.x)} × {Math.round(dragFeedback.y)}</span>}
               </div>
             ))}
           </div>
@@ -678,6 +709,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
         <span>
           Tax treatment suggestion is informational; confirm your obligations before issuing.
         </span>
+        {dragFeedback && <span className="drag-position-status">X {Math.round(dragFeedback.x)} · Y {Math.round(dragFeedback.y)} px{snapToGrid ? ` · Snap ${gridSpacing}px` : ""}</span>}
         <strong>{totals ? formatMoney(totals.total, draft.currency) : ""}</strong>
       </div>
       <ClientDialog

@@ -5,12 +5,12 @@ import {
   calculate,
   displayDate,
   formatMoney,
-  treatments,
   type Element,
   type Invoice,
   type LineItem,
   type IssuerField,
   type RecipientField,
+  type PaymentSummaryField,
 } from "@/lib/invoice/model";
 import { InlineField } from "./inline-field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -69,6 +69,8 @@ export function ElementContent({
   onFieldChange,
   onIssuerFieldsChange,
   onRecipientFieldsChange,
+  onTermsChange,
+  onPaymentSummaryFieldsChange,
 }: {
   element: Element;
   invoice: Invoice;
@@ -79,6 +81,8 @@ export function ElementContent({
   onFieldChange?: (path: string, value: string) => boolean | void;
   onIssuerFieldsChange?: (fields: IssuerField[]) => void;
   onRecipientFieldsChange?: (fields: RecipientField[]) => void;
+  onPaymentSummaryFieldsChange?: (fields: PaymentSummaryField[]) => void;
+  onTermsChange?: (terms: Invoice["terms"]) => void;
 }) {
   const b = invoice.business;
   const c = invoice.client;
@@ -136,6 +140,7 @@ export function ElementContent({
         fiscalNumber: { label: "Fiscal number", value: b.fiscalNumber, type: "text" },
         vatNumber: { label: "VAT number", value: b.vatNumber, type: "text" },
       };
+      const compactLabels: Partial<Record<IssuerField, string>> = { website: "W", email: "E", phone: "P", address: "A", registrationNumber: "FBN", fiscalNumber: "Fiscal", vatNumber: "VAT" };
       return (
         <div className="document-business">
           <div className="document-section-heading"><h2>ISSUER</h2>{addFieldSelect("issuer", fields, [{ key: "logo", label: "Company logo" }, ...Object.entries(definitions).map(([key, value]) => ({ key: key as IssuerField, label: value.label }))], onIssuerFieldsChange ?? (() => {}))}</div>
@@ -144,7 +149,7 @@ export function ElementContent({
               if (key === "logo") return <div className="invoice-logo-slot" key={key} aria-label="Company logo">{fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}</div>;
               const definition = definitions[key];
               return <div className={`invoice-data-row ${key === "name" ? "issuer-company-name" : ""}`} key={key}>
-                <span>{definition.label}</span>
+                <span>{compactLabels[key] ?? (key === "name" ? "" : definition.label)}</span>
                 <div className="invoice-data-value">{field(`business.${key}`, definition.label, definition.value, definition.type, definition.label)}</div>
                 {fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}
               </div>;
@@ -276,167 +281,29 @@ export function ElementContent({
         </table>
       );
     case "totals":
-      return page !== pages - 1 ? null : (
+      {
+      const summaryFields = invoice.paymentSummaryFields ?? ["subtotal", "taxes", "total"];
+      const summaryLabels: Record<PaymentSummaryField, string> = { subtotal: "Subtotal", discount: "Discount", net: "Net amount", taxes: "Taxes", total: "Total due", amountPaid: "Amount paid", balanceDue: "Balance due" };
+      const summaryValues: Record<PaymentSummaryField, string> = { subtotal: formatMoney(total.subtotal, invoice.currency), discount: `−${formatMoney(total.discount, invoice.currency)}`, net: formatMoney(total.net, invoice.currency), taxes: formatMoney(total.vat, invoice.currency), total: formatMoney(total.total, invoice.currency), amountPaid: formatMoney(total.paid, invoice.currency), balanceDue: formatMoney(total.balance, invoice.currency) };
+      const summaryChoices = (Object.entries(summaryLabels) as [PaymentSummaryField, string][]).map(([key, label]) => ({ key, label }));
+      return page !== pages - 1 || (!summaryFields.length && !editable) ? null : (
         <div className="document-totals">
-          <div>
-            <span>Subtotal</span>
-            <span>{formatMoney(total.subtotal, invoice.currency)}</span>
-          </div>
-          {(total.discount > 0 || editable) && (
-            <div>
-              <span>Discount (%)</span>
-              <span>
-                {field(
-                  "invoice.discount",
-                  "Discount percent",
-                  String(invoice.discount),
-                  "number",
-                  "0%",
-                )}{" "}
-                &nbsp;−{formatMoney(total.discount, invoice.currency)}
-              </span>
-            </div>
-          )}
-          {editable && (
-            <>
-              <div>
-                <span>VAT treatment</span>
-                <span>
-                  {field(
-                    "invoice.treatment",
-                    "VAT treatment",
-                    invoice.treatment,
-                    "text",
-                    "Treatment",
-                    treatments[invoice.treatment],
-                    Object.entries(treatments).map(([value, label]) => ({
-                      value,
-                      label: value === "standard" ? `Standard VAT · ${b.standardVatRate}%` : value === "reduced" ? `Reduced VAT · ${b.reducedVatRate}%` : label,
-                    })),
-                  )}
-                </span>
-              </div>
-              <div>
-                <span>Currency</span>
-                <span>
-                  {field(
-                    "invoice.currency",
-                    "Invoice currency",
-                    invoice.currency,
-                    "text",
-                    "Currency",
-                    invoice.currency,
-                    ["EUR", "USD", "GBP", "CHF"].map((value) => ({ value, label: value })),
-                  )}
-                </span>
-              </div>
-              <div>
-                <span>Prices include VAT</span>
-                <span>
-                  {field(
-                    "invoice.pricesInclusive",
-                    "Prices include VAT",
-                    String(invoice.pricesInclusive),
-                    "text",
-                    "Choose",
-                    invoice.pricesInclusive ? "Yes" : "No",
-                    [
-                      { value: "true", label: "Yes" },
-                      { value: "false", label: "No" },
-                    ],
-                  )}
-                </span>
-              </div>
-              <div>
-                <span>Tax review</span>
-                <span>
-                  {field(
-                    "invoice.taxReviewed",
-                    "Tax review confirmed",
-                    String(invoice.taxReviewed),
-                    "text",
-                    "Review",
-                    invoice.taxReviewed ? "Confirmed" : "Not confirmed",
-                    [
-                      { value: "true", label: "Confirmed" },
-                      { value: "false", label: "Not confirmed" },
-                    ],
-                  )}
-                </span>
-              </div>
-              <div>
-                <span>Qualifying turnover</span>
-                <span>
-                  {field(
-                    "invoice.qualifyingTurnover",
-                    "Count toward turnover",
-                    String(invoice.qualifyingTurnover),
-                    "text",
-                    "Choose",
-                    invoice.qualifyingTurnover ? "Yes" : "No",
-                    [
-                      { value: "true", label: "Yes" },
-                      { value: "false", label: "No" },
-                    ],
-                  )}
-                </span>
-              </div>
-              {invoice.currency !== "EUR" && (
-                <div>
-                  <span>EUR conversion rate</span>
-                  <span>
-                    {field(
-                      "invoice.exchangeRate",
-                      "EUR per invoice currency",
-                      String(invoice.exchangeRate),
-                      "number",
-                    )}
-                  </span>
-                </div>
-              )}
-            </>
-          )}
-          {invoice.pricesInclusive && total.rate > 0 && (
-            <div>
-              <span>Net amount</span>
-              <span>{formatMoney(total.net, invoice.currency)}</span>
-            </div>
-          )}
-          {total.showVat && (
-            <div>
-              <span>
-                {total.rate
-                  ? `VAT ${total.rate}%${invoice.pricesInclusive ? " (included)" : ""}`
-                  : !b.vatRegistered
-                    ? "VAT 0%"
-                    : treatments[invoice.treatment]}
-              </span>
-              <span>{formatMoney(total.vat, invoice.currency)}</span>
-            </div>
-          )}
-          <div className="document-grand-total">
-            <span>Total</span>
-            <span>{formatMoney(total.total, invoice.currency)}</span>
-          </div>
-          {total.paid > 0 && (
-            <>
-              <div>
-                <span>Amount paid</span>
-                <span>{formatMoney(total.paid, invoice.currency)}</span>
-              </div>
-              <div>
-                <span>Balance due</span>
-                <span>{formatMoney(total.balance, invoice.currency)}</span>
-              </div>
-            </>
-          )}
-          {(b.vatNumber || editable) && (
+          <div className="document-summary-heading"><h3>Payment summary</h3>{editable && addFieldSelect("payment summary", summaryFields, summaryChoices, onPaymentSummaryFieldsChange ?? (() => {}))}</div>
+          {summaryFields.map((key, index) => {
+            const label = key === "taxes" ? !b.vatRegistered ? "VAT 0%" : total.rate > 0 ? `VAT ${total.rate}%` : "Taxes" : summaryLabels[key];
+            return <div className={key === "total" || key === "balanceDue" ? "document-grand-total" : "document-summary-row"} key={key}>
+              <span>{label}</span>
+              <span>{key === "discount" ? field("invoice.discount", "Discount percent", String(invoice.discount), "number", "0%", summaryValues.discount) : summaryValues[key]}</span>
+              {fieldActions(summaryFields, key, index, onPaymentSummaryFieldsChange ?? (() => {}))}
+            </div>;
+          })}
+          {b.vatNumber && (
             <p>
               VAT ID &nbsp;
               {field("business.vatNumber", "VAT number", b.vatNumber, "text", "VAT number")}
             </p>
           )}
-          {(b.fiscalNumber || editable) && (
+          {b.fiscalNumber && (
             <p>
               Fiscal no. &nbsp;
               {field(
@@ -448,15 +315,15 @@ export function ElementContent({
               )}
             </p>
           )}
-          {invoice.currency !== "EUR" && total.showVat && (
-            <p>
-              Net EUR {formatMoney(total.net * invoice.exchangeRate)} · VAT EUR{" "}
-              {formatMoney(total.vat * invoice.exchangeRate)}
-            </p>
-          )}
+          {!b.vatRegistered && <p className="document-vat-note">Business not registered for VAT.</p>}
         </div>
       );
-    case "bank":
+      }
+    case "bank": {
+      const hasPaymentProfile = invoice.paymentMethod === "payoneer"
+        ? Boolean(b.payoneerEmail || b.payoneerCustomerId || invoice.paymentInstructions)
+        : Boolean(b.bankName || b.iban || b.swift || invoice.paymentInstructions);
+      if (!editable && !hasPaymentProfile) return null;
       return (
         <div className="document-bank">
           <h3>{invoice.paymentMethod === "payoneer" ? "Payoneer" : "Bank Details"}</h3>
@@ -481,42 +348,20 @@ export function ElementContent({
               </div>
             ) : null;
           })}
-          {invoice.paymentMethod === "bank" && !b.iban && !editable && (
-            <div className="document-empty-bank">
-              {invoice.paymentInstructions || "Payment details"}
-            </div>
-          )}
+          {(invoice.paymentInstructions || editable) && <div className="document-payment-instructions"><span>Payment instructions</span><strong>{field("invoice.paymentInstructions", "Payment instructions", invoice.paymentInstructions, "multiline", "Add payment instructions")}</strong></div>}
         </div>
       );
+    }
     case "terms":
+      if (!editable && !invoice.terms?.length && !invoice.notes) return null;
       return (
         <div className="document-terms">
-          <h3>Terms</h3>
-          {(invoice.paymentInstructions || editable) && <p>
-            {field(
-              "invoice.notes",
-              "Invoice notes",
-              invoice.notes,
-              "multiline",
-              `Payment due by ${displayDate(invoice.dueDate)}.`,
-            )}
-          </p>}
-          <p>
-            {field(
-              "invoice.paymentInstructions",
-              "Payment instructions",
-              invoice.paymentInstructions,
-              "multiline",
-              "Payment instructions",
-            )}
-          </p>
-          {(invoice.taxBasis || editable) && (
-            <p>
-              {field("invoice.taxBasis", "Tax basis", invoice.taxBasis, "multiline", "Tax basis")}
-            </p>
-          )}
-          {(invoice.legalTerms || editable) && <p>{field("invoice.legalTerms", "Legal terms", invoice.legalTerms, "multiline", "Legal terms & conditions")}</p>}
-          {!b.vatRegistered && <p>Business not registered for VAT.</p>}
+          <div className="document-terms-heading"><h3>Terms & Conditions</h3>{editable && <button type="button" className="invoice-term-add no-print" onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...(invoice.terms ?? []), { id: crypto.randomUUID(), text: "" }])}>Add term</button>}</div>
+          {invoice.notes && <p className="document-invoice-note">{field("invoice.notes", "Invoice note", invoice.notes, "multiline", "Invoice note")}</p>}
+          {invoice.taxBasis && <p className="document-invoice-note">{field("invoice.taxBasis", "Tax basis", invoice.taxBasis, "multiline", "Tax basis")}</p>}
+          <ol className="invoice-terms-list">
+            {(invoice.terms ?? []).map((term, index) => <li key={term.id}><span className="invoice-term-number" /><div>{field(`invoiceTerm.${term.id}.text`, `Term ${index + 1}`, term.text, "multiline", "Click to add a term")}</div>{editable && <span className="invoice-field-actions invoice-term-actions no-print"><button type="button" aria-label={`Move term ${index + 1} up`} disabled={index === 0} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...invoice.terms.slice(0, index - 1), invoice.terms[index]!, invoice.terms[index - 1]!, ...invoice.terms.slice(index + 1)])}><ChevronUp size={11} /></button><button type="button" aria-label={`Move term ${index + 1} down`} disabled={index === invoice.terms.length - 1} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...invoice.terms.slice(0, index), invoice.terms[index + 1]!, invoice.terms[index]!, ...invoice.terms.slice(index + 2)])}><ChevronDown size={11} /></button><button type="button" aria-label={`Remove term ${index + 1}`} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.(invoice.terms.filter(item => item.id !== term.id))}><X size={11} /></button></span>}</li>)}
+          </ol>
         </div>
       );
     case "footer":
