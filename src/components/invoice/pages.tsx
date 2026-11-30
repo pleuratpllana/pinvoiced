@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Download, FileText, Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { ClientDialog } from "./client-dialog";
 import { InvoiceDocument } from "./document";
 import { Field, NumberField } from "./fields";
@@ -193,8 +194,14 @@ export function SettingsPage() {
   const [message, setMessage] = useState("");
   useEffect(() => setBusiness(data.business), [data.business, ready]);
   const save = () => {
-    saveBusiness(business);
-    setMessage("Business settings saved on this device.");
+    const persisted = saveBusiness(business);
+    setMessage(
+      persisted
+        ? "Business settings saved on this device."
+        : "Settings could not be saved to this device.",
+    );
+    if (persisted) toast.success("Settings saved");
+    else toast.error("Settings could not be saved");
   };
   const exportBackup = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -210,9 +217,13 @@ export function SettingsPage() {
     try {
       const parsed: unknown = JSON.parse(await file.text());
       if (!validBackup(parsed)) throw new Error("This file is not a valid Invoicely backup.");
-      replace(parsed);
+      const persisted = replace(parsed);
       setBusiness(parsed.business);
-      setMessage("Backup imported.");
+      setMessage(
+        persisted ? "Backup imported." : "Backup imported but could not be saved to this device.",
+      );
+      if (persisted) toast.success("Backup imported");
+      else toast.error("Backup import could not be saved");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Could not read this backup.");
     }

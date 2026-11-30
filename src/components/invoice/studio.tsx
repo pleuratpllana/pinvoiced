@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Plus, Printer, Save, Send, Trash2 } from "lucide-react";
 import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { ClientDialog } from "./client-dialog";
 import { ElementContent, elementStyle, InvoiceDocument, pageItems, printInvoice } from "./document";
 import { Field, NumberField } from "./fields";
@@ -11,6 +12,7 @@ import {
   addPayment,
   calculate,
   createInvoice,
+  emptyClient,
   formatMoney,
   issueErrors,
   taxSuggestion,
@@ -21,19 +23,57 @@ import {
 } from "@/lib/invoice/model";
 
 export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) {
-  const { data, ready, newInvoice, saveInvoice, issueInvoice, updateIssued, saveTemplate } =
-    useStudio();
+  const {
+    data,
+    ready,
+    storageError,
+    newInvoice,
+    saveInvoice,
+    issueInvoice,
+    updateIssued,
+    saveTemplate,
+  } = useStudio();
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Invoice | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [clientOpen, setClientOpen] = useState(false);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
-  const saved = data.invoices.find((i) => i.id === invoiceId);
+  const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
+  const latestInvoices = useRef(data.invoices);
+  const dirty = useRef(false);
+  const autoSaveTimer = useRef<number | null>(null);
   useEffect(() => {
-    if (saved) setDraft(structuredClone(saved));
-    else setDraft(null);
-  }, [invoiceId, saved]);
+    latestInvoices.current = data.invoices;
+  }, [data.invoices]);
+  useEffect(() => {
+    if (!ready) return;
+    const current = latestInvoices.current.find((item) => item.id === invoiceId);
+    dirty.current = false;
+    setDraft(current ? structuredClone(current) : null);
+    setSaveState("saved");
+  }, [invoiceId, ready]);
   const totals = useMemo(() => (draft ? calculate(draft) : null), [draft]);
+  useEffect(() => {
+    if (!ready || !draft || !dirty.current || draft.status !== "Draft") return;
+    setSaveState("saving");
+    autoSaveTimer.current = window.setTimeout(() => {
+      const persisted = saveInvoice(draft);
+      dirty.current = false;
+      setSaveState(persisted ? "saved" : "error");
+      if (persisted) toast.success("Draft saved on this device", { id: `autosave-${draft.id}` });
+      else
+        toast.error("This change could not be saved. Export a backup before leaving.", {
+          id: `autosave-${draft.id}`,
+        });
+    }, 650);
+    return () => {
+      if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
+      autoSaveTimer.current = null;
+    };
+  }, [draft, ready, saveInvoice]);
+  useEffect(() => {
+    if (storageError) setSaveState("error");
+  }, [storageError]);
   if (!ready)
     return (
       <main className="page-content">
@@ -74,8 +114,10 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
         )}
       </main>
     );
-  const update = (changes: Partial<Invoice>) =>
+  const update = (changes: Partial<Invoice>) => {
+    dirty.current = true;
     setDraft((current) => (current ? { ...current, ...changes } : current));
+  };
   const changeItem = (id: string, changes: Partial<LineItem>) =>
     update({ items: draft.items.map((item) => (item.id === id ? { ...item, ...changes } : item)) });
   const changeElement = (id: string, changes: Partial<Element>) =>
@@ -84,6 +126,80 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
         element.id === id ? { ...element, ...changes } : element,
       ),
     });
+  const changeInlineField = (path: string, value: string): boolean => {
+    const [group, ...rest] = path.split(".");
+    const key = rest.pop() ?? "";
+    const id = rest.join(".");
+    if (key === "email" && value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      toast.error("Enter a valid email address.");
+      return false;
+    }
+    if (group === "business" && key in draft.business) {
+      const numeric = value;
+      const boolean = value === "true";
+      const nextValue = key === "vatRegistered" || key === "pricesInclusive" ? boolean : numeric;
+      update({
+        business: { ...draft.business, [key]: nextValue } as Invoice["business"],
+        ...(key === "vatRegistered"
+          ? { treatment: boolean ? draft.business.defaultTreatment : "unregistered" }
+          : {}),
+      });
+      return true;
+    }
+    if (group === "client" && key) {
+      const client = draft.client ?? { ...emptyClient, id: uid() };
+      update({ client: { ...client, [key]: value } as Invoice["client"] });
+      return true;
+    }
+    if (group === "invoice" && key in draft) {
+      let next: unknown = value;
+      if (["discount", "exchangeRate"].includes(key)) next = Number(value);
+      if (["pricesInclusive", "taxReviewed", "qualifyingTurnover"].includes(key))
+        next = value === "true";
+      if (
+        key === "discount" &&
+        (!Number.isFinite(next) || (next as number) < 0 || (next as number) > 100)
+      ) {
+        toast.error("Discount must be between 0% and 100%.");
+        return false;
+      }
+      if (key === "exchangeRate" && (!Number.isFinite(next) || (next as number) <= 0)) {
+        toast.error("Enter a positive exchange rate.");
+        return false;
+      }
+      update({ [key]: next } as Partial<Invoice>);
+      return true;
+    }
+    if (group === "item" && id) {
+      const numeric = key === "quantity" || key === "price";
+      const next = numeric ? Number(value) : value;
+      if (numeric && !Number.isFinite(next)) {
+        toast.error("Enter a valid number.");
+        return false;
+      }
+      if (key === "quantity" && (next as number) <= 0) {
+        toast.error("Quantity must be greater than zero.");
+        return false;
+      }
+      if (key === "price" && (next as number) < 0) {
+        toast.error("Unit price cannot be negative.");
+        return false;
+      }
+      update({
+        items: draft.items.map((item) => (item.id === id ? { ...item, [key]: next } : item)),
+      });
+      return true;
+    }
+    if (group === "element" && key === "text" && id) {
+      update({
+        elements: draft.elements.map((element) =>
+          element.id === id ? { ...element, text: value } : element,
+        ),
+      });
+      return true;
+    }
+    return false;
+  };
   const selectedElement = draft.elements.find((element) => element.id === selectedElementId);
   const lock = draft.status !== "Draft";
   const suggestion = taxSuggestion(draft.business, draft.client);
@@ -92,16 +208,27 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
     setErrors(problems);
     if (!problems.length) {
       try {
-        issueInvoice(draft);
+        if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
+        autoSaveTimer.current = null;
+        const persisted = issueInvoice(draft);
+        dirty.current = false;
         setDraft({ ...draft, status: "Sent", issuedAt: new Date().toISOString() });
+        if (persisted) toast.success("Invoice issued and saved");
+        else toast.error("Invoice updated in this session, but could not be saved to this device.");
       } catch (e) {
         setErrors([e instanceof Error ? e.message : "Invoice could not be issued."]);
+        toast.error(e instanceof Error ? e.message : "Invoice could not be issued.");
       }
     }
   };
   const onSave = () => {
-    if (lock) updateIssued(draft);
-    else saveInvoice(draft);
+    if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = null;
+    dirty.current = false;
+    const persisted = lock ? updateIssued(draft) : saveInvoice(draft);
+    setSaveState(persisted ? "saved" : "error");
+    if (persisted) toast.success(lock ? "Invoice updates saved" : "Draft saved on this device");
+    else toast.error("Changes could not be saved. Export a backup before leaving.");
     setErrors([]);
   };
   return (
@@ -139,14 +266,17 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
             variant="outline"
             onClick={() => {
               const name = window.prompt("Name this invoice template");
-              if (name?.trim())
-                saveTemplate({
+              if (name?.trim()) {
+                const persisted = saveTemplate({
                   id: uid(),
                   name: name.trim(),
                   description: "Saved from your invoice studio.",
                   elements: structuredClone(draft.elements),
                   paper: draft.paper,
                 });
+                if (persisted) toast.success("Template saved");
+                else toast.error("Template could not be saved");
+              }
             }}
           >
             <Save />
@@ -394,6 +524,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
                       position={{ x: element.x, y: element.y }}
                       size={{ width: element.width, height: element.height }}
                       bounds="parent"
+                      cancel=".inline-field-trigger, .inline-field-control"
                       disableDragging={lock || element.locked}
                       enableResizing={!lock && !element.locked}
                       minWidth={24}
@@ -419,7 +550,7 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
                           page={page}
                           pages={pageItems(draft.items).length}
                           editable={!lock && !element.locked}
-                          onText={(text) => changeElement(element.id, { text })}
+                          onFieldChange={changeInlineField}
                         />
                       </div>
                     </Rnd>
@@ -518,15 +649,24 @@ export function InvoiceStudio({ invoiceId }: { invoiceId: string | undefined }) 
             <PaymentControl
               invoice={draft}
               onChanged={(next) => {
-                update(next);
-                updateIssued(next);
+                const persisted = updateIssued(next);
+                dirty.current = false;
+                setDraft(next);
+                if (persisted) toast.success("Payment recorded");
+                else toast.error("Payment could not be saved to this device");
               }}
             />
           )}
         </aside>
       </div>
       <div className="studio-statusbar no-print">
-        <span>Private & local</span>
+        <span className={`save-state save-state-${saveState}`}>
+          {saveState === "saving"
+            ? "Saving…"
+            : saveState === "error"
+              ? "Not saved"
+              : "All changes saved"}
+        </span>
         <span>
           Tax treatment suggestion is informational; confirm your obligations before issuing.
         </span>

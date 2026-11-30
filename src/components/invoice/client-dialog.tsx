@@ -4,13 +4,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Field, NumberField } from './fields';
 import { emptyClient, uid, type Client, type Currency } from '@/lib/invoice/model';
 import { useStudio } from '@/lib/invoice/store';
+import { toast } from 'sonner';
 export function ClientDialog({ open, onOpenChange, client, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; client?: Client; onSaved?: (client: Client) => void }) {
   const { saveClient } = useStudio();
   const [draft, setDraft] = useState<Client>({ ...emptyClient, id: '' });
   useEffect(() => { if (open) setDraft(client ? { ...client } : { ...emptyClient, id: uid() }); }, [open, client]);
   const set = <K extends keyof Client>(key: K, value: Client[K]) => setDraft(d => ({ ...d, [key]: value }));
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="client-dialog"><DialogHeader><DialogTitle>{client ? 'Edit client' : 'New client'}</DialogTitle><DialogDescription>Billing information</DialogDescription></DialogHeader>
-    <form onSubmit={e => { e.preventDefault(); saveClient(draft); onSaved?.(draft); onOpenChange(false); }} className="form-stack">
+    <form onSubmit={e => { e.preventDefault(); const persisted = saveClient(draft); if (persisted) toast.success('Client saved'); else toast.error('Client could not be saved to this device'); onSaved?.(draft); onOpenChange(false); }} className="form-stack">
       <div className="form-grid"><Field label="Full name"><input required value={draft.name} onChange={e => set('name', e.target.value)} autoFocus /></Field><Field label="Company"><input value={draft.company} onChange={e => set('company', e.target.value)} /></Field></div>
       <Field label="Email"><input type="email" value={draft.email} onChange={e => set('email', e.target.value)} /></Field>
       <Field label="Billing address"><textarea required value={draft.address} onChange={e => set('address', e.target.value)} rows={2} /></Field>

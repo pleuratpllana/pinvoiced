@@ -176,3 +176,15 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .studio-start .recent-invoice span:first-child { flex: 1; }
 @media(max-width:900px) { .studio-left { width: 230px; }.studio-document-wrap { padding: 22px; }.studio-right { width: 210px; } }
 @media(max-width:680px) { .studio-left,.studio-right { display: block; width: 100%; overflow: visible; border: 0; }.studio-body { display: flex; flex-direction: column; overflow: auto; }.studio-canvas { flex: none; height: min(72vh,760px); }.studio-document-wrap { align-items: flex-start; padding: 18px; }.studio { height: calc(100dvh - 55px); min-height: 650px; }.studio-left > .right-title { position: static; } }
+
+.inline-field-trigger { display: inline-flex; align-items: baseline; max-width: 100%; gap: 3px; padding: 0 2px; border: 1px solid transparent; border-radius: 2px; background: transparent; color: inherit; font: inherit; line-height: inherit; text-align: inherit; vertical-align: baseline; cursor: text; overflow-wrap: anywhere; }
+.inline-field-trigger:hover { background: color-mix(in oklab,var(--selection) 8%,transparent); border-color: color-mix(in oklab,var(--selection) 35%,transparent); }
+.inline-field-trigger:focus-visible { outline: 2px solid var(--selection); outline-offset: 1px; background: var(--paper-white); }
+.inline-field-pencil { width: 9px; height: 9px; flex: 0 0 auto; color: var(--selection); opacity: 0; transition: opacity .12s ease; }
+.inline-field-trigger:hover .inline-field-pencil,.inline-field-trigger:focus-visible .inline-field-pencil { opacity: 1; }
+.inline-field-control { display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0; padding: 2px 4px; border: 1px solid var(--selection); border-radius: 2px; background: var(--paper-white); color: var(--ink); font: inherit; line-height: inherit; box-shadow: 0 0 0 2px color-mix(in oklab,var(--selection) 20%,transparent); }
+.inline-field-control:focus { outline: 2px solid var(--selection); outline-offset: 1px; }
+.inline-field-static { overflow-wrap: anywhere; white-space: pre-wrap; }
+.save-state { font-weight: 500; }.save-state-saving { color: var(--warning-ink); }.save-state-error { color: var(--destructive); }
+.document-business-contact > div { display: flex; align-items: baseline; gap: 2px; }.document-business-contact > div > span:first-child { flex: 0 0 auto; }.document-client strong,.document-meta strong { min-width: 0; }
+@media(hover:none) { .inline-field-pencil { opacity: .65; } }
