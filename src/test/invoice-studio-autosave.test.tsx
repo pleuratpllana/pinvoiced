@@ -98,4 +98,49 @@ describe("invoice studio autosave", () => {
       expect(issued.issuedAt).toBeTruthy();
     });
   });
+
+  it("applies text formatting independently to a selected heading", async () => {
+    let invoiceId = "";
+    const editor = render(<NewDraftStudio onReady={id => { invoiceId = id; }} />);
+    await waitFor(() => expect(screen.getByLabelText("Invoice name")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Services heading" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bold" }));
+    fireEvent.click(screen.getByRole("button", { name: "Italic" }));
+    fireEvent.click(screen.getByRole("button", { name: "Underline" }));
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Font size" }), { target: { value: "48" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Line height" }), { target: { value: "1.2" } });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Letter spacing" }), { target: { value: "0.5" } });
+    fireEvent.change(screen.getByLabelText("Text color"), { target: { value: "#a12345" } });
+
+    const heading = document.querySelector(".kind-heading .element-inner");
+    await waitFor(() => expect(heading).toHaveStyle({
+      fontSize: "48px",
+      fontWeight: "700",
+      fontStyle: "italic",
+      textDecoration: "underline",
+      lineHeight: "1.2",
+      letterSpacing: "0.5px",
+      color: "rgb(161, 35, 69)",
+    }));
+    expect(screen.getByRole("button", { name: "Bold" })).toHaveAttribute("aria-pressed", "true");
+
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+      const savedHeading = saved.invoices?.find((invoice: { id: string }) => invoice.id === invoiceId)
+        ?.elements.find((element: { kind: string }) => element.kind === "heading");
+      expect(savedHeading).toMatchObject({ fontSize: 48, fontWeight: 700, italic: true, underline: true, lineHeight: 1.2, letterSpacing: 0.5, color: "#a12345" });
+    }, { timeout: 3000 });
+
+    editor.unmount();
+    render(<StudioProvider><InvoiceStudio invoiceId={invoiceId} /></StudioProvider>);
+    await waitFor(() => expect(document.querySelector(".kind-heading .element-inner")).toHaveStyle({
+      fontSize: "48px",
+      fontWeight: "700",
+      fontStyle: "italic",
+      textDecoration: "underline",
+      lineHeight: "1.2",
+      letterSpacing: "0.5px",
+      color: "rgb(161, 35, 69)",
+    }));
+  });
 });

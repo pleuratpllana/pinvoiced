@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { InvoiceDocument } from "@/components/invoice/document";
+import { elementStyle, InvoiceDocument } from "@/components/invoice/document";
 import { createInvoice, initialData } from "@/lib/invoice/model";
 
 describe("invoice document layout", () => {
@@ -25,5 +25,39 @@ describe("invoice document layout", () => {
     expect(screen.getByText("Use the invoice number as the transfer reference")).toBeInTheDocument();
     expect(screen.getByText("Purchase order")).toBeInTheDocument();
     expect(screen.getByText("PO-42")).toBeInTheDocument();
+  });
+
+  it("keeps text formatting in the shared document renderer and bounds logos to their original aspect ratio", () => {
+    const invoice = createInvoice(initialData());
+    const heading = invoice.elements.find(element => element.kind === "heading")!;
+    Object.assign(heading, {
+      fontSize: 28,
+      fontWeight: 700,
+      italic: true,
+      underline: true,
+      lineHeight: 1.2,
+      letterSpacing: 0.4,
+      align: "center",
+      color: "#a12345",
+    });
+    invoice.business.logo = "data:image/png;base64,AA==";
+
+    const style = elementStyle(heading);
+    expect(style).toMatchObject({
+      fontFamily: "Geist Variable, sans-serif",
+      fontSize: 28,
+      fontWeight: 700,
+      fontStyle: "italic",
+      textDecoration: "underline",
+      lineHeight: 1.2,
+      letterSpacing: 0.4,
+      textAlign: "center",
+      color: "#a12345",
+    });
+
+    const { container } = render(<InvoiceDocument invoice={invoice} />);
+    const logoElement = invoice.elements.find(element => element.kind === "logo")!;
+    expect(container.querySelector(".document-element.kind-logo")).toHaveStyle({ height: `${logoElement.height}px` });
+    expect(container.querySelector(".invoice-logo-frame .custom-logo")).toBeInTheDocument();
   });
 });

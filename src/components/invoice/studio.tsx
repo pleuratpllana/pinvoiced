@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Copy, Eye, Pencil, Plus, Printer, Save, Send, Trash2 } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ArrowLeft, Bold, Copy, Eye, Italic, Pencil, Plus, Printer, Save, Send, Trash2, Underline } from "lucide-react";
 import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -32,6 +32,13 @@ import {
   type CustomPaymentSummaryRow,
   type ManualInvoiceStatus,
 } from "@/lib/invoice/model";
+
+function colorPickerValue(value: string, kind: Element["kind"]) {
+  if (/^#[0-9a-f]{6}$/i.test(value)) return value;
+  if (/^#[0-9a-f]{3}$/i.test(value)) return `#${value[1]}${value[1]}${value[2]}${value[2]}${value[3]}${value[3]}`;
+  if (kind === "business" && value === "ink") return "#ffffff";
+  return "#242424";
+}
 
 export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: string | undefined; editMode?: boolean }) {
   const {
@@ -498,6 +505,27 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
                   />
                 </Field>
               )}
+              {!["logo", "divider", "spacer"].includes(selectedElement.kind) && <>
+                <p className="field-label typography-label">Typography <span>Geist</span></p>
+                <div className="property-icons" aria-label="Text formatting">
+                  <Button variant="ghost" size="icon" aria-label="Bold" aria-pressed={selectedElement.fontWeight >= 600} title="Bold" disabled={lock || selectedElement.locked} onClick={() => changeElement(selectedElement.id, { fontWeight: selectedElement.fontWeight >= 600 ? 400 : 700 })}><Bold /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Italic" aria-pressed={Boolean(selectedElement.italic)} title="Italic" disabled={lock || selectedElement.locked} onClick={() => changeElement(selectedElement.id, { italic: !selectedElement.italic })}><Italic /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Underline" aria-pressed={Boolean(selectedElement.underline)} title="Underline" disabled={lock || selectedElement.locked} onClick={() => changeElement(selectedElement.id, { underline: !selectedElement.underline })}><Underline /></Button>
+                </div>
+                <div className="property-icons" aria-label="Text alignment">
+                  <Button variant="ghost" size="icon" aria-label="Align left" aria-pressed={selectedElement.align === "left"} title="Align left" disabled={lock || selectedElement.locked} onClick={() => changeElement(selectedElement.id, { align: "left" })}><AlignLeft /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Align center" aria-pressed={selectedElement.align === "center"} title="Align center" disabled={lock || selectedElement.locked} onClick={() => changeElement(selectedElement.id, { align: "center" })}><AlignCenter /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Align right" aria-pressed={selectedElement.align === "right"} title="Align right" disabled={lock || selectedElement.locked} onClick={() => changeElement(selectedElement.id, { align: "right" })}><AlignRight /></Button>
+                </div>
+                <div className="form-grid typography-numbers">
+                  <NumberField label="Font size" value={selectedElement.fontSize} onChange={fontSize => changeElement(selectedElement.id, { fontSize })} min={6} max={72} step={1} disabled={lock || selectedElement.locked} />
+                  <NumberField label="Line height" value={selectedElement.lineHeight ?? 1.35} onChange={lineHeight => changeElement(selectedElement.id, { lineHeight })} min={0.7} max={3} step={0.05} disabled={lock || selectedElement.locked} />
+                  <NumberField label="Letter spacing" value={selectedElement.letterSpacing} onChange={letterSpacing => changeElement(selectedElement.id, { letterSpacing })} min={-2} max={10} step={0.1} disabled={lock || selectedElement.locked} />
+                </div>
+                <Field label="Text color" className="element-text-color">
+                  <input type="color" aria-label="Text color" value={colorPickerValue(selectedElement.color, selectedElement.kind)} onChange={event => changeElement(selectedElement.id, { color: event.target.value })} disabled={lock || selectedElement.locked} />
+                </Field>
+              </>}
               <label className="checkbox-field">
                 <input
                   type="checkbox"

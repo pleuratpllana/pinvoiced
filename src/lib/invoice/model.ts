@@ -113,6 +113,9 @@ export interface Element {
   fontSize: number;
   fontFamily: string;
   fontWeight: number;
+  italic?: boolean;
+  underline?: boolean;
+  lineHeight?: number;
   letterSpacing: number;
   align: "left" | "center" | "right";
   color: string;

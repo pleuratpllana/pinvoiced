@@ -40,9 +40,12 @@ export function pageItems(items: LineItem[]): LineItem[][] {
 }
 export function elementStyle(el: Element): CSSProperties {
   return {
-    fontFamily: el.fontFamily === "Geist" ? "Geist Variable, sans-serif" : el.fontFamily,
+    fontFamily: "Geist Variable, sans-serif",
     fontSize: el.fontSize,
     fontWeight: el.fontWeight,
+    fontStyle: el.italic ? "italic" : "normal",
+    textDecoration: el.underline ? "underline" : "none",
+    lineHeight: el.lineHeight ?? 1.35,
     letterSpacing: el.letterSpacing,
     textAlign: el.align,
     padding: el.padding,
@@ -58,6 +61,7 @@ export function elementStyle(el: Element): CSSProperties {
         : el.background === "transparent"
           ? "transparent"
           : el.background,
+    ...(el.kind === "logo" ? { height: el.height } : {}),
   };
 }
 export function ElementContent({

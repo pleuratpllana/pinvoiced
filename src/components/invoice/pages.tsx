@@ -86,11 +86,18 @@ export function InvoicesPage() {
                 <tr key={i.id}>
                   <td><Checkbox aria-label={`Select invoice ${i.number}`} checked={selectedIds.includes(i.id)} onCheckedChange={checked => setSelectedIds(current => checked ? [...current, i.id] : current.filter(id => id !== i.id))} /></td>
                   <td>
-                    <strong>{i.number}</strong>
-                    <span className="secondary">{i.name}</span>
+                    <Link
+                      className="invoice-table-link"
+                      to="/invoices/$invoiceId/edit"
+                      params={{ invoiceId: i.id }}
+                      aria-label={`Open invoice ${i.number} for editing`}
+                    >
+                      <strong>{i.number}</strong>
+                      <span className="secondary">{i.name}</span>
+                    </Link>
                   </td>
                   <td>{i.client?.company || i.client?.name || "—"}</td>
-                  <td><span className={`status status-${invoiceStatus(i).toLowerCase()}`}>{invoiceStatus(i)}</span></td>
+                  <td><span className={`status status-${invoiceStatus(i).replaceAll(" ", "-").toLowerCase()}`}>{invoiceStatus(i)}</span></td>
                   <td className="amount-cell">{formatMoney(calculate(i).total, i.currency)}</td>
                   <td><div className="row-actions"><RecordActionsMenu label={`invoice ${i.number}`} actions={[
                     { label: "Edit", icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } }); } },
