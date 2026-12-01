@@ -67,6 +67,9 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [actionBusy, setActionBusy] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
+  const [mobilePanel, setMobilePanel] = useState<"details" | "preview" | "content">("details");
+  const [layoutOpen, setLayoutOpen] = useState(false);
+  const [expandedLineItemId, setExpandedLineItemId] = useState<string | null>(null);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ invoices: Invoice[]; label: string; all: boolean } | null>(null);
   const [snapToGrid, setSnapToGrid] = useState(false);
@@ -88,6 +91,8 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     const current = latestInvoices.current.find((item) => item.id === invoiceId);
     dirty.current = false;
     const initial = current ? structuredClone(current) : null;
+    setExpandedLineItemId(initial?.items[0]?.id ?? null);
+    setLayoutOpen(false);
     syncedDraft.current = initial ? structuredClone(initial) : null;
     draftRef.current = initial;
     setDraft(initial);
@@ -345,6 +350,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     return false;
   };
   const selectedElement = draft.elements.find((element) => element.id === selectedElementId);
+  const selectElement = (id: string) => { setSelectedElementId(id); setLayoutOpen(true); };
   const typographyTargets = selectedElement ? typographyTargetsFor(selectedElement, draft) : [];
   const activeTypographyKey = typographyTargets.some(target => target.key === selectedTypographyKey)
     ? selectedTypographyKey
@@ -436,7 +442,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           <span>Snap</span>
         </label>
         <label className="grid-spacing-control"><span>Grid</span><input type="number" aria-label="Grid spacing in pixels" min={4} max={64} step={2} value={gridSpacing} onChange={event => setGridSpacing(Math.max(4, Math.min(64, Number(event.target.value) || 8)))} disabled={lock || !snapToGrid} /><span>px</span></label>
-        <Button variant="outline" onClick={() => setPreviewMode(value => !value)} aria-pressed={previewMode}>
+        <Button variant="outline" aria-label={previewMode ? "Return to editor" : "Preview invoice"} onClick={() => { setPreviewMode(value => !value); setMobilePanel(previewMode ? "details" : "preview"); }} aria-pressed={previewMode}>
           {previewMode ? <Pencil /> : <Eye />}
           <span className="button-text">{previewMode ? "Return to editor" : "Preview invoice"}</span>
         </Button>
@@ -455,11 +461,14 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           </Button>
         </>}
       </div>
-      <div className="studio-body">
-        <section className="studio-left studio-panel-section no-print">
+      <nav className="studio-mobile-tabs no-print" role="tablist" aria-label="Invoice editor areas">
+        {([ ["details", "Invoice details"], ["preview", "Preview"], ["content", "Invoice content"] ] as const).map(([panel, label]) => <button key={panel} type="button" role="tab" aria-selected={mobilePanel === panel} onClick={() => { setMobilePanel(panel); setPreviewMode(false); }}>{label}</button>)}
+      </nav>
+      <div className={`studio-body studio-mobile-panel-${mobilePanel}`}>
+        <section className="studio-left no-print">
           <h2 className="right-title">Invoice details</h2>
-          <div className="studio-panel-section">
-            <h3>Issuer details · this invoice</h3>
+          <details className="studio-panel-section studio-disclosure studio-business-disclosure">
+            <summary><span>Business details</span><small>Saved to this invoice</small></summary>
             <Field label="Business name"><input value={draft.business.name} onChange={event => update({ business: { ...draft.business, name: event.target.value } })} disabled={lock} /></Field>
             <Field label="Company logo URL · invoice only"><input value={draft.business.logo} onChange={event => update({ business: { ...draft.business, logo: event.target.value } })} disabled={lock} placeholder="https://… or a saved image URL" /></Field>
             <Field label="Website"><input type="url" value={draft.business.website} onChange={event => update({ business: { ...draft.business, website: event.target.value } })} disabled={lock} /></Field>
@@ -467,15 +476,17 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
             <Field label="Business address"><textarea value={draft.business.address} onChange={event => update({ business: { ...draft.business, address: event.target.value } })} disabled={lock} rows={2} /></Field>
             <div className="form-grid"><Field label="ARBK / FBN"><input value={draft.business.registrationNumber} onChange={event => update({ business: { ...draft.business, registrationNumber: event.target.value } })} disabled={lock} /></Field><Field label="Fiscal number"><input value={draft.business.fiscalNumber} onChange={event => update({ business: { ...draft.business, fiscalNumber: event.target.value } })} disabled={lock} /></Field></div>
             <Field label="VAT number"><input value={draft.business.vatNumber} onChange={event => update({ business: { ...draft.business, vatNumber: event.target.value } })} disabled={lock} /></Field>
-          </div>
-          <div className="studio-panel-section">
-            <h3>Page elements</h3>
+          </details>
+          <details className="studio-panel-section studio-disclosure studio-layout-disclosure" open={layoutOpen} onToggle={event => setLayoutOpen(event.currentTarget.open)}>
+            <summary><span>Layout &amp; typography</span><small>{selectedElement?.name ?? "Select an element to edit"}</small></summary>
+            <div className="layout-element-list">
+              <h3>Invoice elements</h3>
             {draft.elements.map((element) => (
               <div
                 className={`layer-row ${selectedElementId === element.id ? "selected" : ""}`}
                 key={element.id}
               >
-                <Button variant="ghost" onClick={() => setSelectedElementId(element.id)}>
+                <Button variant="ghost" onClick={() => selectElement(element.id)}>
                   {element.name}
                 </Button>
                 <Button
@@ -491,7 +502,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
             ))}
           </div>
           {selectedElement && (
-            <div className="studio-panel-section">
+            <div className="layout-controls">
               <h3>{selectedElement.name}</h3>
               <p className="studio-control-label">Position &amp; size <span>pixels</span></p>
               <div className="form-grid">
@@ -575,6 +586,9 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
               </label>
             </div>
           )}
+          </details>
+          <div className="studio-panel-section studio-invoice-info">
+            <h3>Invoice information</h3>
           <Field label="Invoice number">
             <input
               value={draft.number}
@@ -620,6 +634,9 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
             Add client
           </Button>
           <ChoiceField label="Currency" value={draft.currency} onChange={(value) => update({ currency: value as Invoice["currency"] })} disabled={lock} options={["EUR","USD","GBP","CHF"].map(value => ({value,label:value}))} />
+          </div>
+          <details className="studio-panel-section studio-disclosure studio-tax-disclosure">
+            <summary><span>Tax &amp; adjustments</span><small>VAT, discount, notes</small></summary>
           <ChoiceField label="VAT treatment" value={draft.treatment} onChange={(value) => update({ treatment: value as Invoice["treatment"] })} disabled={lock} options={[{value:"standard",label:`Standard ${draft.business.standardVatRate}%`},{value:"reduced",label:`Reduced ${draft.business.reducedVatRate}%`},...(["zero","exempt","outside","reverse","unregistered"] as const).map(value => ({value,label:value}))]} />
           <span className="field-hint">Suggestion: {suggestion.reason}</span>
           <label className="checkbox-field">
@@ -666,7 +683,6 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
               disabled={lock}
             />
           )}
-          <ChoiceField label="Payment method" value={draft.paymentMethod} onChange={(method) => update({ paymentMethod: method as PaymentMethod, paymentInstructions: method === "payoneer" ? draft.business.payoneerInstructions : draft.business.notes })} disabled={lock} options={[{ value: "bank", label: "Local bank account" }, { value: "payoneer", label: "Payoneer" }]} />
           <Field label="Invoice notes">
             <textarea
               value={draft.notes}
@@ -674,6 +690,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
               disabled={lock}
             />
           </Field>
+          </details>
           {errors.length > 0 && (
             <ul className="invoice-errors" role="alert">
               {errors.map((e) => (
@@ -701,7 +718,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
                       enableResizing={!lock && !element.locked && !previewMode}
                       minWidth={24}
                       minHeight={16}
-                      onMouseDown={() => setSelectedElementId(element.id)}
+                      onMouseDown={() => selectElement(element.id)}
                       onDrag={(_event, position) => showDragFeedback(element, position.x, position.y)}
                       onDragStop={(_event, position) => { setDragFeedback(null); changeElement(element.id, { x: snapToGrid ? Math.round(position.x / gridSpacing) * gridSpacing : position.x, y: snapToGrid ? Math.round(position.y / gridSpacing) * gridSpacing : position.y }); }}
                       onResizeStop={(_event, _direction, ref, _delta, position) =>
@@ -740,8 +757,10 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
         </section>
         <aside className="studio-right no-print">
           <h2 className="right-title">Invoice content</h2>
+          <p className="studio-panel-intro">Recipient, items and payment information</p>
           <div className="studio-panel-section">
-            <h3>Recipient details · this invoice</h3>
+            <details className="studio-disclosure" open>
+            <summary><span>Recipient details</span><small>{draft.client?.company || draft.client?.name || "Choose a client in Invoice details"}</small></summary>
             {draft.client ? <>
               <div className="form-grid"><Field label="Contact name"><input value={draft.client.name} onChange={event => update({ client: { ...draft.client!, name: event.target.value } })} disabled={lock} /></Field><Field label="Company"><input value={draft.client.company} onChange={event => update({ client: { ...draft.client!, company: event.target.value } })} disabled={lock} /></Field></div>
               <Field label="Website"><input type="url" value={draft.client.website} onChange={event => update({ client: { ...draft.client!, website: event.target.value } })} disabled={lock} /></Field>
@@ -750,9 +769,12 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
               <div className="form-grid"><Field label="Country"><input value={draft.client.country} onChange={event => update({ client: { ...draft.client!, country: event.target.value } })} disabled={lock} /></Field><Field label="Tax ID"><input value={draft.client.taxId} onChange={event => update({ client: { ...draft.client!, taxId: event.target.value } })} disabled={lock} /></Field></div>
               <div className="form-grid"><ChoiceField label="Recipient type" value={draft.client.type} onChange={value => update({ client: { ...draft.client!, type: value as Client["type"] } })} disabled={lock} options={[{ value: "Business", label: "Business" }, { value: "Individual", label: "Individual" }]} /><ChoiceField label="Recipient currency" value={draft.client.currency} onChange={value => update({ client: { ...draft.client!, currency: value as Invoice["currency"] } })} disabled={lock} options={["EUR", "USD", "GBP", "CHF"].map(value => ({ value, label: value }))} /></div>
             </> : <p className="field-hint">Choose a client in Invoice details to enter recipient information.</p>}
+            </details>
           </div>
           <div className="studio-panel-section">
-            <h3>Payment details · this invoice</h3>
+            <details className="studio-disclosure">
+            <summary><span>Payment details</span><small>{draft.paymentMethod === "bank" ? "Bank transfer" : "Payoneer"}</small></summary>
+            <ChoiceField label="Payment method" value={draft.paymentMethod} onChange={(method) => update({ paymentMethod: method as PaymentMethod, paymentInstructions: method === "payoneer" ? draft.business.payoneerInstructions : draft.business.notes })} disabled={lock} options={[{ value: "bank", label: "Local bank account" }, { value: "payoneer", label: "Payoneer" }]} />
             {draft.paymentMethod === "bank" ? <>
               <Field label="Bank name"><input value={draft.business.bankName} onChange={event => update({ business: { ...draft.business, bankName: event.target.value } })} disabled={lock} /></Field>
               <Field label="IBAN"><input value={draft.business.iban} onChange={event => update({ business: { ...draft.business, iban: event.target.value } })} disabled={lock} /></Field>
@@ -762,23 +784,32 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
               <Field label="Payoneer customer ID"><input value={draft.business.payoneerCustomerId} onChange={event => update({ business: { ...draft.business, payoneerCustomerId: event.target.value } })} disabled={lock} /></Field>
             </>}
             <Field label="Payment instructions"><textarea rows={2} value={draft.paymentInstructions} onChange={event => update({ paymentInstructions: event.target.value })} disabled={lock} /></Field>
+            </details>
           </div>
           <div className="studio-panel-section">
+            <details className="studio-disclosure">
+            <summary><span>Terms &amp; conditions</span><small>{draft.terms.length} terms</small></summary>
             <div className="section-heading"><h3>Terms & conditions</h3><Button size="sm" variant="outline" disabled={lock} onClick={() => update({ terms: [...draft.terms, { id: uid(), text: "" }] })}><Plus size={13} />Add term</Button></div>
             {draft.terms.map((term, index) => <div className="invoice-term-form-row" key={term.id}><span>{index + 1}.</span><textarea aria-label={`Term ${index + 1}`} rows={2} value={term.text} onChange={event => update({ terms: draft.terms.map(item => item.id === term.id ? { ...item, text: event.target.value } : item) })} disabled={lock} /><div><Button size="icon" variant="ghost" aria-label={`Move term ${index + 1} up`} disabled={lock || index === 0} onClick={() => update({ terms: [...draft.terms.slice(0, index - 1), draft.terms[index]!, draft.terms[index - 1]!, ...draft.terms.slice(index + 1)] })}>↑</Button><Button size="icon" variant="ghost" aria-label={`Move term ${index + 1} down`} disabled={lock || index === draft.terms.length - 1} onClick={() => update({ terms: [...draft.terms.slice(0, index), draft.terms[index + 1]!, draft.terms[index]!, ...draft.terms.slice(index + 2)] })}>↓</Button><Button size="icon" variant="ghost" aria-label={`Remove term ${index + 1}`} disabled={lock} onClick={() => update({ terms: draft.terms.filter(item => item.id !== term.id) })}><Trash2 size={13} /></Button></div></div>)}
+            </details>
           </div>
           <h3 className="studio-panel-title">Line items</h3>
           {draft.items.map((item, index) => (
-            <div className="studio-panel-section" key={item.id}>
+            <details className="studio-panel-section studio-item-disclosure" key={item.id} open={expandedLineItemId === item.id} onToggle={event => setExpandedLineItemId(event.currentTarget.open ? item.id : expandedLineItemId === item.id ? null : expandedLineItemId)}>
+              <summary><span>Item {index + 1}</span><small>{item.description || "Add a description"} · {formatMoney(item.quantity * item.price, draft.currency)}</small></summary>
+              <div className="studio-item-editor">
               <div className="section-heading">
-                <strong>Item {index + 1}</strong>
                 {draft.items.length > 1 && (
                   <Button
                     variant="ghost"
                     size="icon"
                     aria-label="Remove item"
                     disabled={lock}
-                    onClick={() => update({ items: draft.items.filter((i) => i.id !== item.id) })}
+                    onClick={() => {
+                      const nextItems = draft.items.filter((i) => i.id !== item.id);
+                      update({ items: nextItems });
+                      if (expandedLineItemId === item.id) setExpandedLineItemId(nextItems[0]?.id ?? null);
+                    }}
                   >
                     <Trash2 size={15} />
                   </Button>
@@ -814,19 +845,17 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
                 />
               </div>
               <strong>{formatMoney(item.quantity * item.price, draft.currency)}</strong>
-            </div>
+              </div>
+            </details>
           ))}
           {!lock && (
             <Button
               variant="outline"
-              onClick={() =>
-                update({
-                  items: [
-                    ...draft.items,
-                    { id: uid(), description: "", detail: "", quantity: 1, price: 0 },
-                  ],
-                })
-              }
+              onClick={() => {
+                const item = { id: uid(), description: "", detail: "", quantity: 1, price: 0 };
+                setExpandedLineItemId(item.id);
+                update({ items: [...draft.items, item] });
+              }}
             >
               <Plus />
               Add line item
