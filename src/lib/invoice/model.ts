@@ -657,60 +657,6 @@ export function updateDraft(existing: Invoice, next: Invoice): Invoice {
     throw new Error("Issued invoices cannot be edited. Create a new version instead.");
   return { ...next, id: existing.id, updatedAt: new Date().toISOString() };
 }
-export function issueErrors(invoice: Invoice): string[] {
-  const errors: string[] = [];
-  if (!invoice.business.name || !invoice.business.address || !invoice.business.email)
-    errors.push("Add your business name, billing address, and email in Settings.");
-  if (!invoice.client?.name || !invoice.client.address)
-    errors.push("Select a client with a name and billing address.");
-  if (
-    !invoice.number.trim() ||
-    !invoice.items.length ||
-    !invoice.items.every(
-      (i) =>
-        i.description.trim() &&
-        Number.isFinite(i.quantity) &&
-        i.quantity > 0 &&
-        Number.isFinite(i.price) &&
-        i.price >= 0,
-    )
-  )
-    errors.push("Check the invoice number, service descriptions, quantities, and prices.");
-  if (!Number.isFinite(invoice.discount) || invoice.discount < 0 || invoice.discount > 100)
-    errors.push("Discount must be between 0% and 100%.");
-  if (calculate(invoice).total <= 0) errors.push("Invoice total must be greater than zero.");
-  if (invoice.dueDate < invoice.issueDate) errors.push("Due date cannot be before the issue date.");
-  if (
-    invoice.business.vatRegistered &&
-    (!invoice.business.vatNumber ||
-      !invoice.business.vatDate ||
-      invoice.issueDate < invoice.business.vatDate)
-  )
-    errors.push(
-      "Establish your VAT number and effective registration date before issuing a VAT invoice.",
-    );
-  if (invoice.business.vatRegistered && invoice.treatment === "unregistered")
-    errors.push(
-      "A VAT registered business cannot issue an invoice using the not registered treatment.",
-    );
-  const suggestion = taxSuggestion(invoice.business, invoice.client);
-  if (
-    (suggestion.review || !["standard", "unregistered"].includes(invoice.treatment)) &&
-    (!invoice.taxReviewed || !invoice.taxBasis.trim())
-  )
-    errors.push("Confirm the tax review and record the legal basis for this treatment.");
-  if (
-    invoice.currency !== "EUR" &&
-    (!invoice.taxReviewed ||
-      !invoice.taxBasis.trim() ||
-      !Number.isFinite(invoice.exchangeRate) ||
-      invoice.exchangeRate <= 0)
-  )
-    errors.push(
-      "Confirm the EUR exchange rate and record your currency/tax review; Kosovo taxable amounts and VAT must be expressed in EUR.",
-    );
-  return errors;
-}
 export function addPayment(invoice: Invoice, payment: Payment): Invoice {
   if (invoice.status !== "Sent") throw new Error("Only issued invoices can receive payments.");
   if (

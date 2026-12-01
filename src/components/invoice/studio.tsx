@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Copy, Download, Eye, Pencil, Plus, Save, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -8,8 +8,7 @@ import { ClientDialog } from "./client-dialog";
 import { PaymentMethodDialog } from "./payment-method-dialog";
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
 import { RecordActionsMenu } from "./record-actions-menu";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { downloadInvoicePdf, ElementContent, elementStyle, InvoiceDocument, pageItems, PAGE_HEIGHT, PAGE_WIDTH } from "./document";
+import { ElementContent, elementStyle, InvoiceDocument, pageItems, PAGE_HEIGHT, PAGE_WIDTH } from "./document";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
 import {
@@ -19,7 +18,6 @@ import {
   emptyClient,
   formatMoney,
   invoiceStatus,
-  issueErrors,
   mergeConcurrentState,
   taxSuggestion,
   uid,
@@ -44,9 +42,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     duplicateInvoice,
     deleteInvoice,
     saveInvoice,
-    issueInvoice,
     updateIssued,
-    saveTemplate,
   } = useStudio();
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Invoice | null>(null);
@@ -54,9 +50,6 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const [clientOpen, setClientOpen] = useState(false);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
-  const [issuing, setIssuing] = useState(false);
-  const [issueConfirmOpen, setIssueConfirmOpen] = useState(false);
-  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
@@ -324,54 +317,6 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const selectedElement = draft.elements.find((element) => element.id === selectedElementId);
   const lock = draft.status !== "Draft" && !editMode;
   const suggestion = taxSuggestion(draft.business, draft.client);
-  const confirmIssue = () => {
-    if (issuing) return false;
-    const problems = issueErrors(draft);
-    setErrors(problems);
-    if (problems.length) return false;
-    setIssuing(true);
-    try {
-      if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
-      autoSaveTimer.current = null;
-      const issuedInvoice = { ...draft, status: "Sent" as const, issuedAt: new Date().toISOString() };
-      const persisted = issueInvoice(issuedInvoice);
-      dirty.current = false;
-      if (persisted) {
-        toast.success("Invoice issued and saved");
-        setDraft(issuedInvoice);
-      } else {
-        setSaveState("error");
-        setErrors(["The invoice could not be saved. It remains a draft; check storage and try again."]);
-        toast.error("Invoice could not be issued because it was not saved.");
-      }
-      return persisted;
-    } catch (e) {
-      setErrors([e instanceof Error ? e.message : "Invoice could not be issued."]);
-      toast.error(e instanceof Error ? e.message : "Invoice could not be issued.");
-      return false;
-    } finally {
-      setIssuing(false);
-    }
-  };
-  const onIssue = () => {
-    const problems = issueErrors(draft);
-    setErrors(problems);
-    if (problems.length) return;
-    setIssueConfirmOpen(true);
-  };
-  const onSave = () => {
-    if (!dirty.current) return;
-    if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
-    autoSaveTimer.current = null;
-    setSaveState("saving");
-    const isIssued = draft.status !== "Draft";
-    const persisted = isIssued ? updateIssued(draft) : saveInvoice(draft);
-    dirty.current = !persisted;
-    setSaveState(persisted ? "saved" : "error");
-    if (persisted) toast.success(isIssued ? "Invoice revision saved; issued date and number retained" : "Draft saved");
-    else toast.error("Changes could not be saved. Check storage availability.");
-    setErrors([]);
-  };
   const changeStatus = (value: string) => {
     if (value === "Automatic") { update({ status: draft.status === "Draft" ? "Draft" : "Sent", issuedAt: draft.status === "Draft" ? "" : draft.issuedAt || new Date().toISOString(), statusOverride: undefined }); return; }
     if (value === "Cancelled") { update({ status: "Cancelled", statusOverride: undefined }); return; }
@@ -417,64 +362,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           {previewMode ? <Pencil /> : <Eye />}
           <span className="button-text">{previewMode ? "Return to editor" : "Preview invoice"}</span>
         </Button>
-        <Button variant="outline" onClick={onSave}>
-          <Save />
-          <span className="button-text">Save</span>
-        </Button>
-        <Button variant="outline" disabled={downloadingPdf} onClick={() => {
-          if (downloadingPdf) return;
-          setDownloadingPdf(true);
-          void downloadInvoicePdf(draft)
-            .then(() => toast.success("Invoice PDF downloaded"))
-            .catch((error: unknown) => toast.error(error instanceof Error ? `PDF download failed: ${error.message}` : "PDF download failed. Please try again."))
-            .finally(() => setDownloadingPdf(false));
-        }}>
-          <Download />
-          <span className="button-text">{downloadingPdf ? "Preparing PDF…" : "Download PDF"}</span>
-        </Button>
-        {!lock && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              const name = window.prompt("Name this invoice template");
-              if (name?.trim()) {
-                const persisted = saveTemplate({
-                  id: uid(),
-                  name: name.trim(),
-                  description: "Saved from your invoice studio.",
-                  elements: structuredClone(draft.elements),
-                  paper: draft.paper,
-                });
-                if (persisted) toast.success("Template saved");
-                else toast.error("Template could not be saved");
-              }
-            }}
-          >
-            <Save />
-            <span className="button-text">Save template</span>
-          </Button>
-        )}
-        {draft.status === "Draft" && (
-          <Button onClick={onIssue} disabled={issuing}>
-            <Send />
-            <span className="button-text">{issuing ? "Issuing…" : "Issue invoice"}</span>
-          </Button>
-        )}
       </div>
-      <AlertDialog open={issueConfirmOpen} onOpenChange={setIssueConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Issue invoice {draft.number}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Issuing finalizes this invoice as {draft.number} for {formatMoney(totals?.total ?? 0, draft.currency)}. It will leave draft status and be ready to download as a PDF.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel asChild><Button type="button" variant="outline">Cancel</Button></AlertDialogCancel>
-            <AlertDialogAction asChild><Button type="button" disabled={issuing} onClick={event => { event.preventDefault(); if (confirmIssue()) setIssueConfirmOpen(false); }}>{issuing ? "Issuing…" : "Issue invoice"}</Button></AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
       <div className="studio-body">
         <section className="studio-left studio-panel-section no-print">
           <h2 className="right-title">Invoice details</h2>

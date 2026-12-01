@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, issueErrors, normalizeIssuerLogoPosition, type Client, type Template, type Business, type PaymentMethod } from './model';
+import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, normalizeIssuerLogoPosition, type Client, type Business, type PaymentMethod } from './model';
 
 const STORAGE_KEY = 'personal-invoice-studio.v1';
 const SYNC_CHANNEL = 'personal-invoice-studio.sync.v1';
@@ -44,9 +44,9 @@ interface Store {
   data: StudioData; ready: boolean; storageError: string;
   newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice; duplicateInvoice: (id: string) => Invoice | null; saveInvoice: (invoice: Invoice) => boolean;
   deleteInvoice: (id: string) => boolean; deleteInvoices: (ids: string[]) => boolean;
-  issueInvoice: (invoice: Invoice) => boolean; updateIssued: (invoice: Invoice) => boolean;
+  updateIssued: (invoice: Invoice) => boolean;
   saveClient: (client: Client) => boolean; deleteClient: (id: string) => boolean;
-  saveBusiness: (business: Business) => boolean; saveTemplate: (template: Template) => boolean;
+  saveBusiness: (business: Business) => boolean;
   saveTaxPayment: (payment: Omit<TaxPaymentRecord, 'updatedAt'>) => boolean;
   deleteTemplate: (id: string) => boolean; replace: (data: StudioData) => boolean;
 }
@@ -135,18 +135,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     saveInvoice(invoice) { const previous = data.invoices.find(i => i.id === invoice.id); const next = previous?.status === 'Draft' ? updateDraft(previous, invoice) : { ...invoice, id: previous?.id ?? invoice.id, updatedAt: new Date().toISOString() }; return persist({ ...data, invoices: [next, ...data.invoices.filter(i => i.id !== invoice.id)] }); },
     deleteInvoice(id) { return persist({ ...data, invoices: data.invoices.filter(invoice => invoice.id !== id) }); },
     deleteInvoices(ids) { const removed = new Set(ids); return persist({ ...data, invoices: data.invoices.filter(invoice => !removed.has(invoice.id)) }); },
-    issueInvoice(invoice) {
-      const previous = data.invoices.find(i => i.id === invoice.id);
-      if (previous?.status !== 'Draft') throw new Error('This invoice has already been issued.');
-      const errors = issueErrors(invoice);
-      if (errors.length) throw new Error(errors.join(' '));
-      const number = invoice.number.trim();
-      if (data.invoices.some(i => i.id !== invoice.id && i.number.trim().toLocaleLowerCase() === number.toLocaleLowerCase())) {
-        throw new Error(`Invoice number “${number}” is already in use. Choose a unique number before issuing.`);
-      }
-      const now = new Date().toISOString();
-      return persist({ ...data, invoices: data.invoices.map(i => i.id === invoice.id ? structuredClone({ ...invoice, number, status: 'Sent', issuedAt: invoice.issuedAt || now, updatedAt: now }) : i) });
-    },
     updateIssued(invoice) {
       const original = data.invoices.find(i => i.id === invoice.id); if (!original || original.status === 'Draft') return false;
       const now = new Date().toISOString();
@@ -184,7 +172,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       };
       return persist({ ...data, taxPayments: [...data.taxPayments.filter(item => item.year !== payment.year || item.quarter !== payment.quarter), record] });
     },
-    saveTemplate(template) { return persist({ ...data, templates: [...data.templates.filter(t => t.id !== template.id), template] }); },
     deleteTemplate(id) { return persist({ ...data, templates: data.templates.filter(t => t.id !== id) }); },
     replace(next) { return persist({ ...next, business: { ...emptyBusiness, ...next.business }, clients: next.clients.map(client => ({ ...emptyClient, ...client })), taxPayments: next.taxPayments ?? [], invoices: next.invoices.map(invoice => ({ ...invoice, elements: normalizeIssuerLogoPosition(invoice.elements), terms: invoice.terms ?? (invoice.legalTerms ? [{ id: 'legacy-legal-term', text: invoice.legalTerms }] : []), paymentSummaryFields: invoice.paymentSummaryFields ?? ['subtotal', 'taxes', 'total'] as Invoice['paymentSummaryFields'], paymentMethod: invoice.paymentMethod ?? 'bank', business: { ...emptyBusiness, ...invoice.business }, client: invoice.client ? { ...emptyClient, ...invoice.client } : null, issuerFields: invoice.issuerFields ?? [...DEFAULT_ISSUER_FIELDS], recipientFields: invoice.recipientFields ?? [...DEFAULT_RECIPIENT_FIELDS], paymentTerms: invoice.paymentTerms ?? next.business.paymentTerms, legalTerms: invoice.legalTerms ?? next.business.legalTerms })) }); },
   };

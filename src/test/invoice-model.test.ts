@@ -8,7 +8,6 @@ import {
   normalizeIssuerLogoPosition,
   initialData,
   invoiceStatus,
-  issueErrors,
   taxSuggestion,
   quarterlyTaxEstimate,
   turnover,
@@ -130,9 +129,6 @@ describe("invoice model", () => {
       ),
     ).toMatchObject({ discount: 10, net: 90, vat: 16.2, total: 106.2 });
     expect(calculate(invoice({ discount: 150 })).total).toBe(0);
-    expect(issueErrors(invoice({ discount: 150 }))).toContain(
-      "Discount must be between 0% and 100%.",
-    );
   });
   it("tracks payments and derives invoice status", () => {
     const sent = invoice();
