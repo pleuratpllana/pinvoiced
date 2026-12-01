@@ -52,6 +52,10 @@ describe("invoice management links", () => {
     expect(openLink).toHaveTextContent(/INV-/);
     fireEvent.click(openLink.closest("tr")!.children[2]!);
     expect(navigateMock).toHaveBeenCalledWith({ to: "/invoices/$invoiceId/edit", params: { invoiceId: openLink.getAttribute("href")!.split("/")[2] } });
+
+    fireEvent.keyDown(await screen.findByRole("button", { name: /Actions for invoice/ }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    expect(navigateMock).toHaveBeenLastCalledWith({ to: "/invoices/$invoiceId/edit", params: { invoiceId: openLink.getAttribute("href")!.split("/")[2] } });
   });
 
   it("opens an existing client from its list row for editing", async () => {
@@ -64,6 +68,10 @@ describe("invoice management links", () => {
     expect(openLink.getAttribute("href")).toBe("/clients/client-row/edit");
     fireEvent.click(openLink.closest("tr")!.children[1]!);
     expect(navigateMock).toHaveBeenCalledWith({ to: "/clients/$clientId/edit", params: { clientId: "client-row" } });
+
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for client Acme" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    expect(navigateMock).toHaveBeenLastCalledWith({ to: "/clients/$clientId/edit", params: { clientId: "client-row" } });
   });
 
   it("loads and saves an existing issued invoice without changing its identity or other data", async () => {
