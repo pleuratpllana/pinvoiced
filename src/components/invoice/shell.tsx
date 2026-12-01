@@ -1,27 +1,36 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { LayoutGrid, PenTool, FileText, Users, PanelsTopLeft, Settings2, PanelLeftClose, PanelLeftOpen, ShieldCheck, LogOut } from 'lucide-react';
+import { LayoutGrid, PenTool, FileText, Users, PanelsTopLeft, Settings2, PanelLeftClose, PanelLeftOpen, ShieldCheck, LogOut, ChevronUp, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useStudio } from '@/lib/invoice/store';
 import { GlobalRecordSearch } from './global-record-search';
 const nav = [{ label: 'Workspace', to: '/', icon: LayoutGrid }, { label: 'Invoice Studio', to: '/studio', icon: PenTool }, { label: 'Invoices', to: '/invoices', icon: FileText }, { label: 'Clients', to: '/clients', icon: Users }, { label: 'Templates', to: '/templates', icon: PanelsTopLeft }, { label: 'Business Settings', to: '/settings', icon: Settings2 }] as const;
 export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
-  const pathname = useRouterState({ select: s => s.location.pathname }); const active = nav.find(n => n.to === pathname); const { storageError, user, cloudStatus, signOut } = useStudio();
+  const pathname = useRouterState({ select: s => s.location.pathname }); const active = nav.find(n => n.to === pathname); const { storageError, user, signOut } = useStudio();
   const metadataName = user?.user_metadata?.full_name ?? user?.user_metadata?.name;
   const displayName = typeof metadataName === 'string' && metadataName.trim()
     ? metadataName.trim()
     : user?.email?.split('@')[0] || 'Profile';
   const initials = displayName.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'P';
-  const syncLabel = cloudStatus === 'error' ? 'Sync paused — retrying' : cloudStatus === 'syncing' ? 'Syncing…' : 'Synced';
   return <div className={`app-shell ${collapsed ? 'nav-collapsed' : ''}`}><aside className="app-nav no-print"><Link to="/" className="brand" aria-label="Personal Invoice Studio home"><span className="brand-symbol">p<span>.</span></span><span className="brand-name">personal<span>INVOICE STUDIO</span></span></Link>
     <nav aria-label="Main navigation">{nav.map(n => <Button variant="ghost" asChild key={n.to} className={`nav-item ${pathname === n.to ? 'nav-active' : ''}`}><Link to={n.to} title={collapsed ? n.label : undefined}><n.icon size={18} /><span>{n.label}</span>{pathname === n.to && <span className="nav-active-dot" />}</Link></Button>)}</nav>
     <div className="nav-bottom">
-      <Link to="/profile" className={`nav-profile-link ${pathname === '/profile' ? 'nav-profile-active' : ''}`} title={collapsed ? 'Profile' : undefined} aria-label="Open profile">
-        <span className="owner-avatar">{initials}</span><span className="nav-profile-copy"><strong>{displayName}</strong><small title={user?.email ?? ''}>{user?.email ?? 'Account profile'}</small><small className="nav-sync-status">{syncLabel}</small></span>
-      </Link>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className={`nav-profile-trigger ${pathname === '/profile' ? 'nav-profile-active' : ''}`} title={collapsed ? displayName : undefined} aria-label={`Account menu for ${displayName}`}>
+            <span className="owner-avatar">{initials}</span>
+            <span className="nav-profile-copy"><strong>{displayName}</strong><small>Administrator</small></span>
+            <span className="nav-profile-chevrons" aria-hidden="true"><ChevronUp /><ChevronDown /></span>
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent className="nav-profile-menu" side={collapsed ? 'right' : 'top'} align={collapsed ? 'end' : 'start'} sideOffset={8}>
+          <DropdownMenuItem asChild className="nav-profile-menu-item"><Link to="/profile">Profile</Link></DropdownMenuItem>
+          <DropdownMenuItem className="nav-profile-menu-item" onSelect={() => { void signOut(); }}><LogOut />Sign Out</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <div className="nav-bottom-actions">
-        <Button type="button" variant="ghost" className="nav-signout" aria-label="Sign out" title="Sign out" onClick={() => { void signOut(); }}><LogOut size={16} /><span>Sign out</span></Button>
         <Button size="icon" variant="ghost" className="nav-collapse-button" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} aria-expanded={!collapsed} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
       </div>
     </div>

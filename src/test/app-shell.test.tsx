@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/invoice/shell";
@@ -24,14 +24,31 @@ vi.mock("@/lib/invoice/store", () => ({
 describe("AppShell account navigation", () => {
   beforeEach(() => signOut.mockReset());
 
-  it("removes the redundant studio links and integrates Profile and Sign out in the sidebar", () => {
+  it("shows a compact account dropdown with only Profile and Sign Out", () => {
     render(<AppShell><div>Workspace content</div></AppShell>);
 
     expect(screen.queryByText(/your studio/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/about your studio/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open profile" })).toHaveAttribute("href", "/profile");
+    expect(screen.queryByText("Synced")).not.toBeInTheDocument();
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Account menu for Ada Lovelace" }), { key: "ArrowDown" });
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").map(item => item.textContent?.trim())).toEqual(["Profile", "Sign Out"]);
+    expect(within(menu).getByRole("menuitem", { name: "Profile" })).toHaveAttribute("href", "/profile");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Sign Out" }));
     expect(signOut).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the collapse toggle state accessible through the animation", () => {
+    const { container } = render(<AppShell><div>Workspace content</div></AppShell>);
+    const collapse = screen.getByRole("button", { name: "Collapse navigation" });
+    expect(collapse).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(collapse);
+    expect(container.querySelector(".app-shell")).toHaveClass("nav-collapsed");
+    expect(screen.getByRole("button", { name: "Expand navigation" })).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand navigation" }));
+    expect(container.querySelector(".app-shell")).not.toHaveClass("nav-collapsed");
   });
 });

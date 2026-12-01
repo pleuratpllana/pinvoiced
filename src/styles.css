@@ -276,22 +276,23 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 
 /* Account navigation and profile page */
 .app-nav > nav { padding-top: 1px; }
-.nav-bottom { margin-top:auto; position:relative; border-top:1px solid var(--border); padding:12px 0 14px; }
-.nav-profile-link { display:flex; align-items:center; gap:10px; min-width:0; padding:9px 8px; border-radius:6px; transition:background-color .15s ease,color .15s ease; }
-.nav-profile-link:hover,.nav-profile-active { background:color-mix(in oklab,var(--background) 78%,transparent); }
+.nav-bottom { margin-top:auto; position:relative; padding:12px 0 14px; }
+.nav-profile-trigger { display:flex; align-items:center; gap:9px; width:100%; min-width:0; padding:9px 8px; border:1px solid transparent; border-radius:8px; background:var(--muted); color:var(--foreground); text-align:left; transition:background-color .18s ease,color .18s ease,border-color .18s ease,padding .2s cubic-bezier(.2,.7,.3,1),gap .2s cubic-bezier(.2,.7,.3,1); }
+.nav-profile-trigger:hover,.nav-profile-trigger[data-state="open"],.nav-profile-active { background:color-mix(in oklab,var(--foreground) 7%,var(--muted)); }
 .nav-profile-active { box-shadow:inset 0 0 0 1px var(--border); }
-.nav-profile-copy { display:grid; min-width:0; gap:3px; }
+.nav-profile-copy { display:grid; flex:1 1 auto; min-width:0; gap:3px; }
 .nav-profile-copy strong { overflow:hidden; color:var(--foreground); font-size:11px; font-weight:550; text-overflow:ellipsis; white-space:nowrap; }
 .nav-profile-copy small { overflow:hidden; color:var(--muted-foreground); font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
-.nav-profile-copy .nav-sync-status { font-size:8px; }
-.nav-bottom-actions { display:flex; align-items:center; gap:5px; margin-top:5px; }
-.nav-signout { flex:1; justify-content:flex-start; height:36px; padding:0 9px; color:var(--muted-foreground); font-size:11px; }
-.nav-signout:hover { color:var(--foreground); }
+.owner-avatar { flex:0 0 30px; }
+.nav-profile-chevrons { display:flex; flex:0 0 14px; flex-direction:column; align-items:center; justify-content:center; gap:0; color:var(--muted-foreground); transition:color .18s ease,transform .2s cubic-bezier(.2,.7,.3,1); }
+.nav-profile-chevrons svg { width:12px; height:12px; stroke-width:2.25; }
+.nav-profile-trigger[data-state="open"] .nav-profile-chevrons { color:var(--foreground); }
+.nav-profile-menu { min-width:160px; padding:5px; }
+.nav-profile-menu-item { min-height:34px; font-size:11px; }
+.nav-bottom-actions { display:flex; align-items:center; justify-content:flex-end; gap:5px; margin-top:6px; }
 .nav-collapse-button { width:34px; height:34px; color:var(--muted-foreground); }
-.nav-collapsed .nav-profile-copy,.nav-collapsed .nav-signout span { display:none; }
-.nav-collapsed .nav-profile-link { justify-content:center; padding:8px 0; }
-.nav-collapsed .nav-bottom-actions { flex-direction:column; justify-content:center; gap:2px; }
-.nav-collapsed .nav-signout { flex:0 0 34px; width:34px; justify-content:center; padding:0; }
+.nav-collapsed .nav-profile-trigger { justify-content:space-between; gap:3px; padding:3px; }
+.nav-collapsed .nav-bottom-actions { justify-content:center; gap:2px; }
 .nav-collapsed .nav-collapse-button { flex:0 0 34px; }
 .profile-sections { max-width:780px; }
 .profile-form { display:grid; gap:18px; max-width:620px; }
@@ -299,15 +300,20 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .profile-message,.profile-pending-email { color:var(--muted-foreground); font-size:11px; line-height:1.55; }
 @media(max-width:900px) {
   .nav-profile-copy { display:none; }
-  .nav-profile-link { justify-content:center; padding:8px 0; }
+  .nav-profile-trigger { justify-content:space-between; gap:4px; padding:6px 4px; }
+  .nav-profile-trigger .owner-avatar { flex-basis:26px; width:26px; height:26px; }
+  .nav-profile-chevrons { flex-basis:12px; }
+  .nav-profile-chevrons svg { width:11px; height:11px; }
   .nav-bottom-actions { flex-direction:column; justify-content:center; gap:2px; }
-  .nav-signout { flex:0 0 34px; width:34px; justify-content:center; padding:0; }
-  .nav-signout span { display:none; }
   .nav-collapse-button { flex:0 0 34px; }
 }
 @media(max-width:680px) {
   .settings-tabs { gap:20px; }
   .settings-tabs button { min-height:42px; }
+  .nav-profile-trigger { gap:2px; padding:3px 2px; }
+  .nav-profile-trigger .owner-avatar { flex-basis:22px; width:22px; height:22px; font-size:10px; }
+  .nav-profile-chevrons { flex-basis:10px; }
+  .nav-profile-chevrons svg { width:9px; height:9px; }
   .nav-bottom-actions { flex-direction:column; }
   .profile-sections { width:100%; }
   .profile-form { gap:15px; }
@@ -770,10 +776,10 @@ body { background:var(--canvas); }
   .app-nav {
     transition:width .2s cubic-bezier(.2,.7,.3,1),padding .2s cubic-bezier(.2,.7,.3,1);
   }
-  .brand,.nav-item,.nav-profile-link,.nav-bottom-actions,.nav-signout {
+  .brand,.nav-item,.nav-profile-trigger,.nav-bottom-actions {
     transition:padding .2s cubic-bezier(.2,.7,.3,1),gap .2s cubic-bezier(.2,.7,.3,1),width .2s cubic-bezier(.2,.7,.3,1),flex-basis .2s cubic-bezier(.2,.7,.3,1),background-color .15s ease,color .15s ease;
   }
-  .brand-name,.nav-item > span:not(.nav-active-dot),.nav-profile-copy,.nav-signout span {
+  .brand-name,.nav-item > span:not(.nav-active-dot),.nav-profile-copy {
     overflow:hidden;
     max-width:190px;
     opacity:1;
@@ -781,13 +787,14 @@ body { background:var(--canvas); }
     white-space:nowrap;
     transition:max-width .18s ease,opacity .12s ease,transform .18s ease;
   }
-  .nav-collapsed .brand-name,.nav-collapsed .nav-item > span:not(.nav-active-dot),.nav-collapsed .nav-profile-copy,.nav-collapsed .nav-signout span {
+  .nav-collapsed .brand-name,.nav-collapsed .nav-item > span:not(.nav-active-dot),.nav-collapsed .nav-profile-copy {
     display:block;
     max-width:0;
     opacity:0;
     transform:translateX(-4px);
     pointer-events:none;
   }
+  .nav-collapsed .nav-profile-copy { display:grid; }
   .nav-collapsed .nav-active-dot { display:none; }
   .nav-collapse-button svg { transition:transform .2s cubic-bezier(.2,.7,.3,1); }
   .nav-collapsed .nav-collapse-button svg { transform:rotate(180deg); }
