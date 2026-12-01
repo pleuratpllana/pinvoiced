@@ -1,9 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { elementStyle, InvoiceDocument } from "@/components/invoice/document";
+import { elementStyle, invoicePdfFilename, InvoiceDocument } from "@/components/invoice/document";
 import { createInvoice, initialData } from "@/lib/invoice/model";
 
 describe("invoice document layout", () => {
+  it("names exported PDFs from the invoice issue date and number", () => {
+    expect(invoicePdfFilename({ issueDate: "2026-01-12", number: "15" })).toBe("12012026-15.pdf");
+    expect(invoicePdfFilename({ issueDate: "2026-01-12", number: "INV/15" })).toBe("12012026-INV-15.pdf");
+  });
+
   it("shows editable invoice details, FBN, payment terms, instructions, and custom summary rows", () => {
     const data = initialData();
     data.business.name = "Studio";

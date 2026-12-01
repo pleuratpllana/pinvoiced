@@ -8,7 +8,7 @@ import { ClientDialog } from "./client-dialog";
 import { PaymentMethodDialog } from "./payment-method-dialog";
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
 import { RecordActionsMenu } from "./record-actions-menu";
-import { ElementContent, elementStyle, InvoiceDocument, pageItems, PAGE_HEIGHT, PAGE_WIDTH } from "./document";
+import { ElementContent, elementStyle, InvoiceDocument, invoicePdfFilename, pageItems, PAGE_HEIGHT, PAGE_WIDTH } from "./document";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
 import {
@@ -48,7 +48,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     cloudStatus,
     newInvoice,
     duplicateInvoice,
-    deleteInvoice,
+    deleteInvoices,
     saveInvoice,
     saveDraft,
     issueInvoice,
@@ -63,7 +63,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const [actionBusy, setActionBusy] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ invoices: Invoice[]; label: string; all: boolean } | null>(null);
   const [snapToGrid, setSnapToGrid] = useState(false);
   const [gridSpacing, setGridSpacing] = useState(8);
   const [dragFeedback, setDragFeedback] = useState<{ id: string; x: number; y: number; vertical: number[]; horizontal: number[] } | null>(null);
@@ -136,8 +136,9 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   };
   const removeInvoice = () => {
     if (!deleteTarget) return false;
-    if (!deleteInvoice(deleteTarget.id)) { toast.error("Invoice could not be deleted. Check available storage."); return false; }
-    toast.success("Invoice deleted");
+    const ids = deleteTarget.invoices.map(invoice => invoice.id);
+    if (!deleteInvoices(ids)) { toast.error("Invoice could not be deleted. Check available storage."); return false; }
+    toast.success(ids.length === 1 ? "Invoice deleted" : `${ids.length} invoices deleted`);
     setDeleteTarget(null);
     return true;
   };
@@ -150,16 +151,17 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   if (!draft)
     return (
       <main className="page-content studio-start">
-        <div className="eyebrow">INVOICE STUDIO</div>
-        <h1>Create a considered invoice.</h1>
-        <p className="page-subtitle">Build, review, and issue an invoice in one place.</p>
-        <Button
-          className="mt-6"
-          onClick={() => setPaymentDialogOpen(true)}
-        >
-          <Plus />
-          Create invoice
-        </Button>
+        <header className="page-title-row">
+          <div>
+            <div className="eyebrow">INVOICE STUDIO</div>
+            <h1>Create a considered invoice.</h1>
+            <p className="page-subtitle">Build, review, and issue an invoice in one place.</p>
+          </div>
+          <div className="page-title-actions">
+            {data.invoices.length > 0 && <Button variant="destructive" onClick={() => setDeleteTarget({ invoices: data.invoices, label: `${data.invoices.length} invoice${data.invoices.length === 1 ? "" : "s"}`, all: true })}><Trash2 size={15} />Delete all invoices</Button>}
+            <Button size="lg" onClick={() => setPaymentDialogOpen(true)}><Plus />Create invoice</Button>
+          </div>
+        </header>
         <PaymentMethodDialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} onSelect={(method: PaymentMethod) => {
             const i = newInvoice(undefined, method);
             setPaymentDialogOpen(false);
@@ -176,13 +178,13 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
                 <RecordActionsMenu label={`invoice ${i.number}`} actions={[
                   { label: "Edit", icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } }); } },
                   { label: "Duplicate", icon: <Copy size={15} />, onSelect: () => duplicate(i.id) },
-                  { label: "Delete", icon: <Trash2 size={15} />, destructive: true, onSelect: () => setDeleteTarget(i) },
+                  { label: "Delete", icon: <Trash2 size={15} />, destructive: true, onSelect: () => setDeleteTarget({ invoices: [i], label: `${i.number} · ${i.name}`, all: false }) },
                 ]} />
               </div>
             ))}
           </div>
         )}
-        <ConfirmDeleteDialog open={deleteTarget !== null} onOpenChange={open => { if (!open) setDeleteTarget(null); }} title="Delete this invoice?" description="This permanently removes the invoice record from your workspace." itemName={deleteTarget ? `${deleteTarget.number} · ${deleteTarget.name}` : undefined} deleteLabel="Delete invoice" onConfirm={removeInvoice} />
+        <ConfirmDeleteDialog open={deleteTarget !== null} onOpenChange={open => { if (!open) setDeleteTarget(null); }} title={deleteTarget?.all ? "Delete all invoices?" : "Delete this invoice?"} description={deleteTarget?.all ? "This permanently removes every invoice record from your workspace." : "This permanently removes the invoice record from your workspace."} itemName={deleteTarget?.label} deleteLabel={deleteTarget?.all ? "Delete all invoices" : "Delete invoice"} onConfirm={removeInvoice} />
       </main>
     );
   const update = (changes: Partial<Invoice>) => {
@@ -354,7 +356,20 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
         if (image.decode) await image.decode().catch(() => undefined);
       }),
     );
-    window.print();
+    const originalTitle = document.title;
+    const fileName = invoicePdfFilename(draft);
+    const restoreTitle = () => {
+      document.title = originalTitle;
+      window.removeEventListener("afterprint", restoreTitle);
+    };
+    document.title = fileName.replace(/\.pdf$/i, "");
+    window.addEventListener("afterprint", restoreTitle, { once: true });
+    try {
+      window.print();
+    } catch {
+      restoreTitle();
+      toast.error("The invoice print dialog could not be opened.");
+    }
   };
   const saveDraftNow = async () => {
     if (!draft || draft.status !== "Draft" || actionBusy) return;

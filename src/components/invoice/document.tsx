@@ -38,6 +38,15 @@ export function pageItems(items: LineItem[]): LineItem[][] {
   if (page.length || !pages.length) pages.push(page);
   return pages;
 }
+export function invoicePdfFilename(invoice: Pick<Invoice, "issueDate" | "number">) {
+  const parsedDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(invoice.issueDate);
+  const fallbackDate = new Date().toISOString().slice(0, 10);
+  const [, year, month, day] = parsedDate ?? /^(\d{4})-(\d{2})-(\d{2})$/.exec(fallbackDate)!;
+  const safeNumber = Array.from(invoice.number.trim(), character =>
+    /[<>:"/\\|?*]/.test(character) || (character.codePointAt(0) ?? 0) < 32 ? "-" : character,
+  ).join("") || "invoice";
+  return `${day}${month}${year}-${safeNumber}.pdf`;
+}
 export function elementStyle(el: Element): CSSProperties {
   return {
     fontFamily: "Geist Variable, sans-serif",

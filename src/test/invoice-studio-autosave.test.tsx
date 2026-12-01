@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InvoiceStudio } from "@/components/invoice/studio";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
+import { invoicePdfFilename } from "@/components/invoice/document";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -62,13 +63,21 @@ describe("invoice studio autosave", () => {
   });
 
   it("opens the browser PDF print flow using the rendered invoice document", async () => {
-    const print = vi.spyOn(window, "print").mockImplementation(() => {});
-    render(<NewDraftStudio onReady={() => {}} />);
+    let invoiceId = "";
+    const originalTitle = document.title;
+    let titleAtPrint = "";
+    const print = vi.spyOn(window, "print").mockImplementation(() => { titleAtPrint = document.title; });
+    render(<NewDraftStudio onReady={id => { invoiceId = id; }} />);
     await waitFor(() => expect(screen.getByLabelText("Invoice name")).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole("button", { name: "Save PDF" }));
     await waitFor(() => expect(print).toHaveBeenCalledOnce());
     expect(document.querySelector(".print-document .invoice-document")).toBeInTheDocument();
+    const invoice = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices
+      ?.find((item: { id: string }) => item.id === invoiceId);
+    expect(titleAtPrint).toBe(invoicePdfFilename(invoice).replace(/\.pdf$/i, ""));
+    window.dispatchEvent(new Event("afterprint"));
+    expect(document.title).toBe(originalTitle);
     print.mockRestore();
   });
 
@@ -97,6 +106,19 @@ describe("invoice studio autosave", () => {
       expect(issued).toMatchObject({ status: "Sent", issueDate: expect.any(String), dueDate: expect.any(String) });
       expect(issued.issuedAt).toBeTruthy();
     });
+  });
+
+  it("places confirmed individual and bulk deletion controls beside Create Invoice", async () => {
+    window.localStorage.clear();
+    render(<StudioProvider><SeededStudio onReady={() => {}} /><InvoiceStudio invoiceId={undefined} /></StudioProvider>);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Delete all invoices" })).toBeInTheDocument());
+
+    const actions = document.querySelector(".page-title-actions");
+    expect(actions?.firstElementChild).toHaveAccessibleName("Delete all invoices");
+    expect(actions?.lastElementChild).toHaveAccessibleName("Create invoice");
+    fireEvent.click(screen.getByRole("button", { name: "Delete all invoices" }));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(screen.getByText("This permanently removes every invoice record from your workspace.")).toBeInTheDocument();
   });
 
   it("applies text formatting independently to a selected heading", async () => {
