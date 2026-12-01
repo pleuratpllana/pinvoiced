@@ -11,6 +11,7 @@ import {
   type IssuerField,
   type RecipientField,
   type PaymentSummaryField,
+  type CustomPaymentSummaryRow,
 } from "@/lib/invoice/model";
 import { InlineField } from "./inline-field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -71,6 +72,7 @@ export function ElementContent({
   onRecipientFieldsChange,
   onTermsChange,
   onPaymentSummaryFieldsChange,
+  onCustomPaymentSummaryChange,
 }: {
   element: Element;
   invoice: Invoice;
@@ -82,6 +84,7 @@ export function ElementContent({
   onIssuerFieldsChange?: (fields: IssuerField[]) => void;
   onRecipientFieldsChange?: (fields: RecipientField[]) => void;
   onPaymentSummaryFieldsChange?: (fields: PaymentSummaryField[]) => void;
+  onCustomPaymentSummaryChange?: (rows: CustomPaymentSummaryRow[]) => void;
   onTermsChange?: (terms: Invoice["terms"]) => void;
 }) {
   const b = invoice.business;
@@ -150,6 +153,7 @@ export function ElementContent({
               const index = fields.indexOf(key);
               if (key === "logo") return <div className="invoice-logo-slot" key={key} aria-label="Company logo">{fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}</div>;
               const definition = definitions[key];
+              if (!editable && !definition.value.trim()) return null;
               return <div className={`invoice-data-row ${key === "name" ? "issuer-company-name" : ""}`} key={key}>
                 <span>{compactLabels[key] ?? (key === "name" ? "" : definition.label)}</span>
                 <div className="invoice-data-value">{field(`business.${key}`, definition.label, definition.value, definition.type, definition.label)}</div>
@@ -217,6 +221,7 @@ export function ElementContent({
           <div className="document-section-heading"><h2>To</h2>{addFieldSelect("recipient", fields, choices, onRecipientFieldsChange ?? (() => {}))}</div>
           {fields.map((key, index) => {
             const definition = definitions[key];
+            if (!editable && !definition.value.trim()) return null;
             return <div className="invoice-data-row" key={key}>
               <span>{definition.label}</span>
               <div className="invoice-data-value">{field(`client.${key}`, definition.label, definition.value, definition.type, definition.label, undefined, definition.options)}</div>
@@ -260,7 +265,7 @@ export function ElementContent({
                       )}
                     </small>
                   )}
-                  {(editable || i.quantity !== 1) && <small>
+                  <small>
                     {field(`item.${i.id}.quantity`, "Quantity", String(i.quantity), "number")} ×{" "}
                     {field(
                       `item.${i.id}.price`,
@@ -270,7 +275,7 @@ export function ElementContent({
                       "Unit price",
                       formatMoney(i.price, invoice.currency),
                     )}
-                  </small>}
+                  </small>
                 </td>
                 <td>{formatMoney(i.price * i.quantity, invoice.currency)}</td>
               </tr>
@@ -284,36 +289,31 @@ export function ElementContent({
       const summaryLabels: Record<PaymentSummaryField, string> = { subtotal: "Subtotal", discount: "Discount", net: "Net amount", taxes: "Taxes", total: "Total due", amountPaid: "Amount paid", balanceDue: "Balance due" };
       const summaryValues: Record<PaymentSummaryField, string> = { subtotal: formatMoney(total.subtotal, invoice.currency), discount: `−${formatMoney(total.discount, invoice.currency)}`, net: formatMoney(total.net, invoice.currency), taxes: formatMoney(total.vat, invoice.currency), total: formatMoney(total.total, invoice.currency), amountPaid: formatMoney(total.paid, invoice.currency), balanceDue: formatMoney(total.balance, invoice.currency) };
       const summaryChoices = (Object.entries(summaryLabels) as [PaymentSummaryField, string][]).map(([key, label]) => ({ key, label }));
-      return page !== pages - 1 || (!summaryFields.length && !editable) ? null : (
+      const customRows = invoice.customPaymentSummary ?? [];
+      return page !== pages - 1 || (!summaryFields.length && !customRows.length && !editable) ? null : (
         <div className="document-totals">
           <div className="document-summary-heading"><h3>Payment summary</h3>{editable && addFieldSelect("payment summary", summaryFields, summaryChoices, onPaymentSummaryFieldsChange ?? (() => {}))}</div>
           {summaryFields.map((key, index) => {
-            const label = key === "taxes" ? !b.vatRegistered ? "VAT 0%" : total.rate > 0 ? `VAT ${total.rate}%` : "Taxes" : summaryLabels[key];
+            const defaultLabel = key === "taxes" ? !b.vatRegistered ? "VAT 0%" : total.rate > 0 ? `VAT ${total.rate}%` : "Taxes" : summaryLabels[key];
+            const label = invoice.paymentSummaryLabels?.[key]?.trim() || defaultLabel;
             return <div className={key === "total" || key === "balanceDue" ? "document-grand-total" : "document-summary-row"} key={key}>
-              <span>{label}</span>
+              <span>{field(`paymentSummaryLabel.${key}`, "Payment summary label", label, "text", label)}</span>
               <span>{key === "discount" ? field("invoice.discount", "Discount percent", String(invoice.discount), "number", "0%", summaryValues.discount) : summaryValues[key]}</span>
               {fieldActions(summaryFields, key, index, onPaymentSummaryFieldsChange ?? (() => {}))}
             </div>;
           })}
-          {b.vatNumber && (
-            <p>
-              VAT ID &nbsp;
-              {field("business.vatNumber", "VAT number", b.vatNumber, "text", "VAT number")}
-            </p>
-          )}
-          {b.fiscalNumber && (
-            <p>
-              Fiscal no. &nbsp;
-              {field(
-                "business.fiscalNumber",
-                "Fiscal number",
-                b.fiscalNumber,
-                "text",
-                "Fiscal number",
-              )}
-            </p>
-          )}
-          {!b.vatRegistered && <p className="document-vat-note">Business not registered for VAT.</p>}
+          {customRows.map((row, index) => (
+            <div className="document-summary-row" key={row.id}>
+              <span>{field(`paymentSummary.${row.id}.label`, "Payment summary label", row.label, "text", "Label")}</span>
+              <span>{field(`paymentSummary.${row.id}.value`, "Payment summary value", row.value, "text", "Value")}</span>
+              {editable && <span className="invoice-field-actions">
+                <button type="button" aria-label="Move custom payment row up" disabled={index === 0} onClick={() => onCustomPaymentSummaryChange?.([...customRows.slice(0, index - 1), customRows[index]!, customRows[index - 1]!, ...customRows.slice(index + 1)])}><ChevronUp size={11} /></button>
+                <button type="button" aria-label="Move custom payment row down" disabled={index === customRows.length - 1} onClick={() => onCustomPaymentSummaryChange?.([...customRows.slice(0, index), customRows[index + 1]!, customRows[index]!, ...customRows.slice(index + 2)])}><ChevronDown size={11} /></button>
+                <button type="button" aria-label="Remove custom payment row" onClick={() => onCustomPaymentSummaryChange?.(customRows.filter(item => item.id !== row.id))}><X size={11} /></button>
+              </span>}
+            </div>
+          ))}
+          {editable && <button type="button" className="invoice-term-add no-print" onClick={() => onCustomPaymentSummaryChange?.([...customRows, { id: crypto.randomUUID(), label: "", value: "" }])}>Add custom row</button>}
         </div>
       );
       }
@@ -321,10 +321,10 @@ export function ElementContent({
       const hasPaymentProfile = invoice.paymentMethod === "payoneer"
         ? Boolean(b.payoneerEmail || b.payoneerCustomerId)
         : Boolean(b.bankName || b.iban || b.swift);
-      if (!editable && !hasPaymentProfile) return null;
+      if (!editable && !hasPaymentProfile && !invoice.paymentInstructions.trim() && invoice.paymentTerms <= 0) return null;
       return (
         <div className="document-bank">
-          <h3>{invoice.paymentMethod === "payoneer" ? "Payoneer" : "Bank Details"}</h3>
+          <h3>{hasPaymentProfile ? invoice.paymentMethod === "payoneer" ? "Payoneer" : "Bank Details" : "Payment details"}</h3>
           {invoice.paymentMethod === "payoneer" ? ([
             ["Payoneer email", "payoneerEmail"],
             ["Customer ID", "payoneerCustomerId"],
@@ -346,6 +346,8 @@ export function ElementContent({
               </div>
             ) : null;
           })}
+          {(hasPaymentProfile || editable || invoice.paymentTerms > 0) && <div><span>Payment terms</span><strong>{invoice.paymentTerms} days</strong></div>}
+          {invoice.paymentInstructions && <p>{field("invoice.paymentInstructions", "Payment instructions", invoice.paymentInstructions, "multiline", "Payment instructions")}</p>}
         </div>
       );
     }
@@ -470,6 +472,12 @@ const pdfColor = (color: string, fallback = "#1f1f1f"): [number, number, number]
 };
 const px = (value: number) => value * PDF_SCALE;
 const tidy = (value: string) => value.trim();
+export function containImage(sourceWidth: number, sourceHeight: number, boxWidth: number, boxHeight: number) {
+  const scale = Math.min(boxWidth / sourceWidth, boxHeight / sourceHeight);
+  const width = sourceWidth * scale;
+  const height = sourceHeight * scale;
+  return { width, height, offsetX: (boxWidth - width) / 2, offsetY: (boxHeight - height) / 2 };
+}
 
 /** Generate from the canonical invoice model using PDF text and vector primitives. */
 export async function createInvoicePdf(invoice: Invoice) {
@@ -542,9 +550,7 @@ export async function createInvoicePdf(invoice: Invoice) {
   };
   for (const [pageIndex, items] of pages.entries()) {
     if (pageIndex) pdf.addPage();
-    const paper =
-      invoice.paper === "white" ? "#ffffff" : invoice.paper === "dark" ? "#f3f1ed" : "#ebeae5";
-    rect(0, 0, PAGE_WIDTH, PAGE_HEIGHT, paper);
+    rect(0, 0, PAGE_WIDTH, PAGE_HEIGHT, "#ffffff");
     for (const el of invoice.elements.filter((el) => !el.hidden)) {
       const color = el.color === "ink" && el.kind === "business" ? "#ffffff" : el.color;
       if (el.background !== "transparent") rect(el.x, el.y, el.width, el.height, el.background);
@@ -563,13 +569,14 @@ export async function createInvoicePdf(invoice: Invoice) {
           }
           const value = field("issuer", key);
           if (!value) continue;
+          line(el.x, cursor - 5, el.x + el.width, cursor - 5, "#ffffff");
           put(value, x, cursor, key === "name" ? 22 : 9, color, key === "name" ? 700 : 400, w);
           cursor += key === "name" ? 29 : 14;
         }
       } else if (el.kind === "meta") {
-        put("Invoice number", x, cursor, 8);
-        put("Issue date", x + w * 0.34, cursor, 8);
-        put("Due date", x + w * 0.67, cursor, 8);
+        put("Invoice number", x, cursor, 8, "#1f1f1f", 700);
+        put("Issue date", x + w * 0.34, cursor, 8, "#1f1f1f", 700);
+        put("Due date", x + w * 0.67, cursor, 8, "#1f1f1f", 700);
         cursor += 14;
         put(invoice.number, x, cursor, 10, "#1f1f1f", 700);
         put(displayDate(invoice.issueDate), x + w * 0.34, cursor, 10, "#1f1f1f", 700);
@@ -602,7 +609,7 @@ export async function createInvoicePdf(invoice: Invoice) {
           );
           put(value, x + 120, cursor, 9, "#1f1f1f", 400, w - 120);
           cursor += 17;
-          line(x, cursor - 5, x + w, cursor - 5);
+          line(x, cursor - 5, x + w, cursor - 5, "#000000");
         }
       } else if (el.kind === "heading" || el.kind === "text") {
         put(el.text, x, cursor, el.fontSize, color, el.fontWeight, w);
@@ -628,18 +635,16 @@ export async function createInvoicePdf(invoice: Invoice) {
             put(item.detail, x, cursor, 8, "#777777", 400, w * 0.76);
             cursor += detailLines * 10;
           }
-          if (item.quantity !== 1) {
-            put(
-              `${item.quantity} × ${formatMoney(item.price, invoice.currency)}`,
-              x,
-              cursor,
-              8,
-              "#777777",
-            );
-            cursor += 10;
-          }
+          put(
+            `${item.quantity} × ${formatMoney(item.price, invoice.currency)}`,
+            x,
+            cursor,
+            8,
+            "#777777",
+          );
+          cursor += 10;
           cursor += Math.max(8, descLines * 3);
-          line(x, cursor, x + w, cursor);
+          line(x, cursor, x + w, cursor, "#000000");
           cursor += 10;
         }
       } else if (el.kind === "totals" && pageIndex === pages.length - 1) {
@@ -668,7 +673,7 @@ export async function createInvoicePdf(invoice: Invoice) {
         put("Payment summary", x, cursor, 14, "#1f1f1f", 700);
         cursor += 24;
         for (const key of invoice.paymentSummaryFields ?? ["subtotal", "taxes", "total"]) {
-          put(labels[key], x, cursor, 10);
+          put(invoice.paymentSummaryLabels?.[key]?.trim() || labels[key], x, cursor, 10);
           put(
             vals[key],
             x + w,
@@ -678,17 +683,13 @@ export async function createInvoicePdf(invoice: Invoice) {
             key === "total" || key === "balanceDue" ? 700 : 400,
           );
           cursor += 18;
-          if (key === "total" || key === "balanceDue") line(x, cursor - 12, x + w, cursor - 12);
+            if (key === "total" || key === "balanceDue") line(x, cursor - 12, x + w, cursor - 12, "#000000");
         }
-        if (invoice.business.vatNumber) {
-          put(`VAT ID ${invoice.business.vatNumber}`, x, cursor, 8);
-          cursor += 12;
+        for (const row of invoice.customPaymentSummary ?? []) {
+          put(row.label, x, cursor, 10);
+          put(row.value, x + w, cursor, 10);
+          cursor += 18;
         }
-        if (invoice.business.fiscalNumber) {
-          put(`Fiscal no. ${invoice.business.fiscalNumber}`, x, cursor, 8);
-          cursor += 12;
-        }
-        if (!invoice.business.vatRegistered) put("Business not registered for VAT.", x, cursor, 8);
       } else if (el.kind === "bank") {
         const b = invoice.business;
         const rows =
@@ -714,11 +715,16 @@ export async function createInvoicePdf(invoice: Invoice) {
           cursor += 25;
           for (const [label, value] of rows)
             if (value) {
-              put(label, x, cursor, 8, "#777777");
+              put(label, x, cursor, 8, "#1f1f1f", 600);
               put(value, x, cursor + 12, 10);
               cursor += 18;
             }
         }
+        if (rows.some((row) => Boolean(row[1])) || invoice.paymentTerms > 0) {
+          put(`Payment terms: ${invoice.paymentTerms} days`, x, cursor, 9, "#1f1f1f", 600, w);
+          cursor += 15;
+        }
+        if (invoice.paymentInstructions.trim()) put(invoice.paymentInstructions, x, cursor, 9, color, 400, w);
       } else if (el.kind === "terms") {
         if (invoice.notes || invoice.taxBasis || invoice.terms.length) {
           put("Terms & Conditions", x, cursor, 15, "#1f1f1f", 700);
@@ -743,23 +749,21 @@ export async function createInvoicePdf(invoice: Invoice) {
           w * 0.75,
         );
         put(`Page ${pageIndex + 1} / ${pages.length}`, x + w - 55, y + 9, 7, color);
-      } else if (el.kind === "divider") line(el.x, el.y, el.x + el.width, el.y + el.height, color);
+      } else if (el.kind === "divider") line(el.x, el.y, el.x + el.width, el.y + el.height, "#000000");
       else if (
         el.kind === "logo" &&
         issuer.includes("logo") &&
-        invoice.business.logo.startsWith("data:image/")
+        invoice.business.logo
       ) {
         try {
-          pdf.addImage(
-            invoice.business.logo,
-            undefined,
-            px(el.x),
-            px(el.y),
-            px(el.width),
-            px(el.height),
-          );
+          const logoData = invoice.business.logo.startsWith("data:image/")
+            ? invoice.business.logo
+            : new Uint8Array(await (await fetch(invoice.business.logo, { mode: "cors", credentials: "omit" })).arrayBuffer());
+          const image = pdf.getImageProperties(logoData);
+          const fitted = containImage(image.width, image.height, el.width, el.height);
+          pdf.addImage(logoData, image.fileType, px(el.x + fitted.offsetX), px(el.y + fitted.offsetY), px(fitted.width), px(fitted.height));
         } catch {
-          /* Unsupported or invalid logo data should not prevent invoice export. */
+          throw new Error("The company logo could not be loaded for the PDF. Check the image URL or upload the logo again.");
         }
       }
     }

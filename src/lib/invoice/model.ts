@@ -84,6 +84,7 @@ export interface InvoiceTerm {
   text: string;
 }
 export type PaymentSummaryField = "subtotal" | "discount" | "net" | "taxes" | "total" | "amountPaid" | "balanceDue";
+export interface CustomPaymentSummaryRow { id: string; label: string; value: string; }
 export type ElementKind =
   | "business"
   | "meta"
@@ -150,6 +151,8 @@ export interface Invoice {
   legalTerms: string;
   terms: InvoiceTerm[];
   paymentSummaryFields: PaymentSummaryField[];
+  paymentSummaryLabels?: Partial<Record<PaymentSummaryField, string>>;
+  customPaymentSummary?: CustomPaymentSummaryRow[];
   issuerFields: IssuerField[];
   recipientFields: RecipientField[];
   business: Business;
@@ -507,16 +510,16 @@ function el(
     background: kind === "business" ? "ink" : "transparent",
     padding: kind === "business" ? 14 : 0,
     hidden: false,
-    locked: false,
+    locked: kind === "business",
   };
 }
 export const editorialTemplate: Template = {
   id: "editorial",
   name: "The Editorial",
   description: "Quiet confidence. Precise by design.",
-  paper: "warm",
+  paper: "white",
   elements: [
-    el("business", "Business information", 32, 32, 240, 245),
+    el("business", "Business information", 32, 32, 200, 250),
     el("meta", "Invoice details", 290, 32, 472, 58),
     el("client", "Bill to", 290, 110, 310, 142),
     el("heading", "Services heading", 32, 380, 730, 48, "Services", 34),
@@ -527,7 +530,7 @@ export const editorialTemplate: Template = {
     el("footer", "Footer", 32, 1086, 730, 16),
   ],
 };
-export const DEFAULT_ISSUER_FIELDS: IssuerField[] = ["logo", "name", "website", "email", "phone", "address"];
+export const DEFAULT_ISSUER_FIELDS: IssuerField[] = ["logo", "name", "website", "email", "phone", "address", "registrationNumber"];
 export const DEFAULT_RECIPIENT_FIELDS: RecipientField[] = ["company", "website", "email", "phone", "address"];
 function withCompanyLogoElement(elements: Element[]): Element[] {
   if (elements.some((element) => element.kind === "logo")) return normalizeIssuerLogoPosition(elements);
@@ -593,6 +596,7 @@ export function previewInvoice(data: StudioData): Invoice {
     legalTerms: data.business.legalTerms,
     terms: [],
     paymentSummaryFields: ["subtotal", "taxes", "total"],
+    customPaymentSummary: [],
     issuerFields: [...DEFAULT_ISSUER_FIELDS],
     recipientFields: [...DEFAULT_RECIPIENT_FIELDS],
     business: structuredClone(data.business),
@@ -634,6 +638,7 @@ export function createInvoice(data: StudioData, base?: Invoice, paymentMethod: P
     legalTerms: base?.legalTerms ?? data.business.legalTerms,
     terms: base?.terms ? structuredClone(base.terms) : data.business.legalTerms.split(/\r?\n/).map(text => text.trim()).filter(Boolean).map(text => ({ id: uid(), text })),
     paymentSummaryFields: [...(base?.paymentSummaryFields ?? ["subtotal", "taxes", "total"])],
+    customPaymentSummary: structuredClone(base?.customPaymentSummary ?? []),
     issuerFields: [...(base?.issuerFields ?? DEFAULT_ISSUER_FIELDS)],
     recipientFields: [...(base?.recipientFields ?? DEFAULT_RECIPIENT_FIELDS)],
     business: structuredClone(data.business),

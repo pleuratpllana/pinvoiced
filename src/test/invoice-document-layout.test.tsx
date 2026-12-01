@@ -4,12 +4,15 @@ import { InvoiceDocument } from "@/components/invoice/document";
 import { createInvoice, initialData } from "@/lib/invoice/model";
 
 describe("invoice document layout", () => {
-  it("uses the compact reference headings and omits payment instructions and top-level terms", () => {
+  it("shows editable invoice details, FBN, payment terms, instructions, and custom summary rows", () => {
     const data = initialData();
     data.business.name = "Studio";
+    data.business.registrationNumber = "FBN-123";
     data.business.iban = "XK051212012345678906";
     const invoice = createInvoice(data);
     invoice.paymentInstructions = "Use the invoice number as the transfer reference";
+    invoice.paymentTerms = 21;
+    invoice.customPaymentSummary = [{ id: "custom-1", label: "Purchase order", value: "PO-42" }];
 
     render(<InvoiceDocument invoice={invoice} />);
 
@@ -17,8 +20,10 @@ describe("invoice document layout", () => {
     expect(screen.getByRole("heading", { name: "Invoice" })).toBeInTheDocument();
     expect(screen.queryByText("ISSUER")).not.toBeInTheDocument();
     expect(screen.queryByText("BILL TO")).not.toBeInTheDocument();
-    expect(screen.queryByText("Payment terms")).not.toBeInTheDocument();
-    expect(screen.queryByText("Payment instructions")).not.toBeInTheDocument();
-    expect(screen.queryByText("Use the invoice number as the transfer reference")).not.toBeInTheDocument();
+    expect(screen.getAllByText("FBN-123").length).toBeGreaterThan(0);
+    expect(screen.getByText("21 days")).toBeInTheDocument();
+    expect(screen.getByText("Use the invoice number as the transfer reference")).toBeInTheDocument();
+    expect(screen.getByText("Purchase order")).toBeInTheDocument();
+    expect(screen.getByText("PO-42")).toBeInTheDocument();
   });
 });

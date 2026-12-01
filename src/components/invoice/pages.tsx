@@ -380,7 +380,7 @@ export function SettingsPage() {
           <span className="field-hint">PNG, JPG, WebP, or GIF · up to 2 MB. New invoices use this saved image; existing invoices keep their copy.</span>
         </Field>
         <div className="form-grid">
-          <Field label="ARBK business number (FBN)">
+          <Field label="FBN Number">
             <input
               value={business.registrationNumber}
               onChange={(e) => setBusiness({ ...business, registrationNumber: e.target.value })}

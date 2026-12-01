@@ -64,6 +64,8 @@ describe("invoice model", () => {
     expect(draft.business.logo).toBe(data.business.logo);
     const issuer = draft.elements.find((element) => element.kind === "business")!;
     const logo = draft.elements.find((element) => element.kind === "logo")!;
+    expect(issuer).toMatchObject({ width: 200, height: 250, locked: true });
+    expect(draft.issuerFields).toContain("registrationNumber");
     expect(logo).toMatchObject({ x: issuer.x + 14, y: issuer.y + 14 });
     draft.business.logo = "";
     expect(data.business.logo).toBe("data:image/png;base64,logo");

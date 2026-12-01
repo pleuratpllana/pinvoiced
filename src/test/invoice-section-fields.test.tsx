@@ -33,21 +33,49 @@ describe("invoice party sections", () => {
     expect(screen.getByRole("combobox", { name: "Add issuer field" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove logo field" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Move logo field down" }));
-    expect(change).toHaveBeenCalledWith(["name", "logo", "website", "email", "phone", "address"]);
+    expect(change).toHaveBeenCalledWith(["name", "logo", "website", "email", "phone", "address", "registrationNumber"]);
   });
 
   it("starts with a minimal editable payment summary", () => {
     const invoice = createInvoice(initialData());
     const change = vi.fn();
+    const onFieldChange = vi.fn();
     const section = invoice.elements.find((element) => element.kind === "totals")!;
-    render(<ElementContent element={section} invoice={invoice} editable onPaymentSummaryFieldsChange={change} />);
+    render(<ElementContent element={section} invoice={invoice} editable onPaymentSummaryFieldsChange={change} onFieldChange={onFieldChange} />);
     expect(screen.getByText("Subtotal")).toBeInTheDocument();
     expect(screen.getByText("VAT 0%")).toBeInTheDocument();
     expect(screen.getByText("Total due")).toBeInTheDocument();
     expect(screen.queryByText("Discount")).not.toBeInTheDocument();
     expect(screen.queryByText("Currency")).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit Payment summary label" })[0]!);
+    const label = screen.getByRole("textbox", { name: "Payment summary label" });
+    fireEvent.change(label, { target: { value: "Service subtotal" } });
+    fireEvent.blur(label);
+    expect(onFieldChange).toHaveBeenCalledWith("paymentSummaryLabel.subtotal", "Service subtotal");
     fireEvent.click(screen.getByRole("button", { name: "Remove taxes field" }));
     expect(change).toHaveBeenCalledWith(["subtotal", "total"]);
+  });
+
+  it("adds, edits, reorders, and removes custom payment summary rows", () => {
+    const invoice = createInvoice(initialData());
+    const change = vi.fn();
+    const onFieldChange = vi.fn();
+    const section = invoice.elements.find((element) => element.kind === "totals")!;
+    const view = render(<ElementContent element={section} invoice={invoice} editable onCustomPaymentSummaryChange={change} onFieldChange={onFieldChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Add custom row" }));
+    expect(change).toHaveBeenLastCalledWith([expect.objectContaining({ label: "", value: "" })]);
+
+    const rows = [{ id: "a", label: "PO", value: "42" }, { id: "b", label: "Reference", value: "R-1" }];
+    view.rerender(<ElementContent element={section} invoice={{ ...invoice, customPaymentSummary: rows }} editable onCustomPaymentSummaryChange={change} onFieldChange={onFieldChange} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit Payment summary label" })[3]!);
+    const label = screen.getByRole("textbox", { name: "Payment summary label" });
+    fireEvent.change(label, { target: { value: "PO number" } });
+    fireEvent.blur(label);
+    expect(onFieldChange).toHaveBeenCalledWith("paymentSummary.a.label", "PO number");
+    fireEvent.click(screen.getAllByRole("button", { name: "Move custom payment row down" })[0]!);
+    expect(change).toHaveBeenLastCalledWith([rows[1], rows[0]]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove custom payment row" })[0]!);
+    expect(change).toHaveBeenLastCalledWith([rows[1]]);
   });
 
   it("does not force terms and lets users add, reorder, and remove them", () => {

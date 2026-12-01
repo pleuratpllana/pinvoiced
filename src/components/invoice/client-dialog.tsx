@@ -11,7 +11,7 @@ export function ClientDialog({ open, onOpenChange, client, onSaved }: { open: bo
   useEffect(() => { if (open) setDraft(client ? { ...client } : { ...emptyClient, id: uid() }); }, [open, client]);
   const set = <K extends keyof Client>(key: K, value: Client[K]) => setDraft(d => ({ ...d, [key]: value }));
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="client-dialog"><DialogHeader><DialogTitle>{client ? 'Edit client' : 'New client'}</DialogTitle><DialogDescription>Billing information</DialogDescription></DialogHeader>
-    <form onSubmit={e => { e.preventDefault(); const persisted = saveClient(draft); if (persisted) toast.success('Client saved'); else toast.error('Client could not be saved'); onSaved?.(draft); onOpenChange(false); }} className="form-stack">
+    <form onSubmit={e => { e.preventDefault(); const persisted = saveClient(draft); if (!persisted) { toast.error('Client could not be saved'); return; } toast.success('Client saved'); onSaved?.(draft); onOpenChange(false); }} className="form-stack">
       <div className="form-grid"><Field label="Full name"><input required value={draft.name} onChange={e => set('name', e.target.value)} autoFocus /></Field><Field label="Company"><input value={draft.company} onChange={e => set('company', e.target.value)} /></Field></div>
       <div className="form-grid"><Field label="Website"><input type="url" value={draft.website} onChange={e => set('website', e.target.value)} placeholder="https://example.com" /></Field><Field label="Phone"><input type="tel" value={draft.phone} onChange={e => set('phone', e.target.value)} /></Field></div>
       <Field label="Email"><input type="email" value={draft.email} onChange={e => set('email', e.target.value)} /></Field>

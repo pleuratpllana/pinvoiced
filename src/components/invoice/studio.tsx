@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Copy, Download, Pencil, Plus, Save, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, Eye, Pencil, Plus, Save, Send, Trash2 } from "lucide-react";
 import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -30,6 +30,7 @@ import {
   type RecipientField,
   type PaymentMethod,
   type PaymentSummaryField,
+  type CustomPaymentSummaryRow,
   type ManualInvoiceStatus,
 } from "@/lib/invoice/model";
 
@@ -55,6 +56,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const [issuing, setIssuing] = useState(false);
   const [issueConfirmOpen, setIssueConfirmOpen] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
   const [snapToGrid, setSnapToGrid] = useState(false);
@@ -197,6 +199,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const changeRecipientFields = (recipientFields: RecipientField[]) => update({ recipientFields });
   const changeTerms = (terms: Invoice["terms"]) => update({ terms });
   const changePaymentSummaryFields = (paymentSummaryFields: PaymentSummaryField[]) => update({ paymentSummaryFields });
+  const changeCustomPaymentSummary = (customPaymentSummary: CustomPaymentSummaryRow[]) => update({ customPaymentSummary });
   const changeInlineField = (path: string, value: string): boolean => {
     const [group, ...rest] = path.split(".");
     const key = rest.pop() ?? "";
@@ -277,6 +280,14 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
       });
       return true;
     }
+    if (group === "paymentSummary" && id && (key === "label" || key === "value")) {
+      update({ customPaymentSummary: (draft.customPaymentSummary ?? []).map(row => row.id === id ? { ...row, [key]: value } : row) });
+      return true;
+    }
+    if (group === "paymentSummaryLabel" && key) {
+      update({ paymentSummaryLabels: { ...draft.paymentSummaryLabels, [key]: value } });
+      return true;
+    }
     return false;
   };
   const selectedElement = draft.elements.find((element) => element.id === selectedElementId);
@@ -345,7 +356,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     update({ status: "Sent", issuedAt, statusOverride: value as ManualInvoiceStatus });
   };
   return (
-    <main className="studio">
+    <main className={`studio ${previewMode ? "studio-preview" : ""}`}>
       <div className="studio-toolbar no-print">
         <Button
           variant="ghost"
@@ -371,6 +382,10 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           <span>Snap</span>
         </label>
         <label className="grid-spacing-control"><span>Grid</span><input type="number" aria-label="Grid spacing in pixels" min={4} max={64} step={2} value={gridSpacing} onChange={event => setGridSpacing(Math.max(4, Math.min(64, Number(event.target.value) || 8)))} disabled={lock || !snapToGrid} /><span>px</span></label>
+        <Button variant="outline" onClick={() => setPreviewMode(value => !value)} aria-pressed={previewMode}>
+          {previewMode ? <Pencil /> : <Eye />}
+          <span className="button-text">{previewMode ? "Return to editor" : "Preview invoice"}</span>
+        </Button>
         <Button variant="outline" onClick={onSave}>
           <Save />
           <span className="button-text">Save</span>
@@ -629,7 +644,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
         <section className="studio-canvas">
           <div className="studio-document-wrap">
             {pageItems(draft.items).map((items, page) => (
-              <div className={`invoice-paper paper-${draft.paper} canvas-page ${snapToGrid ? "canvas-grid-visible" : ""}`} key={page} style={snapToGrid ? { backgroundSize: `${gridSpacing}px ${gridSpacing}px` } : undefined}>
+              <div className={`invoice-paper paper-${draft.paper} canvas-page ${snapToGrid && !previewMode ? "canvas-grid-visible" : ""}`} key={page} style={snapToGrid && !previewMode ? { backgroundSize: `${gridSpacing}px ${gridSpacing}px` } : undefined}>
                 {draft.elements
                   .filter((element) => !element.hidden)
                   .map((element) => (
@@ -641,8 +656,8 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
                       {...(snapToGrid ? { dragGrid: [gridSpacing, gridSpacing] as [number, number] } : {})}
                       bounds="parent"
                       cancel=".inline-field-trigger, .inline-field-control, .invoice-field-actions, .invoice-add-field, .invoice-logo-remove, .invoice-term-add"
-                      disableDragging={lock || element.locked}
-                      enableResizing={!lock && !element.locked}
+                      disableDragging={lock || element.locked || previewMode}
+                      enableResizing={!lock && !element.locked && !previewMode}
                       minWidth={24}
                       minHeight={16}
                       onMouseDown={() => setSelectedElementId(element.id)}
@@ -664,12 +679,13 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
                           items={items}
                           page={page}
                           pages={pageItems(draft.items).length}
-                          editable={!lock && !element.locked}
+                          editable={!lock && !element.locked && !previewMode}
                           onFieldChange={changeInlineField}
                           onIssuerFieldsChange={changeIssuerFields}
                           onRecipientFieldsChange={changeRecipientFields}
                           onTermsChange={changeTerms}
                           onPaymentSummaryFieldsChange={changePaymentSummaryFields}
+                          onCustomPaymentSummaryChange={changeCustomPaymentSummary}
                         />
                       </div>
                     </Rnd>
