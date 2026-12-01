@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ClientsRouteImport } from './routes/clients'
 import { Route as InvoicesRouteImport } from './routes/invoices'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StudioRouteImport } from './routes/studio'
 import { Route as TemplatesRouteImport } from './routes/templates'
@@ -31,6 +32,11 @@ const ClientsRoute = ClientsRouteImport.update({
 const InvoicesRoute = InvoicesRouteImport.update({
   id: '/invoices',
   path: '/invoices',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -63,6 +69,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/clients': typeof ClientsRouteWithChildren
   '/invoices': typeof InvoicesRouteWithChildren
+  '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
   '/studio': typeof StudioRoute
   '/templates': typeof TemplatesRoute
@@ -73,6 +80,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/clients': typeof ClientsRouteWithChildren
   '/invoices': typeof InvoicesRouteWithChildren
+  '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
   '/studio': typeof StudioRoute
   '/templates': typeof TemplatesRoute
@@ -84,6 +92,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/clients': typeof ClientsRouteWithChildren
   '/invoices': typeof InvoicesRouteWithChildren
+  '/profile': typeof ProfileRoute
   '/settings': typeof SettingsRoute
   '/studio': typeof StudioRoute
   '/templates': typeof TemplatesRoute
@@ -96,6 +105,7 @@ export interface FileRouteTypes {
     | '/'
     | '/clients'
     | '/invoices'
+    | '/profile'
     | '/settings'
     | '/studio'
     | '/templates'
@@ -106,6 +116,7 @@ export interface FileRouteTypes {
     | '/'
     | '/clients'
     | '/invoices'
+    | '/profile'
     | '/settings'
     | '/studio'
     | '/templates'
@@ -116,6 +127,7 @@ export interface FileRouteTypes {
     | '/'
     | '/clients'
     | '/invoices'
+    | '/profile'
     | '/settings'
     | '/studio'
     | '/templates'
@@ -127,6 +139,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ClientsRoute: typeof ClientsRouteWithChildren
   InvoicesRoute: typeof InvoicesRouteWithChildren
+  ProfileRoute: typeof ProfileRoute
   SettingsRoute: typeof SettingsRoute
   StudioRoute: typeof StudioRoute
   TemplatesRoute: typeof TemplatesRoute
@@ -153,6 +166,13 @@ declare module '@tanstack/react-router' {
       path: '/invoices'
       fullPath: '/invoices'
       preLoaderRoute: typeof InvoicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -220,6 +240,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ClientsRoute: ClientsRouteWithChildren,
   InvoicesRoute: InvoicesRouteWithChildren,
+  ProfileRoute: ProfileRoute,
   SettingsRoute: SettingsRoute,
   StudioRoute: StudioRoute,
   TemplatesRoute: TemplatesRoute,

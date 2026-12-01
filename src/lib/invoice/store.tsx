@@ -156,7 +156,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(prev => (prev?.id === session?.user.id ? prev : session?.user ?? null));
+      setUser(session?.user ?? null);
       setAuthReady(true);
     });
     supabase.auth.getSession().then(({ data: { session } }) => { setUser(session?.user ?? null); setAuthReady(true); }).catch(() => setAuthReady(true));

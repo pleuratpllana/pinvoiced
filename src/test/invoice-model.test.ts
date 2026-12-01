@@ -3,6 +3,9 @@ import {
   addPayment,
   calculate,
   createInvoice,
+  DEFAULT_INVOICE_TERMS,
+  DEFAULT_INVOICE_PAYMENT_TERMS,
+  dueDate,
   DEFAULT_ISSUER_FIELDS,
   DEFAULT_RECIPIENT_FIELDS,
   normalizeIssuerLogoPosition,
@@ -58,7 +61,10 @@ describe("invoice model", () => {
     expect(draft.issuerFields).toEqual(DEFAULT_ISSUER_FIELDS);
     expect(draft.recipientFields).toEqual(DEFAULT_RECIPIENT_FIELDS);
     expect(draft.paymentSummaryFields).toEqual(["subtotal", "taxes", "total"]);
-    expect(draft.terms).toEqual([]);
+    expect(draft.terms.map(term => term.text)).toEqual(DEFAULT_INVOICE_TERMS);
+    expect(new Set(draft.terms.map(term => term.id)).size).toBe(DEFAULT_INVOICE_TERMS.length);
+    expect(draft.paymentTerms).toBe(DEFAULT_INVOICE_PAYMENT_TERMS);
+    expect(draft.dueDate).toBe(dueDate(draft.issueDate, DEFAULT_INVOICE_PAYMENT_TERMS));
     expect(draft.elements.some((element) => element.kind === "logo")).toBe(true);
     expect(draft.business.logo).toBe(data.business.logo);
     const issuer = draft.elements.find((element) => element.kind === "business")!;
@@ -68,6 +74,19 @@ describe("invoice model", () => {
     expect(logo).toMatchObject({ x: issuer.x + 14, y: issuer.y + 14 });
     draft.business.logo = "";
     expect(data.business.logo).toBe("data:image/png;base64,logo");
+  });
+  it("keeps saved business terms after the editable defaults and copies terms when duplicating", () => {
+    const data = initialData();
+    data.business.legalTerms = `${DEFAULT_INVOICE_TERMS[0]}\nPlease include the invoice number as reference.`;
+    const invoice = createInvoice(data);
+    expect(invoice.terms.map(term => term.text)).toEqual([
+      ...DEFAULT_INVOICE_TERMS,
+      "Please include the invoice number as reference.",
+    ]);
+
+    invoice.terms[0]!.text = "Payment: This invoice is due in 7 calendar days.";
+    const copy = createInvoice(data, invoice);
+    expect(copy.terms).toEqual(invoice.terms);
   });
   it("moves the old default logo into the upper-left slot while preserving custom placement", () => {
     const elements = createInvoice(initialData()).elements;

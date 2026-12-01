@@ -27,7 +27,7 @@ export function ClientEditPage({ clientId }: { clientId: string }) {
   };
   return <main className="page-content client-edit-page">
     <header className="page-title-row"><div><div className="eyebrow">YOUR STUDIO / PEOPLE / EDIT</div><h1>Edit client<span className="heading-period">.</span></h1><p className="page-subtitle">Changes update the saved client profile. Existing invoices keep their own recipient details.</p></div><Button asChild variant="outline"><Link to="/clients"><ArrowLeft />Back to clients</Link></Button></header>
-    <form className="client-edit-form" onSubmit={save}>
+    <form className="settings-form client-edit-form" onSubmit={save}>
       <section className="settings-section"><h2>Contact details</h2><p>Name and ways to reach this client.</p>
         <div className="form-grid"><Field label="Full name"><input required autoFocus value={draft.name} onChange={event => set("name", event.target.value)} /></Field><Field label="Company name"><input value={draft.company} onChange={event => set("company", event.target.value)} /></Field></div>
         <div className="form-grid"><Field label="Website"><input type="url" value={draft.website} onChange={event => set("website", event.target.value)} placeholder="https://example.com" /></Field><Field label="Email"><input type="email" value={draft.email} onChange={event => set("email", event.target.value)} /></Field></div>

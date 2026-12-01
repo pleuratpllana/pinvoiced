@@ -30,6 +30,8 @@ describe("invoice document layout", () => {
     expect(screen.getByText("Use the invoice number as the transfer reference")).toBeInTheDocument();
     expect(screen.getByText("Purchase order")).toBeInTheDocument();
     expect(screen.getByText("PO-42")).toBeInTheDocument();
+    expect(screen.getByText("Payment: Payment is due within 7 days of the invoice date.")).toBeInTheDocument();
+    expect(screen.getByText("Service suspension: Non payment may result in suspension or removal of the implemented tracking service until the outstanding balance is settled.")).toBeInTheDocument();
   });
 
   it("keeps text formatting in the shared document renderer and bounds logos to their original aspect ratio", () => {

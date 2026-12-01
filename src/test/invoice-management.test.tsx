@@ -174,6 +174,9 @@ describe("invoice management links", () => {
 
   it("shows only the selected settings tab and preserves unsaved values while switching", async () => {
     render(<StudioProvider><SettingsPage /></StudioProvider>);
+    expect(screen.getByRole("heading", { name: /Business Settings/ })).toBeInTheDocument();
+    expect(screen.queryByText("Account email")).not.toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: "Business settings sections" })).toBeInTheDocument();
     const businessName = await screen.findByLabelText("Business name");
     fireEvent.change(businessName, { target: { value: "My studio" } });
 

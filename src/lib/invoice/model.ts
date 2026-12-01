@@ -274,6 +274,11 @@ export const emptyClient: Omit<Client, "id"> = {
   notes: "",
 };
 export const uid = () => crypto.randomUUID();
+export const DEFAULT_INVOICE_TERMS = [
+  "Payment: Payment is due within 7 days of the invoice date.",
+  "Service suspension: Non payment may result in suspension or removal of the implemented tracking service until the outstanding balance is settled.",
+] as const;
+export const DEFAULT_INVOICE_PAYMENT_TERMS = 7;
 export const today = () => new Date().toISOString().slice(0, 10);
 export function dueDate(date: string, days: number) {
   const d = new Date(`${date}T12:00:00Z`);
@@ -623,12 +628,23 @@ export function createInvoice(data: StudioData, base?: Invoice, paymentMethod: P
   const template =
     data.templates.find((t) => t.id === data.business.defaultTemplate) ?? editorialTemplate;
   const date = today();
+  const paymentTerms = base?.paymentTerms ?? DEFAULT_INVOICE_PAYMENT_TERMS;
+  const terms = base
+    ? structuredClone(base.terms)
+    : [
+        ...DEFAULT_INVOICE_TERMS.map(text => ({ id: uid(), text })),
+        ...data.business.legalTerms
+          .split(/\r?\n/)
+          .map(text => text.trim())
+          .filter(text => text && !DEFAULT_INVOICE_TERMS.some(defaultTerm => defaultTerm.toLowerCase() === text.toLowerCase()))
+          .map(text => ({ id: uid(), text })),
+      ];
   return {
     id: uid(),
     name: base ? `${base.name} · copy` : "Untitled invoice",
     number: `${data.business.prefix}${String(data.business.nextNumber).padStart(4, "0")}`,
     issueDate: date,
-    dueDate: dueDate(date, data.business.paymentTerms),
+    dueDate: dueDate(date, paymentTerms),
     client: base?.client ? structuredClone(base.client) : null,
     currency: base?.currency ?? data.business.currency,
     items: base
@@ -644,9 +660,9 @@ export function createInvoice(data: StudioData, base?: Invoice, paymentMethod: P
     notes: base?.notes ?? "",
     paymentInstructions: base?.paymentInstructions ?? (paymentMethod === "payoneer" ? data.business.payoneerInstructions : data.business.notes),
     paymentMethod: base?.paymentMethod ?? paymentMethod,
-    paymentTerms: base?.paymentTerms ?? data.business.paymentTerms,
+    paymentTerms,
     legalTerms: base?.legalTerms ?? data.business.legalTerms,
-    terms: base?.terms ? structuredClone(base.terms) : data.business.legalTerms.split(/\r?\n/).map(text => text.trim()).filter(Boolean).map(text => ({ id: uid(), text })),
+    terms,
     paymentSummaryFields: [...(base?.paymentSummaryFields ?? ["subtotal", "taxes", "total"])],
     customPaymentSummary: structuredClone(base?.customPaymentSummary ?? []),
     issuerFields: [...(base?.issuerFields ?? DEFAULT_ISSUER_FIELDS)],

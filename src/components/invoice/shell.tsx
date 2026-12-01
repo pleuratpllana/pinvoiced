@@ -1,14 +1,28 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { LayoutGrid, PenTool, FileText, Users, PanelsTopLeft, Settings2, PanelLeftClose, PanelLeftOpen, ArrowUpRight, ShieldCheck, CircleHelp } from 'lucide-react';
+import { LayoutGrid, PenTool, FileText, Users, PanelsTopLeft, Settings2, PanelLeftClose, PanelLeftOpen, ShieldCheck, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useStudio } from '@/lib/invoice/store';
-const nav = [{ label: 'Workspace', to: '/', icon: LayoutGrid }, { label: 'Invoice Studio', to: '/studio', icon: PenTool }, { label: 'Invoices', to: '/invoices', icon: FileText }, { label: 'Clients', to: '/clients', icon: Users }, { label: 'Templates', to: '/templates', icon: PanelsTopLeft }, { label: 'Settings', to: '/settings', icon: Settings2 }] as const;
+const nav = [{ label: 'Workspace', to: '/', icon: LayoutGrid }, { label: 'Invoice Studio', to: '/studio', icon: PenTool }, { label: 'Invoices', to: '/invoices', icon: FileText }, { label: 'Clients', to: '/clients', icon: Users }, { label: 'Templates', to: '/templates', icon: PanelsTopLeft }, { label: 'Business Settings', to: '/settings', icon: Settings2 }] as const;
 export function AppShell({ children }: { children: ReactNode }) {
-  const [collapsed, setCollapsed] = useState(false); const [help, setHelp] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const pathname = useRouterState({ select: s => s.location.pathname }); const active = nav.find(n => n.to === pathname); const { storageError, user, cloudStatus, signOut } = useStudio();
+  const metadataName = user?.user_metadata?.full_name ?? user?.user_metadata?.name;
+  const displayName = typeof metadataName === 'string' && metadataName.trim()
+    ? metadataName.trim()
+    : user?.email?.split('@')[0] || 'Profile';
+  const initials = displayName.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'P';
+  const syncLabel = cloudStatus === 'error' ? 'Sync paused — retrying' : cloudStatus === 'syncing' ? 'Syncing…' : 'Synced';
   return <div className={`app-shell ${collapsed ? 'nav-collapsed' : ''}`}><aside className="app-nav no-print"><Link to="/" className="brand" aria-label="Personal Invoice Studio home"><span className="brand-symbol">p<span>.</span></span><span className="brand-name">personal<span>INVOICE STUDIO</span></span></Link>
-    <div className="nav-section-label">YOUR STUDIO</div><nav>{nav.map(n => <Button variant="ghost" asChild key={n.to} className={`nav-item ${pathname === n.to ? 'nav-active' : ''}`}><Link to={n.to} title={collapsed ? n.label : undefined}><n.icon size={18} /><span>{n.label}</span>{pathname === n.to && <span className="nav-active-dot" />}</Link></Button>)}</nav>
-    <div className="nav-bottom"><div className="local-label"><span className="local-indicator" /><span>Your studio</span><ShieldCheck size={14} /></div><Button variant="ghost" className="help-link" onClick={() => setHelp(!help)}><CircleHelp /><span>About your studio</span><ArrowUpRight /></Button>{help && <div className="help-popover">Manage clients, invoice details, VAT registration and separate business tax estimates.</div>}<div className="nav-owner"><span className="owner-avatar">P</span><div><strong>Personal workspace</strong><span title={user?.email ?? ''}>{cloudStatus === 'error' ? 'Sync paused — retrying' : cloudStatus === 'syncing' ? 'Syncing…' : 'Synced'}</span><button type="button" className="sign-out-link" onClick={() => { void signOut(); }}>Sign out</button></div><Button size="icon" variant="ghost" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button></div></div>
-  </aside><div className="app-main"><header className="app-header no-print"><div className="breadcrumb"><span>Personal workspace</span><span>/</span><strong>{active?.label || 'Workspace'}</strong></div><div className="header-right"><span className="private-header"><ShieldCheck size={14} /> Workspace</span><Button asChild variant="ghost" size="icon"><Link to="/settings" aria-label="Open settings"><Settings2 /></Link></Button></div></header>{storageError && <div role="alert" className="storage-warning no-print">{storageError}</div>}{children}</div></div>;
+    <nav aria-label="Main navigation">{nav.map(n => <Button variant="ghost" asChild key={n.to} className={`nav-item ${pathname === n.to ? 'nav-active' : ''}`}><Link to={n.to} title={collapsed ? n.label : undefined}><n.icon size={18} /><span>{n.label}</span>{pathname === n.to && <span className="nav-active-dot" />}</Link></Button>)}</nav>
+    <div className="nav-bottom">
+      <Link to="/profile" className={`nav-profile-link ${pathname === '/profile' ? 'nav-profile-active' : ''}`} title={collapsed ? 'Profile' : undefined} aria-label="Open profile">
+        <span className="owner-avatar">{initials}</span><span className="nav-profile-copy"><strong>{displayName}</strong><small title={user?.email ?? ''}>{user?.email ?? 'Account profile'}</small><small className="nav-sync-status">{syncLabel}</small></span>
+      </Link>
+      <div className="nav-bottom-actions">
+        <Button type="button" variant="ghost" className="nav-signout" aria-label="Sign out" title="Sign out" onClick={() => { void signOut(); }}><LogOut size={16} /><span>Sign out</span></Button>
+        <Button size="icon" variant="ghost" className="nav-collapse-button" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
+      </div>
+    </div>
+  </aside><div className="app-main"><header className="app-header no-print"><div className="breadcrumb"><span>Personal workspace</span><span>/</span><strong>{active?.label || (pathname === '/profile' ? 'Profile' : 'Workspace')}</strong></div><div className="header-right"><span className="private-header"><ShieldCheck size={14} /> Workspace</span><Button asChild variant="ghost" size="icon"><Link to="/settings" aria-label="Open business settings"><Settings2 /></Link></Button></div></header>{storageError && <div role="alert" className="storage-warning no-print">{storageError}</div>}{children}</div></div>;
 }

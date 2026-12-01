@@ -371,9 +371,9 @@ export function SettingsPage() {
     <main className="page-content">
       <header className="page-title-row">
         <div>
-          <div className="eyebrow">YOUR STUDIO / PREFERENCES</div>
+          <div className="eyebrow">BUSINESS / CONFIGURATION</div>
           <h1>
-            Settings<span className="heading-period">.</span>
+            Business Settings<span className="heading-period">.</span>
           </h1>
           <p className="page-subtitle">Business identity, tax details, and invoice defaults.</p>
         </div>
@@ -382,7 +382,7 @@ export function SettingsPage() {
           {saving ? "Saving…" : "Save settings"}
         </Button>
       </header>
-      <nav className="settings-tabs" role="tablist" aria-label="Settings sections">
+      <nav className="settings-tabs" role="tablist" aria-label="Business settings sections">
         {settingsSections.map((section, index) => (
           <button key={section.id} id={`tab-${section.id}`} type="button" role="tab" aria-selected={activeSettingsSection === section.id} aria-controls={`panel-${section.id}`} tabIndex={activeSettingsSection === section.id ? 0 : -1} onClick={() => setActiveSettingsSection(section.id)} onKeyDown={event => onSettingsTabKeyDown(event, index)}>
             {section.label}

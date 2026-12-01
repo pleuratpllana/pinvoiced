@@ -78,17 +78,21 @@ describe("invoice party sections", () => {
     expect(change).toHaveBeenLastCalledWith([rows[1]]);
   });
 
-  it("does not force terms and lets users add, reorder, and remove them", () => {
+  it("prefills editable default terms and lets users add, reorder, and remove them", () => {
     const invoice = createInvoice(initialData());
     const change = vi.fn();
     const section = invoice.elements.find((element) => element.kind === "terms")!;
     const onFieldChange = vi.fn();
-    render(<ElementContent element={section} invoice={invoice} editable onTermsChange={change} onFieldChange={onFieldChange} />);
-    expect(invoice.terms).toEqual([]);
+    const { unmount: unmountDefaults } = render(<ElementContent element={section} invoice={invoice} editable onTermsChange={change} onFieldChange={onFieldChange} />);
+    expect(invoice.terms.map(term => term.text)).toEqual([
+      "Payment: Payment is due within 7 days of the invoice date.",
+      "Service suspension: Non payment may result in suspension or removal of the implemented tracking service until the outstanding balance is settled.",
+    ]);
     expect(screen.getByRole("heading", { name: "Terms & Conditions" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add term" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add term" }));
-    expect(change).toHaveBeenCalledWith([expect.objectContaining({ text: "" })]);
+    expect(change).toHaveBeenCalledWith([...invoice.terms, expect.objectContaining({ text: "" })]);
+    unmountDefaults();
     const terms = [{ id: "a", text: "Payment due in 14 days" }, { id: "b", text: "Late payment fee applies" }];
     const { unmount } = render(<ElementContent element={section} invoice={{ ...invoice, terms }} editable onTermsChange={change} />);
     expect(screen.getAllByRole("button", { name: /Move term/ })).toHaveLength(4);
