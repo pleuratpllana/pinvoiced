@@ -71,4 +71,31 @@ describe("invoice studio autosave", () => {
     expect(document.querySelector(".print-document .invoice-document")).toBeInTheDocument();
     print.mockRestore();
   });
+
+  it("saves an edited draft from the explicit Save Draft action", async () => {
+    let invoiceId = "";
+    render(<NewDraftStudio onReady={id => { invoiceId = id; }} />);
+    await waitFor(() => expect(screen.getByLabelText("Invoice name")).toBeInTheDocument());
+    fireEvent.change(screen.getByLabelText("Invoice name"), { target: { value: "Explicitly saved draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
+
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+      expect(saved.invoices?.find((invoice: { id: string }) => invoice.id === invoiceId)?.name).toBe("Explicitly saved draft");
+    });
+  });
+
+  it("issues a draft through the editor action", async () => {
+    let invoiceId = "";
+    render(<NewDraftStudio onReady={id => { invoiceId = id; }} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Issue Invoice" })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Issue Invoice" }));
+
+    await waitFor(() => {
+      const issued = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices
+        ?.find((invoice: { id: string }) => invoice.id === invoiceId);
+      expect(issued).toMatchObject({ status: "Sent", issueDate: expect.any(String), dueDate: expect.any(String) });
+      expect(issued.issuedAt).toBeTruthy();
+    });
+  });
 });

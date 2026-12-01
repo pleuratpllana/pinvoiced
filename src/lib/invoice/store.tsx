@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, normalizeIssuerLogoPosition, type Client, type Business, type PaymentMethod } from './model';
+import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, normalizeIssuerLogoPosition, type Client, type Business, type PaymentMethod, today, dueDate } from './model';
 
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -48,6 +48,9 @@ interface Store {
   data: StudioData; ready: boolean; storageError: string;
   user: User | null; authReady: boolean; cloudStatus: 'offline' | 'syncing' | 'synced' | 'error';
   signOut: () => Promise<void>;
+  flushCloud: () => Promise<boolean>;
+  saveDraft: (invoice: Invoice, baseline?: Invoice | null) => Promise<boolean>;
+  issueInvoice: (invoice: Invoice, baseline?: Invoice | null) => Promise<boolean>;
   newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice; duplicateInvoice: (id: string) => Invoice | null; saveInvoice: (invoice: Invoice) => boolean;
   deleteInvoice: (id: string) => boolean; deleteInvoices: (ids: string[]) => boolean;
   updateIssued: (invoice: Invoice) => boolean;
@@ -78,19 +81,20 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     channel.current?.postMessage({ type: 'snapshot', data: candidate });
   }
   /** Pushes the latest snapshot; on a stale revision, merges the newer cloud copy and retries. */
-  async function syncNow() {
+  async function syncNow(): Promise<boolean> {
     const c = cloud.current;
-    if (!c || !c.loaded) return;
-    if (c.busy) { c.again = true; return; }
+    if (!c || !c.loaded) return false;
+    if (c.busy) { c.again = true; return false; }
     c.busy = true;
     setCloudStatus('syncing');
+    let synced = false;
     try {
       for (let attempt = 0; attempt < 5; attempt++) {
-        if (cloud.current !== c) return;
+        if (cloud.current !== c) return false;
         const local = latestData.current;
-        if (c.base.data && sameCloudData(local, c.base.data)) break;
+        if (c.base.data && sameCloudData(local, c.base.data)) { synced = true; break; }
         const result = await saveRemoteState(c.base.revision, local);
-        if (cloud.current !== c) return;
+        if (cloud.current !== c) return false;
         if (result.saved) { c.base = { revision: result.revision, data: local }; writeSyncedBase(c.userId, c.base); continue; }
         const remote = result.data ?? initialData();
         const merged = mergeConcurrentState(c.base.data ?? initialData(), latestData.current, remote);
@@ -98,12 +102,29 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         writeSyncedBase(c.userId, c.base);
         applyLocal(merged);
       }
-      setCloudStatus('synced');
+      synced = synced || Boolean(c.base.data && sameCloudData(latestData.current, c.base.data));
+      setCloudStatus(synced ? 'synced' : 'error');
     } catch { setCloudStatus('error'); }
     finally {
       c.busy = false;
       if (c.again) { c.again = false; void syncNow(); }
     }
+    return synced;
+  }
+  async function flushCloud(): Promise<boolean> {
+    if (pushTimer.current) { clearTimeout(pushTimer.current); pushTimer.current = null; }
+    const retryLater = () => { schedulePush(); return false; };
+    const started = Date.now();
+    while (Date.now() - started < 10_000) {
+      const c = cloud.current;
+      if (!c) return false;
+      if (!c.loaded || c.busy) { await new Promise(resolve => setTimeout(resolve, 25)); continue; }
+      if (await syncNow()) return true;
+      if (cloud.current !== c) return false;
+      if (c.loaded && !c.busy && !(c.base.data && sameCloudData(latestData.current, c.base.data))) return retryLater();
+      if (c.base.data && sameCloudData(latestData.current, c.base.data)) return true;
+    }
+    return retryLater();
   }
   /** Pulls the cloud copy and folds it into local data, keeping unsynced local edits. */
   async function pullNow() {
@@ -235,6 +256,54 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }
   const store: Store = {
     data, ready, storageError, user, authReady, cloudStatus,
+    flushCloud,
+    async saveDraft(invoice, baseline) {
+      const current = latestData.current;
+      const original = current.invoices.find(item => item.id === invoice.id);
+      if (!original || original.status !== 'Draft') return false;
+      const withInvoice = (value: Invoice) => ({
+        ...current,
+        invoices: current.invoices.map(item => item.id === invoice.id ? value : item),
+      });
+      const merged = mergeConcurrentState(withInvoice(baseline ?? original), withInvoice(invoice), current);
+      const latest = merged.invoices.find(item => item.id === invoice.id);
+      if (!latest || latest.status !== 'Draft' || !persist({
+        ...merged,
+        invoices: merged.invoices.map(item => item.id === invoice.id
+          ? { ...latest, updatedAt: new Date().toISOString() }
+          : item),
+      })) return false;
+      return flushCloud();
+    },
+    async issueInvoice(invoice, baseline) {
+      const current = latestData.current;
+      const original = current.invoices.find(item => item.id === invoice.id);
+      if (!original || original.status !== 'Draft') return false;
+      const withInvoice = (value: Invoice) => ({
+        ...current,
+        invoices: current.invoices.map(item => item.id === invoice.id ? value : item),
+      });
+      const merged = mergeConcurrentState(withInvoice(baseline ?? original), withInvoice(invoice), current);
+      const latest = merged.invoices.find(item => item.id === invoice.id);
+      if (!latest || latest.status !== 'Draft') return false;
+      const issueDate = today();
+      const number = latest.number || `${current.business.prefix}${String(current.business.nextNumber).padStart(4, '0')}`;
+      const issued: Invoice = {
+        ...latest,
+        number,
+        status: 'Sent',
+        issueDate,
+        dueDate: dueDate(issueDate, latest.paymentTerms),
+        issuedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      if (!persist({
+        ...current,
+        business: latest.number ? current.business : { ...current.business, nextNumber: current.business.nextNumber + 1 },
+        invoices: current.invoices.map(item => item.id === invoice.id ? issued : item),
+      })) return false;
+      return flushCloud();
+    },
     async signOut() {
       const id = user?.id;
       if (pushTimer.current) clearTimeout(pushTimer.current);

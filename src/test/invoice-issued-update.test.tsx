@@ -1,8 +1,32 @@
 import { act, render, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
+import { today, dueDate } from "@/lib/invoice/model";
 
 describe("existing issued invoice updates", () => {
+  it("issues a draft with a durable status and issue dates", async () => {
+    window.localStorage.clear();
+    let store!: ReturnType<typeof useStudio>;
+    function CaptureStore() { store = useStudio(); return null; }
+    render(<StudioProvider><CaptureStore /></StudioProvider>);
+    await waitFor(() => expect(store.ready).toBe(true));
+
+    let draft!: ReturnType<typeof store.newInvoice>;
+    act(() => { draft = store.newInvoice(); });
+    await act(async () => { await store.issueInvoice(draft); });
+
+    const issued = store.data.invoices.find(invoice => invoice.id === draft.id)!;
+    expect(issued.status).toBe("Sent");
+    expect(issued.issueDate).toBe(today());
+    expect(issued.dueDate).toBe(dueDate(today(), draft.paymentTerms));
+    expect(issued.issuedAt).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices[0]).toMatchObject({
+      id: draft.id,
+      status: "Sent",
+      issueDate: today(),
+    });
+  });
+
   it("preserves issued invoice identity and records revisions", async () => {
     window.localStorage.clear();
     let store!: ReturnType<typeof useStudio>;

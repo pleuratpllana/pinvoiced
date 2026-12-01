@@ -140,7 +140,7 @@ describe("invoice model", () => {
       notes: "",
     });
     expect(calculate(partlyPaid).balance).toBe(68);
-    expect(invoiceStatus(partlyPaid, "2026-01-02")).toBe("Pending");
+    expect(invoiceStatus(partlyPaid, "2026-01-02")).toBe("Partially Paid");
     expect(invoiceStatus(invoice({ status: "Sent", dueDate: "2026-02-01", payments: [] }), "2026-01-01")).toBe("Unpaid");
     expect(invoiceStatus(invoice({ status: "Sent", dueDate: "2025-12-01", payments: [] }), "2026-01-01")).toBe("Overdue");
     expect(invoiceStatus(invoice({ status: "Sent", dueDate: "2026-02-01", statusOverride: "Overdue", payments: [] }), "2026-01-01")).toBe("Overdue");

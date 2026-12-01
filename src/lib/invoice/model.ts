@@ -3,7 +3,7 @@ import Decimal from "decimal.js";
 export type Currency = "EUR" | "USD" | "GBP" | "CHF";
 export type Treatment =
   "standard" | "reduced" | "zero" | "exempt" | "outside" | "reverse" | "unregistered";
-export type Status = "Paid" | "Unpaid" | "Pending" | "Overdue" | "Draft" | "Cancelled";
+export type Status = "Draft" | "Issued" | "Pending" | "Unpaid" | "Partially Paid" | "Paid" | "Overdue" | "Cancelled";
 export type ManualInvoiceStatus = "Unpaid" | "Pending" | "Overdue";
 export type LegalEntityType = "individual-business" | "company" | "partnership";
 export type IncomeTaxRegime = "unconfigured" | "gross-turnover" | "net-profit" | "corporate";
@@ -342,9 +342,9 @@ export function invoiceStatus(invoice: Invoice, now = today()): Status {
   if (invoice.status === "Draft" || invoice.status === "Cancelled") return invoice.status;
   const c = calculate(invoice);
   if (c.balance === 0) return "Paid";
+  if (c.paid > 0) return "Partially Paid";
   if (invoice.statusOverride) return invoice.statusOverride;
   if (invoice.dueDate < now) return "Overdue";
-  if (c.paid > 0) return "Pending";
   return "Unpaid";
 }
 export function taxSuggestion(

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Copy, Eye, Pencil, Plus, Printer, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Eye, Pencil, Plus, Printer, Save, Send, Trash2 } from "lucide-react";
 import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -38,10 +38,13 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     data,
     ready,
     storageError,
+    cloudStatus,
     newInvoice,
     duplicateInvoice,
     deleteInvoice,
     saveInvoice,
+    saveDraft,
+    issueInvoice,
     updateIssued,
   } = useStudio();
   const navigate = useNavigate();
@@ -50,6 +53,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const [clientOpen, setClientOpen] = useState(false);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
+  const [actionBusy, setActionBusy] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
@@ -315,7 +319,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     return false;
   };
   const selectedElement = draft.elements.find((element) => element.id === selectedElementId);
-  const lock = draft.status !== "Draft" && !editMode;
+  const lock = (draft.status !== "Draft" && !editMode) || actionBusy;
   const suggestion = taxSuggestion(draft.business, draft.client);
   const changeStatus = (value: string) => {
     if (value === "Automatic") { update({ status: draft.status === "Draft" ? "Draft" : "Sent", issuedAt: draft.status === "Draft" ? "" : draft.issuedAt || new Date().toISOString(), statusOverride: undefined }); return; }
@@ -344,6 +348,30 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
       }),
     );
     window.print();
+  };
+  const saveDraftNow = async () => {
+    if (!draft || draft.status !== "Draft" || actionBusy) return;
+    setActionBusy(true);
+    if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = null;
+    setSaveState("saving");
+    const synced = await saveDraft(draft, syncedDraft.current);
+    dirty.current = false;
+    setSaveState(synced ? "saved" : "error");
+    if (synced) toast.success("Draft saved to your studio");
+    else toast.error("Draft is saved on this device, but Cloud sync could not be confirmed.");
+    setActionBusy(false);
+  };
+  const issueDraft = async () => {
+    if (!draft || draft.status !== "Draft" || actionBusy) return;
+    setActionBusy(true);
+    setSaveState("saving");
+    const synced = await issueInvoice(draft, syncedDraft.current);
+    dirty.current = false;
+    setSaveState(synced ? "saved" : "error");
+    if (synced) toast.success(`Invoice ${draft.number} issued`);
+    else toast.error("Invoice was updated locally, but Cloud sync could not be confirmed.");
+    setActionBusy(false);
   };
   return (
     <main className={`studio ${previewMode ? "studio-preview" : ""}`}>
@@ -380,6 +408,16 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           <Printer />
           <span className="button-text">Save PDF</span>
         </Button>
+        {draft.status === "Draft" && <>
+          <Button variant="outline" onClick={() => void saveDraftNow()} disabled={actionBusy} aria-label="Save Draft">
+            <Save />
+            <span className="button-text">Save Draft</span>
+          </Button>
+          <Button onClick={() => void issueDraft()} disabled={actionBusy} aria-label="Issue Invoice">
+            <Send />
+            <span className="button-text">{actionBusy ? "Saving…" : "Issue Invoice"}</span>
+          </Button>
+        </>}
       </div>
       <div className="studio-body">
         <section className="studio-left studio-panel-section no-print">
@@ -767,11 +805,15 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
       </div>
       <div className="studio-statusbar no-print">
         <span className={`save-state save-state-${saveState}`}>
-          {saveState === "saving"
+          {saveState === "saving" || cloudStatus === "syncing"
             ? "Saving…"
-            : saveState === "error"
-              ? "Not saved"
-              : "All changes saved"}
+            : cloudStatus === "error"
+              ? "Cloud sync failed"
+              : cloudStatus === "synced"
+                ? "Saved to Cloud"
+                : saveState === "error"
+                  ? "Not saved"
+                  : "Saved on this device"}
         </span>
         <span>
           Tax treatment suggestion is informational; confirm your obligations before issuing.
