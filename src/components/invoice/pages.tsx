@@ -3,7 +3,6 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Check, Copy, Download, FileText, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { ClientDialog } from "./client-dialog";
 import { InvoiceDocument } from "./document";
 import { PaymentMethodDialog } from "./payment-method-dialog";
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
@@ -128,7 +127,6 @@ export function InvoicesPage() {
 export function ClientsPage() {
   const { data, deleteClient } = useStudio();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
   const removeClient = () => {
     if (!deleteTarget) return false;
@@ -148,7 +146,7 @@ export function ClientsPage() {
           <p className="page-subtitle">Save billing details to use them again.</p>
         </div>
         <Button
-          onClick={() => setOpen(true)}
+          onClick={() => { void navigate({ to: "/clients/new" }); }}
         >
           <Plus />
           New client
@@ -192,7 +190,6 @@ export function ClientsPage() {
       ) : (
         <Empty title="Your client list is ready." />
       )}
-      <ClientDialog open={open} onOpenChange={setOpen} />
       <ConfirmDeleteDialog open={deleteTarget !== null} onOpenChange={value => { if (!value) setDeleteTarget(null); }} title="Delete this client?" description="This permanently removes the saved client profile. Existing invoices keep their recipient snapshots." itemName={deleteTarget ? `${deleteTarget.company || deleteTarget.name}${deleteTarget.email ? ` · ${deleteTarget.email}` : ""}` : undefined} deleteLabel="Delete client" onConfirm={removeClient} />
     </main>
   );
