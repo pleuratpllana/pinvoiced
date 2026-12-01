@@ -167,9 +167,14 @@ export function ClientsPage() {
             </thead>
             <tbody>
               {data.clients.map((c) => (
-                <tr key={c.id}>
+                <tr key={c.id} className="invoice-record-row" onClick={(event) => {
+                  if ((event.target as HTMLElement).closest("a, button, input, [role=checkbox]")) return;
+                  void navigate({ to: "/clients/$clientId/edit", params: { clientId: c.id } });
+                }}>
                   <td>
-                    <strong>{c.company || c.name}</strong>
+                    <Link className="invoice-table-link" to="/clients/$clientId/edit" params={{ clientId: c.id }} aria-label={`Open ${c.company || c.name} for editing`}>
+                      <strong>{c.company || c.name}</strong>
+                    </Link>
                     <span className="secondary">{c.name}</span>
                   </td>
                   <td>{c.email || "—"}</td>

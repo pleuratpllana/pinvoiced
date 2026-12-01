@@ -130,7 +130,7 @@ describe("invoice model", () => {
     ).toMatchObject({ discount: 10, net: 90, vat: 16.2, total: 106.2 });
     expect(calculate(invoice({ discount: 150 })).total).toBe(0);
   });
-  it("tracks payments and derives invoice status", () => {
+  it("preserves manually selected invoice status regardless of payments or dates", () => {
     const sent = invoice();
     const partlyPaid = addPayment(sent, {
       id: "p1",
@@ -140,9 +140,10 @@ describe("invoice model", () => {
       notes: "",
     });
     expect(calculate(partlyPaid).balance).toBe(68);
-    expect(invoiceStatus(partlyPaid, "2026-01-02")).toBe("Partially Paid");
+    expect(invoiceStatus(partlyPaid, "2026-01-02")).toBe("Unpaid");
+    expect(invoiceStatus({ ...partlyPaid, statusOverride: "Paid" }, "2026-01-02")).toBe("Paid");
     expect(invoiceStatus(invoice({ status: "Sent", dueDate: "2026-02-01", payments: [] }), "2026-01-01")).toBe("Unpaid");
-    expect(invoiceStatus(invoice({ status: "Sent", dueDate: "2025-12-01", payments: [] }), "2026-01-01")).toBe("Overdue");
+    expect(invoiceStatus(invoice({ status: "Sent", dueDate: "2025-12-01", payments: [] }), "2026-01-01")).toBe("Unpaid");
     expect(invoiceStatus(invoice({ status: "Sent", dueDate: "2026-02-01", statusOverride: "Overdue", payments: [] }), "2026-01-01")).toBe("Overdue");
     expect(() =>
       addPayment(partlyPaid, {

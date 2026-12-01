@@ -1,7 +1,7 @@
 import { createElement, useEffect, useRef, type ReactNode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { InvoicesPage, SettingsPage } from "@/components/invoice/pages";
+import { ClientsPage, InvoicesPage, SettingsPage } from "@/components/invoice/pages";
 import { InvoiceStudio } from "@/components/invoice/studio";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
 import { createInvoice, emptyClient, initialData } from "@/lib/invoice/model";
@@ -16,12 +16,12 @@ vi.mock("@tanstack/react-router", async importOriginal => {
     useNavigate: () => navigateMock,
     Link: ({ to, params, children, ...props }: {
       to: string;
-      params?: { invoiceId?: string };
+      params?: { invoiceId?: string; clientId?: string };
       children: ReactNode;
       [key: string]: unknown;
     }) => createElement("a", {
       ...props,
-      href: to.replace("$invoiceId", params?.invoiceId ?? ""),
+      href: to.replace("$invoiceId", params?.invoiceId ?? "").replace("$clientId", params?.clientId ?? ""),
     }, children),
   };
 });
@@ -52,6 +52,18 @@ describe("invoice management links", () => {
     expect(openLink).toHaveTextContent(/INV-/);
     fireEvent.click(openLink.closest("tr")!.children[2]!);
     expect(navigateMock).toHaveBeenCalledWith({ to: "/invoices/$invoiceId/edit", params: { invoiceId: openLink.getAttribute("href")!.split("/")[2] } });
+  });
+
+  it("opens an existing client from its list row for editing", async () => {
+    const data = initialData();
+    data.clients = [{ ...emptyClient, id: "client-row", name: "Ari", company: "Acme" }];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    render(<StudioProvider><ClientsPage /></StudioProvider>);
+
+    const openLink = await screen.findByRole("link", { name: "Open Acme for editing" });
+    expect(openLink.getAttribute("href")).toBe("/clients/client-row/edit");
+    fireEvent.click(openLink.closest("tr")!.children[1]!);
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/clients/$clientId/edit", params: { clientId: "client-row" } });
   });
 
   it("loads and saves an existing issued invoice without changing its identity or other data", async () => {
@@ -85,6 +97,23 @@ describe("invoice management links", () => {
         notes: "Keep this note",
       });
     }, { timeout: 4000 });
+  });
+
+  it("manually sets invoice status without creating payment records", async () => {
+    const data = initialData();
+    const invoice = createInvoice(data);
+    invoice.status = "Sent";
+    data.invoices = [invoice];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} editMode /></StudioProvider>);
+
+    fireEvent.click(await screen.findByRole("combobox", { name: "Invoice status" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Paid" }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices[0];
+      expect(saved.statusOverride).toBe("Paid");
+      expect(saved.payments).toEqual([]);
+    });
   });
 
   it("renders invoice detail labels and values with independent typography", () => {

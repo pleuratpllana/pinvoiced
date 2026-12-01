@@ -292,6 +292,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         ...latest,
         number,
         status: 'Sent',
+        statusOverride: 'Unpaid',
         issueDate,
         dueDate: dueDate(issueDate, latest.paymentTerms),
         issuedAt: new Date().toISOString(),

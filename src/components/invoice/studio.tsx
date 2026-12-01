@@ -353,17 +353,9 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const lock = (draft.status !== "Draft" && !editMode) || actionBusy;
   const suggestion = taxSuggestion(draft.business, draft.client);
   const changeStatus = (value: string) => {
-    if (value === "Automatic") { update({ status: draft.status === "Draft" ? "Draft" : "Sent", issuedAt: draft.status === "Draft" ? "" : draft.issuedAt || new Date().toISOString(), statusOverride: undefined }); return; }
     if (value === "Cancelled") { update({ status: "Cancelled", statusOverride: undefined }); return; }
     if (value === "Draft") { update({ status: "Draft", statusOverride: undefined, issuedAt: "" }); return; }
     const issuedAt = draft.issuedAt || new Date().toISOString();
-    if (value === "Paid") {
-      const balance = calculate(draft).balance;
-      if (balance > 0) {
-        update(addPayment({ ...draft, status: "Sent", issuedAt, statusOverride: undefined }, { id: uid(), amount: balance, date: new Date().toISOString().slice(0, 10), method: "Manual status update", notes: "Marked paid in invoice editor" }));
-      } else update({ status: "Sent", issuedAt, statusOverride: undefined });
-      return;
-    }
     update({ status: "Sent", issuedAt, statusOverride: value as ManualInvoiceStatus });
   };
   const savePdf = async () => {
@@ -589,7 +581,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
               disabled={lock}
             />
           </Field>
-          {editMode && <ChoiceField label="Invoice status" value={invoiceStatus(draft)} onChange={changeStatus} disabled={lock} options={[{ value: "Automatic", label: "Automatic" }, ...(draft.status === "Draft" ? [{ value: "Draft", label: "Draft" }] : []), { value: "Unpaid", label: "Unpaid" }, { value: "Pending", label: "Pending" }, { value: "Overdue", label: "Overdue" }, { value: "Paid", label: "Paid" }, { value: "Cancelled", label: "Cancelled" }]} />}
+          {editMode && <ChoiceField label="Invoice status" value={invoiceStatus(draft)} onChange={changeStatus} disabled={lock} options={[...(draft.status === "Draft" ? [{ value: "Draft", label: "Draft" }] : []), { value: "Unpaid", label: "Unpaid" }, { value: "Pending", label: "Pending" }, { value: "Paid", label: "Paid" }, { value: "Issued", label: "Issued" }, { value: "Partially Paid", label: "Partially Paid" }, { value: "Overdue", label: "Overdue" }, { value: "Cancelled", label: "Cancelled" }]} />}
           <div className="form-grid">
             <Field label="Issue date">
               <input

@@ -17,12 +17,14 @@ describe("existing issued invoice updates", () => {
 
     const issued = store.data.invoices.find(invoice => invoice.id === draft.id)!;
     expect(issued.status).toBe("Sent");
+    expect(issued.statusOverride).toBe("Unpaid");
     expect(issued.issueDate).toBe(today());
     expect(issued.dueDate).toBe(dueDate(today(), draft.paymentTerms));
     expect(issued.issuedAt).toBeTruthy();
     expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices[0]).toMatchObject({
       id: draft.id,
       status: "Sent",
+      statusOverride: "Unpaid",
       issueDate: today(),
     });
   });
