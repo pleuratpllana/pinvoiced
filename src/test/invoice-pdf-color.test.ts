@@ -15,4 +15,28 @@ describe("PDF CSS color conversion", () => {
     expect(resolveModernColors("linear-gradient(oklch(60% 0.1 240), transparent)", context))
       .toBe("linear-gradient(rgba(100, 120, 140, 1), transparent)");
   });
+
+  it("resolves color-mix functions containing OKLCH through the browser CSS parser", () => {
+    let fillStyle = "";
+    const probe = {
+      style: { color: "", position: "", visibility: "" },
+      remove() {},
+    };
+    const doc = {
+      createElement: () => probe,
+      body: { append() {} },
+      defaultView: { getComputedStyle: () => ({ color: "rgb(44, 55, 66)" }) },
+    } as unknown as Document;
+    const context = {
+      canvas: { ownerDocument: doc },
+      get fillStyle() { return fillStyle; },
+      set fillStyle(value: string) { fillStyle = value.startsWith("oklch(") ? "rgb(100, 120, 140)" : value; },
+      clearRect() {},
+      fillRect() {},
+      getImageData() { return { data: new Uint8ClampedArray([44, 55, 66, 255]) }; },
+    } as unknown as CanvasRenderingContext2D;
+
+    expect(resolveModernColors("color-mix(in oklab, oklch(60% 0.1 240), white)", context))
+      .toBe("rgba(44, 55, 66, 1)");
+  });
 });

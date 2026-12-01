@@ -436,33 +436,60 @@ export function InvoiceDocument({
 }
 export function resolveModernColors(value: string, context: CanvasRenderingContext2D): string {
   const colorFunction = /\b(?:oklch|oklab|color-mix|color|lab|lch|hwb)\(/ig;
-  let result = "";
-  let cursor = 0;
-  let match: RegExpExecArray | null;
-  while ((match = colorFunction.exec(value))) {
-    let depth = 1;
-    let end = match.index + match[0].length;
-    for (; end < value.length && depth; end++) {
-      if (value[end] === "(") depth++;
-      else if (value[end] === ")") depth--;
+  const convert = (input: string): string => {
+    let output = "";
+    let cursor = 0;
+    colorFunction.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = colorFunction.exec(input))) {
+      let depth = 1;
+      let end = match.index + match[0].length;
+      for (; end < input.length && depth; end++) {
+        if (input[end] === "(") depth++;
+        else if (input[end] === ")") depth--;
+      }
+      if (depth) break;
+      const expression = input.slice(match.index, end);
+      const inner = convert(expression.slice(match[0].length, -1));
+      const resolved = `${match[0]}${inner})`;
+      context.fillStyle = "#010203";
+      context.fillStyle = resolved;
+      let color = context.fillStyle;
+      if (color === "#010203") {
+        const doc = context.canvas?.ownerDocument;
+        if (doc) {
+          const probe = doc.createElement("span");
+          probe.style.color = resolved;
+          if (probe.style.color && doc.body) {
+            probe.style.position = "fixed";
+            probe.style.visibility = "hidden";
+            doc.body.append(probe);
+            try {
+              color = doc.defaultView?.getComputedStyle(probe).color ?? color;
+            } finally {
+              probe.remove();
+            }
+          }
+        }
+      }
+      output += input.slice(cursor, match.index);
+      if (color === "#010203") output += expression;
+      else {
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = color;
+        if (context.fillStyle === "#010203") {
+          throw new Error(`The PDF renderer could not convert CSS color ${expression}.`);
+        }
+        context.fillRect(0, 0, 1, 1);
+        const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
+        output += `rgba(${red}, ${green}, ${blue}, ${(alpha ?? 255) / 255})`;
+      }
+      cursor = end;
+      colorFunction.lastIndex = end;
     }
-    if (depth) continue;
-    const expression = value.slice(match.index, end);
-    context.fillStyle = "#010203";
-    context.fillStyle = expression;
-    result += value.slice(cursor, match.index);
-    if (context.fillStyle === "#010203") {
-      result += expression;
-    } else {
-      context.clearRect(0, 0, 1, 1);
-      context.fillRect(0, 0, 1, 1);
-      const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
-      result += `rgba(${red}, ${green}, ${blue}, ${(alpha ?? 255) / 255})`;
-    }
-    cursor = end;
-    colorFunction.lastIndex = end;
-  }
-  return result ? result + value.slice(cursor) : value;
+    return output ? output + input.slice(cursor) : input;
+  };
+  return convert(value);
 }
 
 export async function downloadInvoicePdf(invoice: Invoice) {
