@@ -21,8 +21,7 @@ describe("ClientEditPage", () => {
     const data = initialData();
     data.clients = [{ id: "client-1", name: "Ari", company: "Acme", website: "", email: "ari@example.test", phone: "", address: "Pristina", country: "Kosovo", type: "Business", taxId: "", currency: "EUR", paymentTerms: 14, notes: "" }];
     window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
-    render(<StudioProvider><ClientEditPage clientId="client-1" /></StudioProvider>);
-
+    const { unmount } = render(<StudioProvider><ClientEditPage clientId="client-1" /></StudioProvider>);
     const company = await screen.findByDisplayValue("Acme");
     fireEvent.change(company, { target: { value: "Acme Design" } });
     fireEvent.click(screen.getByRole("button", { name: "Save client" }));
@@ -30,5 +29,8 @@ describe("ClientEditPage", () => {
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/clients" }));
     const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "null") as typeof data;
     expect(saved.clients[0]?.company).toBe("Acme Design");
+    unmount();
+    render(<StudioProvider><ClientEditPage clientId="client-1" /></StudioProvider>);
+    expect(await screen.findByDisplayValue("Acme Design")).toBeInTheDocument();
   });
 });

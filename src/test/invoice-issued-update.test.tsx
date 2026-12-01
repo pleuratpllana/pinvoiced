@@ -29,7 +29,7 @@ describe("existing issued invoice updates", () => {
     });
   });
 
-  it("preserves issued invoice identity and records revisions", async () => {
+  it("saves edited invoice number and dates while preserving identity and recording revisions", async () => {
     window.localStorage.clear();
     let store!: ReturnType<typeof useStudio>;
     function CaptureStore() {
@@ -49,14 +49,20 @@ describe("existing issued invoice updates", () => {
 
     const amended = {
       ...issued,
+      number: "INV-UPDATED-01",
+      issueDate: "2025-03-10",
+      dueDate: "2025-04-10",
       items: [{ id: "revised-item", description: "Revised design", detail: "", quantity: 1, price: 100 }],
       status: "Draft" as const,
     };
     act(() => { expect(store.updateIssued(amended)).toBe(true); });
     const saved = store.data.invoices.find(invoice => invoice.id === draft.id)!;
-    expect(saved).toMatchObject({ status: "Sent", number: draft.number, issueDate: draft.issueDate, issuedAt });
+    expect(saved).toMatchObject({ status: "Sent", id: draft.id, number: "INV-UPDATED-01", issueDate: "2025-03-10", dueDate: "2025-04-10", issuedAt });
     expect(saved.items[0]?.description).toBe("Revised design");
     expect(JSON.parse(saved.revisions?.[0]?.snapshot ?? "{}")).toMatchObject({ items: draft.items, status: "Sent" });
+    const reloaded = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+    expect(reloaded.invoices).toHaveLength(1);
+    expect(reloaded.invoices[0]).toMatchObject({ id: draft.id, number: "INV-UPDATED-01", issueDate: "2025-03-10", dueDate: "2025-04-10" });
 
     let copy!: ReturnType<typeof store.duplicateInvoice>;
     act(() => { copy = store.duplicateInvoice(draft.id); });

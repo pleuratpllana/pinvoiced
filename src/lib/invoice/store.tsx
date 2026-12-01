@@ -341,8 +341,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const next: Invoice = {
         ...invoice,
         id: original.id,
-        number: original.number,
-        issueDate: original.issueDate,
         issuedAt: original.issuedAt,
         createdAt: original.createdAt,
         status: invoice.status === 'Draft' ? original.status : invoice.status,
