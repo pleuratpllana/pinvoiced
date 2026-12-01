@@ -48,6 +48,9 @@ describe("AppShell account navigation", () => {
     const { container } = render(<AppShell><div>Workspace content</div></AppShell>);
     const collapse = screen.getByRole("button", { name: "Collapse navigation" });
     expect(collapse).toHaveAttribute("aria-expanded", "true");
+    expect(collapse).toHaveAttribute("aria-controls", "primary-navigation");
+    expect(collapse.closest(".header-leading")).toBeInTheDocument();
+    expect(container.querySelector(".nav-bottom .nav-collapse-button")).not.toBeInTheDocument();
 
     fireEvent.click(collapse);
     expect(container.querySelector(".app-shell")).toHaveClass("nav-collapsed");

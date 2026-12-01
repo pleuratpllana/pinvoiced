@@ -15,7 +15,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     : user?.email?.split('@')[0] || 'Profile';
   const initials = displayName.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'P';
   return <div className={`app-shell ${collapsed ? 'nav-collapsed' : ''}`}><aside className="app-nav no-print"><Link to="/" className="brand" aria-label="Personal Invoice Studio home"><span className="brand-symbol">p<span>.</span></span><span className="brand-name">personal<span>INVOICE STUDIO</span></span></Link>
-    <nav aria-label="Main navigation">{nav.map(n => <Button variant="ghost" asChild key={n.to} className={`nav-item ${pathname === n.to ? 'nav-active' : ''}`}><Link to={n.to} title={collapsed ? n.label : undefined}><n.icon size={18} /><span>{n.label}</span>{pathname === n.to && <span className="nav-active-dot" />}</Link></Button>)}</nav>
+    <nav id="primary-navigation" aria-label="Main navigation">{nav.map(n => <Button variant="ghost" asChild key={n.to} className={`nav-item ${pathname === n.to ? 'nav-active' : ''}`}><Link to={n.to} title={collapsed ? n.label : undefined}><n.icon size={18} /><span>{n.label}</span>{pathname === n.to && <span className="nav-active-dot" />}</Link></Button>)}</nav>
     <div className="nav-bottom">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -30,9 +30,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           <DropdownMenuItem className="nav-profile-menu-item cursor-pointer" onSelect={() => { void signOut(); }}><LogOut />Sign Out</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <div className="nav-bottom-actions">
-        <Button size="icon" variant="ghost" className="nav-collapse-button" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} aria-expanded={!collapsed} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
-      </div>
     </div>
-  </aside><div className="app-main"><header className="app-header no-print"><div className="breadcrumb"><span>Personal workspace</span><span>/</span><strong>{active?.label || (pathname === '/profile' ? 'Profile' : 'Workspace')}</strong></div><div className="header-right"><GlobalRecordSearch /><span className="private-header"><ShieldCheck size={14} /> Workspace</span><Button asChild variant="ghost" size="icon"><Link to="/settings" aria-label="Open business settings"><Settings2 /></Link></Button></div></header>{storageError && <div role="alert" className="storage-warning no-print">{storageError}</div>}{children}</div></div>;
+  </aside><div className="app-main"><header className="app-header no-print"><div className="header-leading"><Button size="icon" variant="ghost" className="nav-collapse-button" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} aria-controls="primary-navigation" aria-expanded={!collapsed} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={() => setCollapsed(value => !value)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button><div className="breadcrumb"><span>Personal workspace</span><span>/</span><strong>{active?.label || (pathname === '/profile' ? 'Profile' : 'Workspace')}</strong></div></div><div className="header-right"><GlobalRecordSearch /><span className="private-header"><ShieldCheck size={14} /> Workspace</span><Button asChild variant="ghost" size="icon"><Link to="/settings" aria-label="Open business settings"><Settings2 /></Link></Button></div></header>{storageError && <div role="alert" className="storage-warning no-print">{storageError}</div>}{children}</div></div>;
 }
