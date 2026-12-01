@@ -295,11 +295,15 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .nav-collapsed .nav-profile-trigger { justify-content:space-between; gap:3px; padding:3px; }
 .nav-collapsed .nav-bottom-actions { justify-content:center; gap:2px; }
 .nav-collapsed .nav-collapse-button { flex:0 0 34px; }
-.profile-sections { max-width:780px; }
-.profile-form { display:grid; gap:18px; max-width:620px; }
-.profile-actions { display:flex; justify-content:flex-end; }
+.profile-sections { display:grid; width:100%; max-width:none; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch; gap:18px; }
+.profile-section { display:flex; min-width:0; flex-direction:column; padding:24px; margin:0; }
+.profile-section > p { min-height:4.95em; }
+.profile-form { display:flex; flex:1; flex-direction:column; gap:18px; max-width:none; }
+.profile-actions { display:flex; justify-content:flex-end; margin-top:auto; padding-top:8px; }
 .profile-message,.profile-pending-email { color:var(--muted-foreground); font-size:11px; line-height:1.55; }
 @media(max-width:900px) {
+  .profile-sections { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .profile-section:last-child { grid-column:1 / -1; }
   .nav-profile-copy { display:none; }
   .nav-profile-trigger { justify-content:space-between; gap:4px; padding:6px 4px; }
   .nav-profile-trigger .owner-avatar { flex-basis:26px; width:26px; height:26px; }
@@ -316,7 +320,8 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
   .nav-profile-chevrons { flex-basis:10px; }
   .nav-profile-chevrons svg { width:9px; height:9px; }
   .nav-bottom-actions { flex-direction:column; }
-  .profile-sections { width:100%; }
+  .profile-sections { width:100%; grid-template-columns:minmax(0,1fr); gap:14px; }
+  .profile-section:last-child { grid-column:auto; }
   .profile-form { gap:15px; }
 }
 .payment-method-dialog { max-width: 34rem; }
