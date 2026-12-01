@@ -7,6 +7,7 @@ import { StudioProvider, useStudio } from "@/lib/invoice/store";
 import { createInvoice, emptyClient, initialData } from "@/lib/invoice/model";
 import { InvoiceDocument } from "@/components/invoice/document";
 import { GlobalRecordSearch } from "@/components/invoice/global-record-search";
+import { Workspace } from "@/components/invoice/workspace";
 
 const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
 
@@ -135,6 +136,7 @@ describe("invoice management links", () => {
     const search = await screen.findByPlaceholderText("Search invoices and clients…");
     fireEvent.change(search, { target: { value: "Acme" } });
     const result = await screen.findByRole("option", { name: /INV-GLOBAL/ });
+    expect(screen.getByRole("combobox", { name: "Change status for invoice INV-GLOBAL" })).toHaveTextContent("Draft");
     fireEvent.click(result);
     expect(navigateMock).toHaveBeenCalledWith({ to: "/invoices/$invoiceId/edit", params: { invoiceId: "invoice-global" } });
 
@@ -173,6 +175,7 @@ describe("invoice management links", () => {
     const draftStatus = await screen.findByRole("combobox", { name: "Change status for invoice INV-DRAFT-STATUS" });
     fireEvent.click(draftStatus);
     fireEvent.click(await screen.findByRole("option", { name: "Paid" }));
+    expect(navigateMock).not.toHaveBeenCalled();
     await waitFor(() => {
       const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices;
       expect(saved).toHaveLength(2);
@@ -181,6 +184,7 @@ describe("invoice management links", () => {
 
     fireEvent.click(screen.getByRole("combobox", { name: "Change status for invoice INV-ISSUED-STATUS" }));
     fireEvent.click(await screen.findByRole("option", { name: "Partially Paid" }));
+    expect(navigateMock).not.toHaveBeenCalled();
     await waitFor(() => {
       const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices.find((invoice: { id: string }) => invoice.id === issued.id);
       expect(saved).toMatchObject({ id: issued.id, number: issued.number, status: "Sent", statusOverride: "Partially Paid", issuedAt: issued.issuedAt });
@@ -191,6 +195,29 @@ describe("invoice management links", () => {
     render(<StudioProvider><InvoicesPage /></StudioProvider>);
     expect(await screen.findByRole("combobox", { name: "Change status for invoice INV-DRAFT-STATUS" })).toHaveTextContent("Paid");
     expect(screen.getByRole("combobox", { name: "Change status for invoice INV-ISSUED-STATUS" })).toHaveTextContent("Partially Paid");
+  });
+
+  it("keeps the invoice status selector synchronized between the invoice list and Workspace", async () => {
+    const data = initialData();
+    const invoice = createInvoice(data);
+    Object.assign(invoice, { id: "invoice-shared-status", number: "INV-SHARED-STATUS", status: "Sent", issuedAt: "2026-01-10T12:00:00.000Z" });
+    data.invoices = [invoice];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+
+    render(<StudioProvider><InvoicesPage /><Workspace /></StudioProvider>);
+    const controls = await screen.findAllByRole("combobox", { name: "Change status for invoice INV-SHARED-STATUS" });
+    expect(controls).toHaveLength(2);
+    expect(controls[0]).toHaveTextContent("Unpaid");
+    expect(controls[1]).toHaveTextContent("Unpaid");
+
+    fireEvent.click(controls[0]!);
+    fireEvent.click(await screen.findByRole("option", { name: "Paid" }));
+    await waitFor(() => {
+      expect(controls[0]).toHaveTextContent("Paid");
+      expect(controls[1]).toHaveTextContent("Paid");
+    });
+    expect(navigateMock).not.toHaveBeenCalled();
+    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices).toHaveLength(1);
   });
 
   it("saves a draft status change from the Invoice Editor", async () => {

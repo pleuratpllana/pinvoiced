@@ -4,9 +4,10 @@ import { FileText, Search, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { DialogTitle } from "@/components/ui/dialog";
-import { calculate, formatMoney, invoiceStatus } from "@/lib/invoice/model";
+import { calculate, formatMoney } from "@/lib/invoice/model";
 import { clientMatchesSearch, invoiceMatchesSearch } from "@/lib/invoice/search";
 import { useStudio } from "@/lib/invoice/store";
+import { InvoiceStatusSelect } from "./invoice-status-select";
 
 export function GlobalRecordSearch() {
   const { data } = useStudio();
@@ -44,11 +45,14 @@ export function GlobalRecordSearch() {
         <CommandList>
           <CommandEmpty>{query.trim() ? "No matching invoices or clients." : "Type an invoice number, client, email, or service."}</CommandEmpty>
           {invoices.length > 0 && <CommandGroup heading={`Invoices · ${invoices.length}`}>
-            {invoices.map(invoice => <CommandItem key={`invoice-${invoice.id}`} value={`invoice-${invoice.id}`} onSelect={() => { onOpenChange(false); void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: invoice.id } }); }}>
-              <FileText aria-hidden="true" />
-              <span className="global-search-result-main"><strong>{invoice.number}</strong><small>{invoice.client?.company || invoice.client?.name || invoice.name}</small></span>
-              <span className="global-search-result-meta"><span>{invoiceStatus(invoice)}</span><strong>{formatMoney(calculate(invoice).total, invoice.currency)}</strong></span>
-            </CommandItem>)}
+            {invoices.map(invoice => <div className="global-search-invoice-row" key={`invoice-${invoice.id}`}>
+              <CommandItem value={`invoice-${invoice.id}`} onSelect={() => { onOpenChange(false); void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: invoice.id } }); }}>
+                <FileText aria-hidden="true" />
+                <span className="global-search-result-main"><strong>{invoice.number}</strong><small>{invoice.client?.company || invoice.client?.name || invoice.name}</small></span>
+                <span className="global-search-result-meta"><strong>{formatMoney(calculate(invoice).total, invoice.currency)}</strong></span>
+              </CommandItem>
+              <InvoiceStatusSelect invoice={invoice} />
+            </div>)}
           </CommandGroup>}
           {clients.length > 0 && <CommandGroup heading={`Clients · ${clients.length}`}>
             {clients.map(client => <CommandItem key={`client-${client.id}`} value={`client-${client.id}`} onSelect={() => { onOpenChange(false); void navigate({ to: "/clients/$clientId/edit", params: { clientId: client.id } }); }}>

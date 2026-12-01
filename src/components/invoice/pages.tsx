@@ -7,13 +7,12 @@ import { InvoiceDocument } from "./document";
 import { PaymentMethodDialog } from "./payment-method-dialog";
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
 import { RecordActionsMenu } from "./record-actions-menu";
+import { InvoiceStatusSelect } from "./invoice-status-select";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
 import { prepareLogoImage } from "@/lib/invoice/logo-image";
 import {
   calculate,
-  applyInvoiceStatus,
-  availableInvoiceStatuses,
   formatMoney,
   INVOICE_STATUS_OPTIONS,
   initialData,
@@ -25,7 +24,6 @@ import {
   type Business,
   type Invoice,
   type Template,
-  type Status,
 } from "@/lib/invoice/model";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -44,7 +42,7 @@ const initialInvoiceFilters = (): InvoiceSearchFilters => ({ query: "", statuses
 const initialClientFilters = (): ClientSearchFilters => ({ query: "", type: "", country: "" });
 
 export function InvoicesPage() {
-  const { data, newInvoice, duplicateInvoice, deleteInvoices, saveInvoice, updateIssued } = useStudio();
+  const { data, newInvoice, duplicateInvoice, deleteInvoices } = useStudio();
   const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -91,12 +89,6 @@ export function InvoicesPage() {
     if (!copy) { toast.error("Invoice could not be duplicated. Check available storage."); return; }
     toast.success(`Draft ${copy.number} created`);
     void navigate({ to: "/studio", search: { invoice: copy.id } });
-  };
-  const changeInvoiceStatus = (invoice: Invoice, value: string) => {
-    const next = applyInvoiceStatus(invoice, value as Status);
-    const saved = invoice.status === "Draft" ? saveInvoice(next) : updateIssued(next);
-    if (saved) toast.success(`Invoice ${invoice.number} status updated`);
-    else toast.error(`Invoice ${invoice.number} status could not be saved`);
   };
   return (
     <main className="page-content">
@@ -158,7 +150,7 @@ export function InvoicesPage() {
                     </Link>
                   </td>
                   <td data-label="Client"><span className="client-table-identity">{i.client?.logo && <img src={i.client.logo} alt="" />}{i.client?.company || i.client?.name || "—"}</span></td>
-                  <td data-label="Status"><Select value={invoiceStatus(i)} onValueChange={value => changeInvoiceStatus(i, value)}><SelectTrigger aria-label={`Change status for invoice ${i.number}`} className={`invoice-status-select status status-${invoiceStatus(i).replaceAll(" ", "-").toLowerCase()}`}><SelectValue /></SelectTrigger><SelectContent>{availableInvoiceStatuses(i).map(status => <SelectItem value={status} key={status}>{status}</SelectItem>)}</SelectContent></Select></td>
+                  <td data-label="Status"><InvoiceStatusSelect invoice={i} /></td>
                   <td className="amount-cell" data-label="Amount">{formatMoney(calculate(i).total, i.currency)}</td>
                   <td data-label="Actions"><div className="row-actions"><RecordActionsMenu label={`invoice ${i.number}`} actions={[
                     { label: "Edit", icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } }); } },

@@ -241,8 +241,8 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 @media(max-width:680px) { .tax-quarter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.tax-quarter:nth-child(2) { border-right:0; }.tax-quarter:nth-child(-n+2) { border-bottom:1px solid var(--border); }.tax-summary { padding:14px; }.tax-separate-label { display:none; } }
 .record-actions-trigger { width:30px; height:30px; flex:0 0 30px; color:var(--muted-foreground); }.record-actions-trigger:hover,.record-actions-trigger[data-state=open] { color:var(--foreground); background:var(--muted); }.record-actions-menu { min-width:164px; padding:5px; }.record-actions-menu [role=menuitem] { min-height:34px; font-size:11px; }.record-action-destructive { color:var(--destructive); }.record-action-destructive:focus { color:var(--destructive)!important; }
 .template-card-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }.template-card-heading h2 { min-width:0; }.template-card-heading .record-actions-trigger { margin:-6px -8px -6px 0; }
-.recent-invoice-link { display:flex; align-items:center; flex:1; min-width:0; gap:12px; color:inherit; }.recent-invoice-link > strong { min-width:85px; text-align:right; font-weight:500; }.recent-invoice-link > .status { flex:0 0 auto; }.recent-invoice .record-actions-trigger { margin-left:2px; }
-.studio-start-invoice-row { display:flex; align-items:center; width:100%; border-bottom:1px solid var(--border); }.studio-start .studio-start-invoice-open { display:flex; justify-content:space-between; flex:1; min-width:0; height:auto; padding:13px 10px; text-align:left; background:transparent; }.studio-start-invoice-open > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.studio-start-invoice-open > span:last-child { color:var(--muted-foreground); font-size:10px; }.studio-start-invoice-row .record-actions-trigger { margin-right:7px; }
+.recent-invoice-link { display:flex; align-items:center; flex:1; min-width:0; gap:12px; color:inherit; }.recent-invoice-open { display:flex; align-items:center; flex:1; min-width:0; gap:12px; color:inherit; }.recent-invoice-amount { flex:0 0 85px; text-align:right; font-weight:500; }.recent-invoice .record-actions-trigger { margin-left:2px; }
+.studio-start-invoice-row { display:flex; align-items:center; width:100%; border-bottom:1px solid var(--border); }.studio-start .studio-start-invoice-open { display:flex; justify-content:space-between; flex:1; min-width:0; height:auto; padding:13px 10px; text-align:left; background:transparent; }.studio-start-invoice-open > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.studio-start-invoice-open > span:nth-child(2) { color:var(--muted-foreground); font-size:10px; }.studio-start-invoice-row .record-actions-trigger { margin-right:7px; }
 .document-business { padding-top:14px; box-sizing:border-box; height:100%; min-height:inherit; }
 .document-business > .document-section-heading { margin-bottom:2px; }
 .document-issuer-tools { min-height:23px; }
@@ -613,9 +613,6 @@ body { background:var(--canvas); }
 .record-no-results { display:flex; min-height:180px; flex-direction:column; align-items:center; justify-content:center; gap:9px; padding:30px 15px; border-bottom:1px solid var(--border); text-align:center; }
 .record-no-results strong { font-size:14px; font-weight:550; }
 .record-no-results > span { color:var(--muted-foreground); font-size:11px; }
-.invoices-data-table .invoice-status-select { display:inline-flex; width:auto; min-width:0; height:26px; gap:5px; padding:0 7px; border:1px solid transparent; border-radius:99px; box-shadow:none; font-size:9px; line-height:1; }
-.invoices-data-table .invoice-status-select > svg { width:12px; height:12px; opacity:.55; }
-.invoices-data-table .invoice-status-select:focus-visible { outline:2px solid var(--selection); outline-offset:2px; }
 .invoice-selection-actions { display:grid; justify-items:start; gap:4px; }
 .invoice-selection-actions > span { color:var(--muted-foreground); font-size:9px; }
 .global-search-trigger { height:34px; gap:8px; padding:0 9px; font-size:10px; }
@@ -757,6 +754,16 @@ body { background:var(--canvas); }
   border-color:#000!important;
 }
 .invoice-paper .document-divider { background-color:#000!important; color:#000!important; }
+
+/* Keep the shared quick status control consistent wherever an invoice is listed. */
+.invoice-status-control { display:inline-flex; min-width:0; max-width:100%; flex:0 0 auto; }
+.invoice-status-select { display:inline-flex; width:auto; min-width:0; height:26px; gap:5px; padding:0 7px; border:1px solid transparent; border-radius:99px; box-shadow:none; font-size:9px; line-height:1; }
+.invoice-status-select > svg { width:12px; height:12px; opacity:.55; }
+.invoice-status-select:focus-visible { outline:2px solid var(--selection); outline-offset:2px; }
+.recent-invoice-link .invoice-status-control { margin-left:auto; }
+.studio-start-invoice-row > .invoice-status-control { margin:0 8px; }
+.global-search-invoice-row { display:flex; align-items:center; gap:8px; padding-right:8px; }
+.global-search-invoice-row > [cmdk-item] { flex:1; min-width:0; }
 
 /* Keep the desktop sidebar collapse compact and let its contents follow the width change. */
 @media(min-width:901px) {

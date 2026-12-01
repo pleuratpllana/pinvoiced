@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, normalizeIssuerLogoPosition, type Client, type Business, type PaymentMethod, today, dueDate } from './model';
+import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, normalizeIssuerLogoPosition, type Client, type Business, type PaymentMethod, type Status, applyInvoiceStatus, today, dueDate } from './model';
 
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -62,6 +62,27 @@ function compareVersions(a?: StudioData['syncVersion'], b?: StudioData['syncVers
   const right = b ?? { counter: 0, writer: '' };
   return left.counter - right.counter || left.writer.localeCompare(right.writer);
 }
+function preserveIssuedInvoice(original: Invoice, invoice: Invoice): Invoice {
+  const now = new Date().toISOString();
+  const comparable = (value: Invoice) => {
+    const { updatedAt: _updatedAt, revisions: _revisions, ...snapshot } = value;
+    return JSON.stringify(snapshot);
+  };
+  const changed = comparable(original) !== comparable(invoice);
+  return {
+    ...invoice,
+    id: original.id,
+    issuedAt: original.issuedAt,
+    createdAt: original.createdAt,
+    status: invoice.status === 'Draft' ? original.status : invoice.status,
+    ...(changed || original.revisions
+      ? { revisions: changed
+          ? [...(original.revisions ?? []), { recordedAt: now, snapshot: JSON.stringify(original) }]
+          : original.revisions! }
+      : {}),
+    updatedAt: now,
+  };
+}
 const writerId = () => globalThis.crypto?.randomUUID?.() ?? `tab-${Date.now()}-${Math.random()}`;
 interface Store {
   data: StudioData; ready: boolean; storageError: string;
@@ -73,6 +94,7 @@ interface Store {
   newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice; duplicateInvoice: (id: string) => Invoice | null; saveInvoice: (invoice: Invoice) => boolean;
   deleteInvoice: (id: string) => boolean; deleteInvoices: (ids: string[]) => boolean;
   updateIssued: (invoice: Invoice) => boolean;
+  updateInvoiceStatus: (id: string, status: Status) => boolean;
   saveClient: (client: Client) => boolean; deleteClient: (id: string) => boolean;
   saveBusiness: (business: Business) => boolean;
   saveTaxPayment: (payment: Omit<TaxPaymentRecord, 'updatedAt'>) => boolean;
@@ -352,31 +374,27 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const invoice = createInvoice(data, original, original.paymentMethod);
       return persist({ ...data, business: { ...data.business, nextNumber: data.business.nextNumber + 1 }, invoices: [invoice, ...data.invoices] }) ? invoice : null;
     },
-    saveInvoice(invoice) { const previous = data.invoices.find(i => i.id === invoice.id); const next = previous?.status === 'Draft' ? updateDraft(previous, invoice) : { ...invoice, id: previous?.id ?? invoice.id, updatedAt: new Date().toISOString() }; return persist({ ...data, invoices: [next, ...data.invoices.filter(i => i.id !== invoice.id)] }); },
+    saveInvoice(invoice) { const current = latestData.current; const previous = current.invoices.find(i => i.id === invoice.id); const next = previous?.status === 'Draft' ? updateDraft(previous, invoice) : { ...invoice, id: previous?.id ?? invoice.id, updatedAt: new Date().toISOString() }; return persist({ ...current, invoices: [next, ...current.invoices.filter(i => i.id !== invoice.id)] }); },
     deleteInvoice(id) { return persist({ ...data, invoices: data.invoices.filter(invoice => invoice.id !== id) }); },
     deleteInvoices(ids) { const removed = new Set(ids); return persist({ ...data, invoices: data.invoices.filter(invoice => !removed.has(invoice.id)) }); },
     updateIssued(invoice) {
-      const original = data.invoices.find(i => i.id === invoice.id); if (!original || original.status === 'Draft') return false;
-      const now = new Date().toISOString();
-      const comparable = (value: Invoice) => {
-        const { updatedAt: _updatedAt, revisions: _revisions, ...snapshot } = value;
-        return JSON.stringify(snapshot);
-      };
-      const changed = comparable(original) !== comparable(invoice);
-      const next: Invoice = {
-        ...invoice,
-        id: original.id,
-        issuedAt: original.issuedAt,
-        createdAt: original.createdAt,
-        status: invoice.status === 'Draft' ? original.status : invoice.status,
-        ...(changed || original.revisions
-          ? { revisions: changed
-              ? [...(original.revisions ?? []), { recordedAt: now, snapshot: JSON.stringify(original) }]
-              : original.revisions! }
-          : {}),
-        updatedAt: now,
-      };
-      return persist({ ...data, invoices: data.invoices.map(i => i.id === invoice.id ? next : i) });
+      const current = latestData.current;
+      const original = current.invoices.find(i => i.id === invoice.id); if (!original || original.status === 'Draft') return false;
+      const next = preserveIssuedInvoice(original, invoice);
+      return persist({ ...current, invoices: current.invoices.map(i => i.id === invoice.id ? next : i) });
+    },
+    updateInvoiceStatus(id, status) {
+      const current = latestData.current;
+      const original = current.invoices.find(invoice => invoice.id === id);
+      if (!original) return false;
+      const changed = applyInvoiceStatus(original, status);
+      if (original.status === 'Draft') {
+        const next = updateDraft(original, changed);
+        return persist({ ...current, invoices: current.invoices.map(invoice => invoice.id === id ? next : invoice) });
+      }
+      if (changed.status === 'Draft') return false;
+      const next = preserveIssuedInvoice(original, changed);
+      return persist({ ...current, invoices: current.invoices.map(invoice => invoice.id === id ? next : invoice) });
     },
     saveClient(client) { return persist({ ...data, clients: [...data.clients.filter(c => c.id !== client.id), { ...client, logo: client.logo ?? "" }] }); },
     deleteClient(id) { return persist({ ...data, clients: data.clients.filter(c => c.id !== id) }); },

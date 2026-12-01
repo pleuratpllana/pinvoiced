@@ -9,6 +9,7 @@ import { PaymentMethodDialog } from "./payment-method-dialog";
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
 import { CreateInvoiceButton } from "./create-invoice-button";
 import { RecordActionsMenu } from "./record-actions-menu";
+import { InvoiceStatusSelect } from "./invoice-status-select";
 import { ElementContent, elementStyle, InvoiceDocument, invoicePdfFilename, pageItems, PAGE_HEIGHT, PAGE_WIDTH } from "./document";
 import { typographyTargetsFor } from "@/lib/invoice/typography";
 import { ChoiceField, Field, NumberField } from "./fields";
@@ -185,8 +186,8 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
               <div className="studio-start-invoice-row" key={i.id}>
                 <Button variant="ghost" className="studio-start-invoice-open" onClick={() => void navigate({ to: "/studio", search: { invoice: i.id } })}>
                   <span>{i.number} · {i.client?.name || "No client"}</span>
-                  <span>{invoiceStatus(i)}</span>
                 </Button>
+                <InvoiceStatusSelect invoice={i} />
                 <RecordActionsMenu label={`invoice ${i.number}`} actions={[
                   { label: "Edit", icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } }); } },
                   { label: "Duplicate", icon: <Copy size={15} />, onSelect: () => duplicate(i.id) },
