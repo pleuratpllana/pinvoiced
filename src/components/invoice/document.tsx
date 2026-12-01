@@ -13,13 +13,7 @@ import {
   type PaymentSummaryField,
 } from "@/lib/invoice/model";
 import { InlineField } from "./inline-field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 export const PAGE_WIDTH = 794;
 export const PAGE_HEIGHT = 1123;
@@ -113,158 +107,54 @@ export function ElementContent({
       onCommit={(next) => onFieldChange?.(path, next)}
     />
   );
-  const reorderFields = <T extends string>(fields: T[], index: number, shift: -1 | 1) => {
+  const reorderFields = <T extends string,>(fields: T[], index: number, shift: -1 | 1) => {
     const next = [...fields];
     const other = index + shift;
     [next[index], next[other]] = [next[other]!, next[index]!];
     return next;
   };
-  const fieldActions = <T extends string>(
-    fields: T[],
-    key: T,
-    index: number,
-    change: (fields: T[]) => void,
-  ) =>
-    editable ? (
-      <span className="invoice-field-actions no-print">
-        <button
-          type="button"
-          aria-label={`Move ${key} field up`}
-          title="Move up"
-          disabled={index === 0}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={() => change(reorderFields(fields, index, -1))}
-        >
-          <ChevronUp size={11} />
-        </button>
-        <button
-          type="button"
-          aria-label={`Move ${key} field down`}
-          title="Move down"
-          disabled={index === fields.length - 1}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={() => change(reorderFields(fields, index, 1))}
-        >
-          <ChevronDown size={11} />
-        </button>
-        <button
-          type="button"
-          aria-label={`Remove ${key} field`}
-          title="Remove field"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={() => change(fields.filter((item) => item !== key))}
-        >
-          <X size={11} />
-        </button>
-      </span>
-    ) : null;
-  const addFieldSelect = <T extends string>(
-    label: string,
-    fields: T[],
-    choices: { key: T; label: string }[],
-    change: (fields: T[]) => void,
-  ) =>
-    editable && (
-      <Select
-        value=""
-        onValueChange={(value) => {
-          if (fields.includes(value as T)) return;
-          change([...fields, value as T]);
-        }}
-      >
-        <SelectTrigger aria-label={`Add ${label} field`} className="invoice-add-field">
-          <SelectValue placeholder="Add field" />
-        </SelectTrigger>
-        <SelectContent>
-          {choices
-            .filter((choice) => !fields.includes(choice.key))
-            .map((choice) => (
-              <SelectItem key={choice.key} value={choice.key}>
-                {choice.label}
-              </SelectItem>
-            ))}
-        </SelectContent>
-      </Select>
-    );
+  const fieldActions = <T extends string,>(fields: T[], key: T, index: number, change: (fields: T[]) => void) => editable ? (
+    <span className="invoice-field-actions no-print">
+      <button type="button" aria-label={`Move ${key} field up`} title="Move up" disabled={index === 0} onPointerDown={event => event.stopPropagation()} onClick={() => change(reorderFields(fields, index, -1))}><ChevronUp size={11} /></button>
+      <button type="button" aria-label={`Move ${key} field down`} title="Move down" disabled={index === fields.length - 1} onPointerDown={event => event.stopPropagation()} onClick={() => change(reorderFields(fields, index, 1))}><ChevronDown size={11} /></button>
+      <button type="button" aria-label={`Remove ${key} field`} title="Remove field" onPointerDown={event => event.stopPropagation()} onClick={() => change(fields.filter(item => item !== key))}><X size={11} /></button>
+    </span>
+  ) : null;
+  const addFieldSelect = <T extends string,>(label: string, fields: T[], choices: { key: T; label: string }[], change: (fields: T[]) => void) => editable && (
+    <Select value="" onValueChange={value => { if (fields.includes(value as T)) return; change([...fields, value as T]); }}>
+      <SelectTrigger aria-label={`Add ${label} field`} className="invoice-add-field"><SelectValue placeholder="Add field" /></SelectTrigger>
+      <SelectContent>{choices.filter(choice => !fields.includes(choice.key)).map(choice => <SelectItem key={choice.key} value={choice.key}>{choice.label}</SelectItem>)}</SelectContent>
+    </Select>
+  );
   switch (el.kind) {
     case "business": {
       const fields = invoice.issuerFields ?? DEFAULT_ISSUER_FIELDS;
-      const displayFields: IssuerField[] = fields.includes("logo")
-        ? ["logo", ...fields.filter((key) => key !== "logo")]
-        : fields;
-      const definitions: Record<
-        IssuerField,
-        { label: string; value: string; type: "text" | "email" | "url" | "tel" | "multiline" }
-      > = {
+      const displayFields: IssuerField[] = fields.includes("logo") ? ["logo", ...fields.filter((key) => key !== "logo")] : fields;
+      const definitions: Record<IssuerField, { label: string; value: string; type: "text" | "email" | "url" | "tel" | "multiline" }> = {
         logo: { label: "Company logo", value: b.logo, type: "url" },
         name: { label: "Company name", value: b.name, type: "text" },
         website: { label: "Website URL", value: b.website, type: "url" },
         email: { label: "Email address", value: b.email, type: "email" },
         phone: { label: "Phone number", value: b.phone, type: "tel" },
         address: { label: "Business address", value: b.address, type: "multiline" },
-        registrationNumber: {
-          label: "ARBK business number (FBN)",
-          value: b.registrationNumber,
-          type: "text",
-        },
+        registrationNumber: { label: "ARBK business number (FBN)", value: b.registrationNumber, type: "text" },
         fiscalNumber: { label: "Fiscal number", value: b.fiscalNumber, type: "text" },
         vatNumber: { label: "VAT number", value: b.vatNumber, type: "text" },
       };
-      const compactLabels: Partial<Record<IssuerField, string>> = {
-        website: "W",
-        email: "E",
-        phone: "P",
-        address: "A",
-        registrationNumber: "FBN",
-        fiscalNumber: "Fiscal",
-        vatNumber: "VAT",
-      };
+      const compactLabels: Partial<Record<IssuerField, string>> = { website: "W", email: "E", phone: "P", address: "A", registrationNumber: "FBN", fiscalNumber: "Fiscal", vatNumber: "VAT" };
       return (
         <div className="document-business">
-          {editable && (
-            <div className="document-section-heading document-issuer-tools">
-              {addFieldSelect(
-                "issuer",
-                fields,
-                [
-                  { key: "logo", label: "Company logo" },
-                  ...Object.entries(definitions).map(([key, value]) => ({
-                    key: key as IssuerField,
-                    label: value.label,
-                  })),
-                ],
-                onIssuerFieldsChange ?? (() => {}),
-              )}
-            </div>
-          )}
+          {editable && <div className="document-section-heading document-issuer-tools">{addFieldSelect("issuer", fields, [{ key: "logo", label: "Company logo" }, ...Object.entries(definitions).map(([key, value]) => ({ key: key as IssuerField, label: value.label }))], onIssuerFieldsChange ?? (() => {}))}</div>}
           <div className="document-business-fields">
             {displayFields.map((key) => {
               const index = fields.indexOf(key);
-              if (key === "logo")
-                return (
-                  <div className="invoice-logo-slot" key={key} aria-label="Company logo">
-                    {fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}
-                  </div>
-                );
+              if (key === "logo") return <div className="invoice-logo-slot" key={key} aria-label="Company logo">{fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}</div>;
               const definition = definitions[key];
-              return (
-                <div
-                  className={`invoice-data-row ${key === "name" ? "issuer-company-name" : ""}`}
-                  key={key}
-                >
-                  <span>{compactLabels[key] ?? (key === "name" ? "" : definition.label)}</span>
-                  <div className="invoice-data-value">
-                    {field(
-                      `business.${key}`,
-                      definition.label,
-                      definition.value,
-                      definition.type,
-                      definition.label,
-                    )}
-                  </div>
-                  {fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}
-                </div>
-              );
+              return <div className={`invoice-data-row ${key === "name" ? "issuer-company-name" : ""}`} key={key}>
+                <span>{compactLabels[key] ?? (key === "name" ? "" : definition.label)}</span>
+                <div className="invoice-data-value">{field(`business.${key}`, definition.label, definition.value, definition.type, definition.label)}</div>
+                {fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}
+              </div>;
             })}
           </div>
         </div>
@@ -310,15 +200,7 @@ export function ElementContent({
       );
     case "client": {
       const fields = invoice.recipientFields ?? DEFAULT_RECIPIENT_FIELDS;
-      const definitions: Record<
-        RecipientField,
-        {
-          label: string;
-          value: string;
-          type: "text" | "email" | "url" | "tel" | "multiline";
-          options?: { value: string; label: string }[];
-        }
-      > = {
+      const definitions: Record<RecipientField, { label: string; value: string; type: "text" | "email" | "url" | "tel" | "multiline"; options?: { value: string; label: string }[] }> = {
         company: { label: "Company name", value: c?.company || c?.name || "", type: "text" },
         website: { label: "Website URL", value: c?.website ?? "", type: "url" },
         email: { label: "Email address", value: c?.email ?? "", type: "email" },
@@ -326,46 +208,20 @@ export function ElementContent({
         address: { label: "Address", value: c?.address ?? "", type: "multiline" },
         name: { label: "Contact name", value: c?.name ?? "", type: "text" },
         country: { label: "Country", value: c?.country ?? "", type: "text" },
-        type: {
-          label: "Client type",
-          value: c?.type ?? "Business",
-          type: "text",
-          options: [
-            { value: "Business", label: "Business" },
-            { value: "Individual", label: "Individual" },
-          ],
-        },
+        type: { label: "Client type", value: c?.type ?? "Business", type: "text", options: [{ value: "Business", label: "Business" }, { value: "Individual", label: "Individual" }] },
         taxId: { label: "Tax ID", value: c?.taxId ?? "", type: "text" },
       };
-      const choices = Object.entries(definitions).map(([key, value]) => ({
-        key: key as RecipientField,
-        label: value.label,
-      }));
+      const choices = Object.entries(definitions).map(([key, value]) => ({ key: key as RecipientField, label: value.label }));
       return (
         <div className="document-client">
-          <div className="document-section-heading">
-            <h2>To</h2>
-            {addFieldSelect("recipient", fields, choices, onRecipientFieldsChange ?? (() => {}))}
-          </div>
+          <div className="document-section-heading"><h2>To</h2>{addFieldSelect("recipient", fields, choices, onRecipientFieldsChange ?? (() => {}))}</div>
           {fields.map((key, index) => {
             const definition = definitions[key];
-            return (
-              <div className="invoice-data-row" key={key}>
-                <span>{definition.label}</span>
-                <div className="invoice-data-value">
-                  {field(
-                    `client.${key}`,
-                    definition.label,
-                    definition.value,
-                    definition.type,
-                    definition.label,
-                    undefined,
-                    definition.options,
-                  )}
-                </div>
-                {fieldActions(fields, key, index, onRecipientFieldsChange ?? (() => {}))}
-              </div>
-            );
+            return <div className="invoice-data-row" key={key}>
+              <span>{definition.label}</span>
+              <div className="invoice-data-value">{field(`client.${key}`, definition.label, definition.value, definition.type, definition.label, undefined, definition.options)}</div>
+              {fieldActions(fields, key, index, onRecipientFieldsChange ?? (() => {}))}
+            </div>;
           })}
         </div>
       );
@@ -404,19 +260,17 @@ export function ElementContent({
                       )}
                     </small>
                   )}
-                  {(editable || i.quantity !== 1) && (
-                    <small>
-                      {field(`item.${i.id}.quantity`, "Quantity", String(i.quantity), "number")} ×{" "}
-                      {field(
-                        `item.${i.id}.price`,
-                        "Unit price",
-                        String(i.price),
-                        "number",
-                        "Unit price",
-                        formatMoney(i.price, invoice.currency),
-                      )}
-                    </small>
-                  )}
+                  {(editable || i.quantity !== 1) && <small>
+                    {field(`item.${i.id}.quantity`, "Quantity", String(i.quantity), "number")} ×{" "}
+                    {field(
+                      `item.${i.id}.price`,
+                      "Unit price",
+                      String(i.price),
+                      "number",
+                      "Unit price",
+                      formatMoney(i.price, invoice.currency),
+                    )}
+                  </small>}
                 </td>
                 <td>{formatMoney(i.price * i.quantity, invoice.currency)}</td>
               </tr>
@@ -424,80 +278,22 @@ export function ElementContent({
           </tbody>
         </table>
       );
-    case "totals": {
+    case "totals":
+      {
       const summaryFields = invoice.paymentSummaryFields ?? ["subtotal", "taxes", "total"];
-      const summaryLabels: Record<PaymentSummaryField, string> = {
-        subtotal: "Subtotal",
-        discount: "Discount",
-        net: "Net amount",
-        taxes: "Taxes",
-        total: "Total due",
-        amountPaid: "Amount paid",
-        balanceDue: "Balance due",
-      };
-      const summaryValues: Record<PaymentSummaryField, string> = {
-        subtotal: formatMoney(total.subtotal, invoice.currency),
-        discount: `−${formatMoney(total.discount, invoice.currency)}`,
-        net: formatMoney(total.net, invoice.currency),
-        taxes: formatMoney(total.vat, invoice.currency),
-        total: formatMoney(total.total, invoice.currency),
-        amountPaid: formatMoney(total.paid, invoice.currency),
-        balanceDue: formatMoney(total.balance, invoice.currency),
-      };
-      const summaryChoices = (Object.entries(summaryLabels) as [PaymentSummaryField, string][]).map(
-        ([key, label]) => ({ key, label }),
-      );
+      const summaryLabels: Record<PaymentSummaryField, string> = { subtotal: "Subtotal", discount: "Discount", net: "Net amount", taxes: "Taxes", total: "Total due", amountPaid: "Amount paid", balanceDue: "Balance due" };
+      const summaryValues: Record<PaymentSummaryField, string> = { subtotal: formatMoney(total.subtotal, invoice.currency), discount: `−${formatMoney(total.discount, invoice.currency)}`, net: formatMoney(total.net, invoice.currency), taxes: formatMoney(total.vat, invoice.currency), total: formatMoney(total.total, invoice.currency), amountPaid: formatMoney(total.paid, invoice.currency), balanceDue: formatMoney(total.balance, invoice.currency) };
+      const summaryChoices = (Object.entries(summaryLabels) as [PaymentSummaryField, string][]).map(([key, label]) => ({ key, label }));
       return page !== pages - 1 || (!summaryFields.length && !editable) ? null : (
         <div className="document-totals">
-          <div className="document-summary-heading">
-            <h3>Payment summary</h3>
-            {editable &&
-              addFieldSelect(
-                "payment summary",
-                summaryFields,
-                summaryChoices,
-                onPaymentSummaryFieldsChange ?? (() => {}),
-              )}
-          </div>
+          <div className="document-summary-heading"><h3>Payment summary</h3>{editable && addFieldSelect("payment summary", summaryFields, summaryChoices, onPaymentSummaryFieldsChange ?? (() => {}))}</div>
           {summaryFields.map((key, index) => {
-            const label =
-              key === "taxes"
-                ? !b.vatRegistered
-                  ? "VAT 0%"
-                  : total.rate > 0
-                    ? `VAT ${total.rate}%`
-                    : "Taxes"
-                : summaryLabels[key];
-            return (
-              <div
-                className={
-                  key === "total" || key === "balanceDue"
-                    ? "document-grand-total"
-                    : "document-summary-row"
-                }
-                key={key}
-              >
-                <span>{label}</span>
-                <span>
-                  {key === "discount"
-                    ? field(
-                        "invoice.discount",
-                        "Discount percent",
-                        String(invoice.discount),
-                        "number",
-                        "0%",
-                        summaryValues.discount,
-                      )
-                    : summaryValues[key]}
-                </span>
-                {fieldActions(
-                  summaryFields,
-                  key,
-                  index,
-                  onPaymentSummaryFieldsChange ?? (() => {}),
-                )}
-              </div>
-            );
+            const label = key === "taxes" ? !b.vatRegistered ? "VAT 0%" : total.rate > 0 ? `VAT ${total.rate}%` : "Taxes" : summaryLabels[key];
+            return <div className={key === "total" || key === "balanceDue" ? "document-grand-total" : "document-summary-row"} key={key}>
+              <span>{label}</span>
+              <span>{key === "discount" ? field("invoice.discount", "Discount percent", String(invoice.discount), "number", "0%", summaryValues.discount) : summaryValues[key]}</span>
+              {fieldActions(summaryFields, key, index, onPaymentSummaryFieldsChange ?? (() => {}))}
+            </div>;
           })}
           {b.vatNumber && (
             <p>
@@ -517,59 +313,39 @@ export function ElementContent({
               )}
             </p>
           )}
-          {!b.vatRegistered && (
-            <p className="document-vat-note">Business not registered for VAT.</p>
-          )}
+          {!b.vatRegistered && <p className="document-vat-note">Business not registered for VAT.</p>}
         </div>
       );
-    }
+      }
     case "bank": {
-      const hasPaymentProfile =
-        invoice.paymentMethod === "payoneer"
-          ? Boolean(b.payoneerEmail || b.payoneerCustomerId)
-          : Boolean(b.bankName || b.iban || b.swift);
+      const hasPaymentProfile = invoice.paymentMethod === "payoneer"
+        ? Boolean(b.payoneerEmail || b.payoneerCustomerId)
+        : Boolean(b.bankName || b.iban || b.swift);
       if (!editable && !hasPaymentProfile) return null;
       return (
         <div className="document-bank">
           <h3>{invoice.paymentMethod === "payoneer" ? "Payoneer" : "Bank Details"}</h3>
-          {invoice.paymentMethod === "payoneer"
-            ? (
-                [
-                  ["Payoneer email", "payoneerEmail"],
-                  ["Customer ID", "payoneerCustomerId"],
-                ] as const
-              ).map(([label, key]) => {
-                const value = b[key];
-                return value || editable ? (
-                  <div key={key}>
-                    <span>{label}</span>
-                    <strong>
-                      {field(
-                        `business.${key}`,
-                        label,
-                        value,
-                        key === "payoneerEmail" ? "email" : "text",
-                        label,
-                      )}
-                    </strong>
-                  </div>
-                ) : null;
-              })
-            : (
-                [
-                  ["Bank", "bankName"],
-                  ["IBAN", "iban"],
-                  ["SWIFT / BIC", "swift"],
-                ] as const
-              ).map(([label, key]) => {
-                const value = b[key];
-                return value || editable ? (
-                  <div key={key}>
-                    <span>{label}</span>
-                    <strong>{field(`business.${key}`, label, value, "text", label)}</strong>
-                  </div>
-                ) : null;
-              })}
+          {invoice.paymentMethod === "payoneer" ? ([
+            ["Payoneer email", "payoneerEmail"],
+            ["Customer ID", "payoneerCustomerId"],
+          ] as const).map(([label, key]) => {
+            const value = b[key];
+            return value || editable ? <div key={key}><span>{label}</span><strong>{field(`business.${key}`, label, value, key === "payoneerEmail" ? "email" : "text", label)}</strong></div> : null;
+          }) : (
+            [
+              ["Bank", "bankName"],
+              ["IBAN", "iban"],
+              ["SWIFT / BIC", "swift"],
+            ] as const
+          ).map(([label, key]) => {
+            const value = b[key];
+            return value || editable ? (
+              <div key={key}>
+                <span>{label}</span>
+                <strong>{field(`business.${key}`, label, value, "text", label)}</strong>
+              </div>
+            ) : null;
+          })}
         </div>
       );
     }
@@ -577,92 +353,11 @@ export function ElementContent({
       if (!editable && !invoice.terms?.length && !invoice.notes) return null;
       return (
         <div className="document-terms">
-          <div className="document-terms-heading">
-            <h3>Terms & Conditions</h3>
-            {editable && (
-              <button
-                type="button"
-                className="invoice-term-add no-print"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={() =>
-                  onTermsChange?.([...(invoice.terms ?? []), { id: crypto.randomUUID(), text: "" }])
-                }
-              >
-                Add term
-              </button>
-            )}
-          </div>
-          {invoice.notes && (
-            <p className="document-invoice-note">
-              {field("invoice.notes", "Invoice note", invoice.notes, "multiline", "Invoice note")}
-            </p>
-          )}
-          {invoice.taxBasis && (
-            <p className="document-invoice-note">
-              {field("invoice.taxBasis", "Tax basis", invoice.taxBasis, "multiline", "Tax basis")}
-            </p>
-          )}
+          <div className="document-terms-heading"><h3>Terms & Conditions</h3>{editable && <button type="button" className="invoice-term-add no-print" onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...(invoice.terms ?? []), { id: crypto.randomUUID(), text: "" }])}>Add term</button>}</div>
+          {invoice.notes && <p className="document-invoice-note">{field("invoice.notes", "Invoice note", invoice.notes, "multiline", "Invoice note")}</p>}
+          {invoice.taxBasis && <p className="document-invoice-note">{field("invoice.taxBasis", "Tax basis", invoice.taxBasis, "multiline", "Tax basis")}</p>}
           <ol className="invoice-terms-list">
-            {(invoice.terms ?? []).map((term, index) => (
-              <li key={term.id}>
-                <span className="invoice-term-number" />
-                <div>
-                  {field(
-                    `invoiceTerm.${term.id}.text`,
-                    `Term ${index + 1}`,
-                    term.text,
-                    "multiline",
-                    "Click to add a term",
-                  )}
-                </div>
-                {editable && (
-                  <span className="invoice-field-actions invoice-term-actions no-print">
-                    <button
-                      type="button"
-                      aria-label={`Move term ${index + 1} up`}
-                      disabled={index === 0}
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={() =>
-                        onTermsChange?.([
-                          ...invoice.terms.slice(0, index - 1),
-                          invoice.terms[index]!,
-                          invoice.terms[index - 1]!,
-                          ...invoice.terms.slice(index + 1),
-                        ])
-                      }
-                    >
-                      <ChevronUp size={11} />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Move term ${index + 1} down`}
-                      disabled={index === invoice.terms.length - 1}
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={() =>
-                        onTermsChange?.([
-                          ...invoice.terms.slice(0, index),
-                          invoice.terms[index + 1]!,
-                          invoice.terms[index]!,
-                          ...invoice.terms.slice(index + 2),
-                        ])
-                      }
-                    >
-                      <ChevronDown size={11} />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Remove term ${index + 1}`}
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={() =>
-                        onTermsChange?.(invoice.terms.filter((item) => item.id !== term.id))
-                      }
-                    >
-                      <X size={11} />
-                    </button>
-                  </span>
-                )}
-              </li>
-            ))}
+            {(invoice.terms ?? []).map((term, index) => <li key={term.id}><span className="invoice-term-number" /><div>{field(`invoiceTerm.${term.id}.text`, `Term ${index + 1}`, term.text, "multiline", "Click to add a term")}</div>{editable && <span className="invoice-field-actions invoice-term-actions no-print"><button type="button" aria-label={`Move term ${index + 1} up`} disabled={index === 0} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...invoice.terms.slice(0, index - 1), invoice.terms[index]!, invoice.terms[index - 1]!, ...invoice.terms.slice(index + 1)])}><ChevronUp size={11} /></button><button type="button" aria-label={`Move term ${index + 1} down`} disabled={index === invoice.terms.length - 1} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...invoice.terms.slice(0, index), invoice.terms[index + 1]!, invoice.terms[index]!, ...invoice.terms.slice(index + 2)])}><ChevronDown size={11} /></button><button type="button" aria-label={`Remove term ${index + 1}`} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.(invoice.terms.filter(item => item.id !== term.id))}><X size={11} /></button></span>}</li>)}
           </ol>
         </div>
       );
@@ -690,22 +385,10 @@ export function ElementContent({
       return b.logo ? (
         <div className="invoice-logo-frame">
           <img src={b.logo} alt={b.name || "Company logo"} className="custom-logo" />
-          {editable && (
-            <button
-              type="button"
-              className="invoice-logo-remove no-print"
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={() => onFieldChange?.("business.logo", "")}
-            >
-              <X size={12} />
-              Remove logo from this invoice
-            </button>
-          )}
+          {editable && <button type="button" className="invoice-logo-remove no-print" onPointerDown={event => event.stopPropagation()} onClick={() => onFieldChange?.("business.logo", "")}><X size={12} />Remove logo from this invoice</button>}
         </div>
       ) : editable ? (
-        <div className="document-logo-empty">
-          {field("business.logo", "Company logo URL", "", "url", "Add logo URL")}
-        </div>
+        <div className="document-logo-empty">{field("business.logo", "Company logo URL", "", "url", "Add logo URL")}</div>
       ) : null;
     case "spacer":
       return null;
