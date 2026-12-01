@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InvoiceStudio } from "@/components/invoice/studio";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
 import { invoicePdfFilename } from "@/components/invoice/document";
+import { createInvoice, initialData } from "@/lib/invoice/model";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -79,6 +80,33 @@ describe("invoice studio autosave", () => {
     window.dispatchEvent(new Event("afterprint"));
     expect(document.title).toBe(originalTitle);
     print.mockRestore();
+  });
+
+  it("selects client library images per invoice item and restores their thumbnails after reload", async () => {
+    const data = initialData();
+    const image = { id: "image-1", name: "Product reference" };
+    const client = { id: "client-1", name: "Ari", company: "Acme", website: "", email: "ari@example.test", phone: "", address: "Pristina", country: "Kosovo", type: "Business" as const, taxId: "", currency: "EUR" as const, paymentTerms: 14, notes: "", images: [image] };
+    data.clients = [client];
+    data.imageAssets = { [image.id]: { dataUrl: "data:image/webp;base64,AA==", width: 320, height: 240 } };
+    const invoice = createInvoice(data);
+    invoice.client = { ...client, images: [] };
+    data.invoices = [invoice];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+
+    const first = render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} /></StudioProvider>);
+    const imageChoice = await screen.findByRole("checkbox", { name: "Product reference" });
+    expect(imageChoice).not.toBeChecked();
+    fireEvent.click(imageChoice);
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+      expect(saved.invoices?.[0]?.items?.[0]?.images).toEqual([image]);
+    }, { timeout: 3000 });
+    expect(screen.getAllByRole("img", { name: "Product reference" }).length).toBeGreaterThan(0);
+
+    first.unmount();
+    render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} /></StudioProvider>);
+    expect(await screen.findByRole("checkbox", { name: "Product reference" })).toBeChecked();
+    expect(screen.getAllByRole("img", { name: "Product reference" }).length).toBeGreaterThan(0);
   });
 
   it("saves an edited draft from the explicit Save Draft action", async () => {

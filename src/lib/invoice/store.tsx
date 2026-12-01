@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, normalizeIssuerLogoPosition, type Client, type Business, type PaymentMethod, today, dueDate } from './model';
+import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, normalizeIssuerLogoPosition, type Client, type ClientImageAsset, type Business, type PaymentMethod, today, dueDate } from './model';
 
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -12,22 +12,41 @@ function normalizeStudioData(saved: StudioData): StudioData {
   return {
     ...saved,
     business: migratedBusiness,
-    clients: saved.clients.map(client => ({ ...emptyClient, ...client })),
+    clients: saved.clients.map(client => ({ ...emptyClient, ...client, images: client.images ?? [] })),
+    imageAssets: saved.imageAssets ?? {},
     taxPayments: saved.taxPayments ?? [],
     invoices: saved.invoices.map(invoice => ({
       ...invoice,
+      items: invoice.items.map(item => ({ ...item, images: item.images ?? [] })),
       elements: normalizeIssuerLogoPosition(invoice.elements),
       terms: invoice.terms ?? (invoice.legalTerms ? [{ id: 'legacy-legal-term', text: invoice.legalTerms }] : []),
       paymentSummaryFields: invoice.paymentSummaryFields ?? ['subtotal', 'taxes', 'total'] as Invoice['paymentSummaryFields'],
       paymentMethod: invoice.paymentMethod ?? 'bank',
       business: { ...emptyBusiness, ...invoice.business },
-      client: invoice.client ? { ...emptyClient, ...invoice.client } : null,
+      client: invoice.client ? { ...emptyClient, ...invoice.client, images: [] } : null,
       issuerFields: invoice.issuerFields ?? [...DEFAULT_ISSUER_FIELDS],
       recipientFields: invoice.recipientFields ?? [...DEFAULT_RECIPIENT_FIELDS],
       paymentTerms: invoice.paymentTerms ?? migratedBusiness.paymentTerms,
       legalTerms: invoice.legalTerms ?? migratedBusiness.legalTerms,
     })),
   };
+}
+function pruneImageAssets(data: StudioData): Record<string, ClientImageAsset> {
+  const used = new Set<string>();
+  for (const client of data.clients) for (const image of client.images ?? []) used.add(image.id);
+  const addInvoiceImages = (invoice: Pick<Invoice, 'items'>) => {
+    for (const item of invoice.items) for (const image of item.images ?? []) used.add(image.id);
+  };
+  for (const invoice of data.invoices) {
+    addInvoiceImages(invoice);
+    for (const revision of invoice.revisions ?? []) {
+      try {
+        const snapshot = JSON.parse(revision.snapshot) as Invoice;
+        if (Array.isArray(snapshot.items)) addInvoiceImages(snapshot);
+      } catch { /* Ignore malformed legacy revision snapshots. */ }
+    }
+  }
+  return Object.fromEntries(Object.entries(data.imageAssets ?? {}).filter(([id]) => used.has(id)));
 }
 function readStoredData(raw: string | null): StudioData | null {
   if (!raw) return null;
@@ -54,7 +73,7 @@ interface Store {
   newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice; duplicateInvoice: (id: string) => Invoice | null; saveInvoice: (invoice: Invoice) => boolean;
   deleteInvoice: (id: string) => boolean; deleteInvoices: (ids: string[]) => boolean;
   updateIssued: (invoice: Invoice) => boolean;
-  saveClient: (client: Client) => boolean; deleteClient: (id: string) => boolean;
+  saveClient: (client: Client, imageAssets?: Record<string, ClientImageAsset>) => boolean; deleteClient: (id: string) => boolean;
   saveBusiness: (business: Business) => boolean;
   saveTaxPayment: (payment: Omit<TaxPaymentRecord, 'updatedAt'>) => boolean;
   deleteTemplate: (id: string) => boolean; replace: (data: StudioData) => boolean;
@@ -243,7 +262,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         counter: Math.max(data.syncVersion?.counter ?? 0, remote.syncVersion?.counter ?? 0) + 1,
         writer: writer.current,
       };
-      const candidate = { ...merged, syncVersion: revision };
+      const candidate = { ...merged, syncVersion: revision, imageAssets: pruneImageAssets(merged) };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate));
       latestData.current = candidate;
       setData(candidate);
@@ -353,7 +372,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       };
       return persist({ ...data, invoices: data.invoices.map(i => i.id === invoice.id ? next : i) });
     },
-    saveClient(client) { return persist({ ...data, clients: [...data.clients.filter(c => c.id !== client.id), client] }); },
+    saveClient(client, imageAssets = {}) { return persist({ ...data, imageAssets: { ...(data.imageAssets ?? {}), ...imageAssets }, clients: [...data.clients.filter(c => c.id !== client.id), { ...client, images: client.images ?? [] }] }); },
     deleteClient(id) { return persist({ ...data, clients: data.clients.filter(c => c.id !== id) }); },
     saveBusiness(business) { return persist({ ...data, business }); },
     saveTaxPayment(payment) {

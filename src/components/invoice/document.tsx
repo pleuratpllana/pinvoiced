@@ -8,6 +8,7 @@ import {
   type Element,
   type Invoice,
   type LineItem,
+  type ClientImageAsset,
   type IssuerField,
   type RecipientField,
   type PaymentSummaryField,
@@ -25,7 +26,7 @@ export function pageItems(items: LineItem[]): LineItem[][] {
   for (const item of items) {
     const row = Math.max(
       42,
-      26 + Math.ceil(item.description.length / 70) * 15 + Math.ceil(item.detail.length / 90) * 12,
+      26 + Math.ceil(item.description.length / 70) * 15 + Math.ceil(item.detail.length / 90) * 12 + Math.ceil((item.images?.length ?? 0) / 4) * 34,
     );
     if (height + row > 240 && page.length) {
       pages.push(page);
@@ -91,6 +92,7 @@ function elementTextStyle(el: Element, key: string): CSSProperties {
 export function ElementContent({
   element: el,
   invoice,
+  imageAssets = {},
   items = invoice.items,
   page = 0,
   pages = 1,
@@ -104,6 +106,7 @@ export function ElementContent({
 }: {
   element: Element;
   invoice: Invoice;
+  imageAssets?: Record<string, ClientImageAsset>;
   items?: LineItem[];
   page?: number;
   pages?: number;
@@ -304,6 +307,12 @@ export function ElementContent({
                       formatMoney(i.price, invoice.currency),
                     )}</span>
                   </small>
+                  {(i.images ?? []).length > 0 && <div className="invoice-item-images" aria-label="Selected client images">
+                    {(i.images ?? []).map(image => {
+                      const asset = imageAssets[image.id];
+                      return asset ? <img key={image.id} src={asset.dataUrl} alt={image.name} title={image.name} width={36} height={36} /> : null;
+                    })}
+                  </div>}
                 </td>
                 <td><div data-typography-key={`item.${i.id}.total`} style={{ ...elementTextStyle(el, `item.${i.id}.total`), width: "100%" }}>{formatMoney(i.price * i.quantity, invoice.currency)}</div></td>
               </tr>
@@ -426,9 +435,11 @@ export function ElementContent({
 }
 export function InvoiceDocument({
   invoice,
+  imageAssets = {},
   className = "",
 }: {
   invoice: Invoice;
+  imageAssets?: Record<string, ClientImageAsset>;
   className?: string;
 }) {
   const pages = pageItems(invoice.items);
@@ -453,6 +464,7 @@ export function InvoiceDocument({
                 <ElementContent
                   element={el}
                   invoice={invoice}
+                  imageAssets={imageAssets}
                   items={items}
                   page={p}
                   pages={pages.length}

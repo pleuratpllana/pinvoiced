@@ -230,6 +230,7 @@ export function TemplatesPage() {
                       elements: t.elements,
                       paper: t.paper,
                     }}
+                    imageAssets={data.imageAssets}
                   />
                 </div>
               </div>
