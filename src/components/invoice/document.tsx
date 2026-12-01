@@ -296,17 +296,27 @@ export function ElementContent({
                       )}
                     </small>
                   )}
-                  <small>
-                    <span data-typography-key={`item.${i.id}.quantity`} style={{ ...serviceTextStyle(el, `item.${i.id}.quantity`), display: "inline-block", width: "46%" }}>{field(`item.${i.id}.quantity`, "Quantity", String(i.quantity), "number")}</span> ×{" "}
-                    <span data-typography-key={`item.${i.id}.price`} style={{ ...serviceTextStyle(el, `item.${i.id}.price`), display: "inline-block", width: "46%" }}>{field(
-                      `item.${i.id}.price`,
-                      "Unit price",
-                      String(i.price),
-                      "number",
-                      "Unit price",
-                      formatMoney(i.price, invoice.currency),
-                    )}</span>
-                  </small>
+                  <div className="document-service-pricing">
+                    <div className="document-service-pricing-field">
+                      <span className="document-service-pricing-label">Quantity</span>
+                      <span className="document-service-pricing-value">
+                        <span data-typography-key={`item.${i.id}.quantity`} style={serviceTextStyle(el, `item.${i.id}.quantity`)}>{field(`item.${i.id}.quantity`, "Quantity", String(i.quantity), "number")}</span>
+                        <span>{i.quantity === 1 ? "unit" : "units"}</span>
+                      </span>
+                    </div>
+                    <span className="document-service-pricing-multiply" aria-hidden="true">×</span>
+                    <div className="document-service-pricing-field">
+                      <span className="document-service-pricing-label">Unit price</span>
+                      <span className="document-service-pricing-value" data-typography-key={`item.${i.id}.price`} style={serviceTextStyle(el, `item.${i.id}.price`)}>{field(
+                        `item.${i.id}.price`,
+                        "Unit price",
+                        String(i.price),
+                        "number",
+                        "Unit price",
+                        formatMoney(i.price, invoice.currency),
+                      )}</span>
+                    </div>
+                  </div>
                 </td>
                 <td><div data-typography-key={`item.${i.id}.total`} style={{ ...serviceTextStyle(el, `item.${i.id}.total`), width: "100%" }}>{formatMoney(i.price * i.quantity, invoice.currency)}</div></td>
               </tr>

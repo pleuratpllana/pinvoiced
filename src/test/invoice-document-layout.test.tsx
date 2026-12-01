@@ -23,6 +23,10 @@ describe("invoice document layout", () => {
 
     expect(screen.getByRole("heading", { name: "To" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Invoice" })).toBeInTheDocument();
+    expect(screen.getByText("Quantity")).toBeInTheDocument();
+    expect(screen.getByText("1", { selector: ".document-service-pricing-value *" })).toBeInTheDocument();
+    expect(screen.getByText("unit")).toBeInTheDocument();
+    expect(screen.getByText("Unit price")).toBeInTheDocument();
     expect(screen.queryByText("ISSUER")).not.toBeInTheDocument();
     expect(screen.queryByText("BILL TO")).not.toBeInTheDocument();
     expect(screen.getAllByText("FBN-123").length).toBeGreaterThan(0);
