@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Data sync
+- StudioData lives as one JSON row per owner in `public.studio_state` (RLS `user_id = auth.uid()`); localStorage is only a cache. Why: preview and published app share one Cloud database.
+- Cloud writes go through `save_studio_state(expected_revision, data)` compare-and-swap; on conflict, three-way merge against the last synced base (`cloud-base.<uid>` in localStorage) and retry. Why: stale tabs must never overwrite newer data or resurrect deletions.
+- Live updates use a private doorbell broadcast on topic `studio:<uid>`, then refetch. Why: rows are large JSON, so no postgres_changes payloads.

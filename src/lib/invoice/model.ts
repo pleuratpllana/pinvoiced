@@ -713,7 +713,7 @@ export function mergeConcurrentState<T>(base: T, local: T, remote: T): T {
     if (sameData(ours, before)) return theirs;
     if (sameData(theirs, before) || sameData(ours, theirs)) return ours;
     if (Array.isArray(before) && Array.isArray(ours) && Array.isArray(theirs)) {
-      const identify = (rows: unknown[]) => rows.every(row => isRecord(row) && typeof row.id === "string");
+      const identify = (rows: unknown[]) => rows.every(row => isRecord(row) && typeof row["id"] === "string");
       if (identify(before) && identify(ours) && identify(theirs)) {
         const beforeMap = new Map(before.map(row => [(row as { id: string }).id, row]));
         const ourMap = new Map(ours.map(row => [(row as { id: string }).id, row]));

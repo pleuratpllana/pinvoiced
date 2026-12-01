@@ -1,6 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, normalizeIssuerLogoPosition, type Client, type Business, type PaymentMethod } from './model';
 
+import type { User } from '@supabase/supabase-js';
+import { supabase } from '@/integrations/supabase/client';
+import { fetchRemoteState, saveRemoteState, readSyncedBase, writeSyncedBase, clearSyncedBase, sameCloudData, type RemoteState } from './cloud-sync';
+
 const STORAGE_KEY = 'personal-invoice-studio.v1';
 const SYNC_CHANNEL = 'personal-invoice-studio.sync.v1';
 function normalizeStudioData(saved: StudioData): StudioData {
@@ -42,6 +46,8 @@ function compareVersions(a?: StudioData['syncVersion'], b?: StudioData['syncVers
 const writerId = () => globalThis.crypto?.randomUUID?.() ?? `tab-${Date.now()}-${Math.random()}`;
 interface Store {
   data: StudioData; ready: boolean; storageError: string;
+  user: User | null; authReady: boolean; cloudStatus: 'offline' | 'syncing' | 'synced' | 'error';
+  signOut: () => Promise<void>;
   newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice; duplicateInvoice: (id: string) => Invoice | null; saveInvoice: (invoice: Invoice) => boolean;
   deleteInvoice: (id: string) => boolean; deleteInvoices: (ids: string[]) => boolean;
   updateIssued: (invoice: Invoice) => boolean;
@@ -58,6 +64,112 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const latestData = useRef(data);
   const writer = useRef(writerId());
   const channel = useRef<BroadcastChannel | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [cloudStatus, setCloudStatus] = useState<Store['cloudStatus']>('offline');
+  const cloud = useRef<{ userId: string; base: RemoteState; loaded: boolean; busy: boolean; again: boolean } | null>(null);
+  const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Writes a snapshot locally (cache + other tabs) without merging. */
+  function applyLocal(next: StudioData) {
+    const candidate = { ...next, syncVersion: { counter: (latestData.current.syncVersion?.counter ?? 0) + 1, writer: writer.current } };
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate)); } catch { /* cache only */ }
+    latestData.current = candidate;
+    setData(candidate);
+    channel.current?.postMessage({ type: 'snapshot', data: candidate });
+  }
+  /** Pushes the latest snapshot; on a stale revision, merges the newer cloud copy and retries. */
+  async function syncNow() {
+    const c = cloud.current;
+    if (!c || !c.loaded) return;
+    if (c.busy) { c.again = true; return; }
+    c.busy = true;
+    setCloudStatus('syncing');
+    try {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        if (cloud.current !== c) return;
+        const local = latestData.current;
+        if (c.base.data && sameCloudData(local, c.base.data)) break;
+        const result = await saveRemoteState(c.base.revision, local);
+        if (cloud.current !== c) return;
+        if (result.saved) { c.base = { revision: result.revision, data: local }; writeSyncedBase(c.userId, c.base); continue; }
+        const remote = result.data ?? initialData();
+        const merged = mergeConcurrentState(c.base.data ?? initialData(), latestData.current, remote);
+        c.base = { revision: result.revision, data: remote };
+        writeSyncedBase(c.userId, c.base);
+        applyLocal(merged);
+      }
+      setCloudStatus('synced');
+    } catch { setCloudStatus('error'); }
+    finally {
+      c.busy = false;
+      if (c.again) { c.again = false; void syncNow(); }
+    }
+  }
+  /** Pulls the cloud copy and folds it into local data, keeping unsynced local edits. */
+  async function pullNow() {
+    const c = cloud.current;
+    if (!c) return;
+    try {
+      const remote = await fetchRemoteState(c.userId);
+      if (cloud.current !== c) return;
+      if (!c.loaded) {
+        // First load in this browser: merge existing local records into the cloud copy.
+        const base = readSyncedBase(c.userId);
+        const remoteData = remote.data ?? initialData();
+        const merged = mergeConcurrentState(base?.data ?? initialData(), latestData.current, remoteData);
+        merged.business = { ...merged.business, nextNumber: Math.max(latestData.current.business.nextNumber, remoteData.business.nextNumber, merged.business.nextNumber) };
+        c.base = { revision: remote.revision, data: remote.data };
+        c.loaded = true;
+        if (remote.data) writeSyncedBase(c.userId, c.base);
+        applyLocal(merged);
+        await syncNow();
+        return;
+      }
+      if (remote.revision <= c.base.revision || !remote.data) return;
+      const merged = mergeConcurrentState(c.base.data ?? initialData(), latestData.current, remote.data);
+      c.base = remote;
+      writeSyncedBase(c.userId, c.base);
+      if (!sameCloudData(merged, latestData.current)) applyLocal(merged);
+      if (!sameCloudData(merged, remote.data)) await syncNow(); else setCloudStatus('synced');
+    } catch { setCloudStatus('error'); }
+  }
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(prev => (prev?.id === session?.user.id ? prev : session?.user ?? null));
+      setAuthReady(true);
+    });
+    supabase.auth.getSession().then(({ data: { session } }) => { setUser(session?.user ?? null); setAuthReady(true); }).catch(() => setAuthReady(true));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+  const userId = user?.id;
+  useEffect(() => {
+    if (!ready || !userId) { cloud.current = null; setCloudStatus('offline'); return; }
+    const c = { userId, base: { revision: 0, data: null }, loaded: false, busy: false, again: false };
+    cloud.current = c;
+    setCloudStatus('syncing');
+    void pullNow();
+    let subscribedOnce = false;
+    const topic = supabase.channel(`studio:${userId}`, { config: { private: true } })
+      .on('broadcast', { event: 'changed' }, () => { void pullNow(); })
+      .subscribe(status => {
+        if (status !== 'SUBSCRIBED') return;
+        if (subscribedOnce) void pullNow();
+        subscribedOnce = true;
+      });
+    const onFocus = () => { if (document.visibilityState === 'visible') void pullNow(); };
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', onFocus);
+      void supabase.removeChannel(topic);
+      if (cloud.current === c) cloud.current = null;
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, userId]);
+  function schedulePush() {
+    if (!cloud.current) return;
+    if (pushTimer.current) clearTimeout(pushTimer.current);
+    pushTimer.current = setTimeout(() => { void syncNow(); }, 300);
+  }
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -77,6 +189,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       latestData.current = incoming;
       setData(incoming);
       setStorageError('');
+      schedulePush();
     };
     const onStorage = (event: StorageEvent) => {
       if (event.key === STORAGE_KEY && event.newValue) acceptRemote(readStoredData(event.newValue));
@@ -115,12 +228,24 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setData(candidate);
       setStorageError('');
       channel.current?.postMessage({ type: 'snapshot', data: candidate });
+      schedulePush();
     }
     catch { saved = false; setStorageError('Changes could not be saved. Check available storage before continuing.'); }
     return saved;
   }
   const store: Store = {
-    data, ready, storageError,
+    data, ready, storageError, user, authReady, cloudStatus,
+    async signOut() {
+      const id = user?.id;
+      if (pushTimer.current) clearTimeout(pushTimer.current);
+      await syncNow();
+      await supabase.auth.signOut();
+      cloud.current = null;
+      if (id) clearSyncedBase(id);
+      try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+      latestData.current = initialData();
+      setData(latestData.current);
+    },
     newInvoice(base, paymentMethod = 'bank') {
       const invoice = createInvoice(data, base, paymentMethod);
       persist({ ...data, business: { ...data.business, nextNumber: data.business.nextNumber + 1 }, invoices: [invoice, ...data.invoices] });
