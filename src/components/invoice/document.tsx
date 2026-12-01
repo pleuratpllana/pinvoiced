@@ -349,7 +349,7 @@ export function ElementContent({
       const hasPaymentProfile = invoice.paymentMethod === "payoneer"
         ? Boolean(b.payoneerEmail || b.payoneerCustomerId)
         : Boolean(b.bankName || b.iban || b.swift);
-      if (!editable && !hasPaymentProfile && !invoice.paymentInstructions.trim() && invoice.paymentTerms <= 0) return null;
+      if (!editable && !hasPaymentProfile && !invoice.paymentInstructions.trim()) return null;
       return (
         <div className="document-bank">
           <h3 data-typography-key="bank.title" style={elementTextStyle(el, "bank.title")}>{hasPaymentProfile ? invoice.paymentMethod === "payoneer" ? "Payoneer" : "Bank Details" : "Payment details"}</h3>
@@ -374,7 +374,6 @@ export function ElementContent({
               </div>
             ) : null;
           })}
-          {(hasPaymentProfile || editable || invoice.paymentTerms > 0) && <div><span data-typography-key="bank.paymentTerms.label" style={elementTextStyle(el, "bank.paymentTerms.label")}>Payment terms</span><strong data-typography-key="bank.paymentTerms.value" style={elementTextStyle(el, "bank.paymentTerms.value")}>{invoice.paymentTerms} days</strong></div>}
           {invoice.paymentInstructions && <p data-typography-key="bank.instructions" style={elementTextStyle(el, "bank.instructions")}>{field("invoice.paymentInstructions", "Payment instructions", invoice.paymentInstructions, "multiline", "Payment instructions")}</p>}
         </div>
       );

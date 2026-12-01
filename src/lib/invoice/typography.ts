@@ -74,7 +74,6 @@ export function typographyTargetsFor(element: Element, invoice: Invoice): Typogr
         ...labelAndValue("bank.swift", "SWIFT / BIC"),
         ...labelAndValue("bank.payoneerEmail", "Payoneer email"),
         ...labelAndValue("bank.payoneerCustomerId", "Payoneer customer ID"),
-        ...labelAndValue("bank.paymentTerms", "Payment terms"),
         { key: "bank.instructions", label: "Payment instructions" },
       ];
     case "terms":

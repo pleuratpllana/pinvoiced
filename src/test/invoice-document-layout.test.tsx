@@ -9,7 +9,7 @@ describe("invoice document layout", () => {
     expect(invoicePdfFilename({ issueDate: "2026-01-12", number: "INV/15" })).toBe("12012026-INV-15.pdf");
   });
 
-  it("shows editable invoice details, FBN, payment terms, instructions, and custom summary rows", () => {
+  it("shows editable invoice details and payment information without duplicating payment terms", () => {
     const data = initialData();
     data.business.name = "Studio";
     data.business.registrationNumber = "FBN-123";
@@ -26,7 +26,7 @@ describe("invoice document layout", () => {
     expect(screen.queryByText("ISSUER")).not.toBeInTheDocument();
     expect(screen.queryByText("BILL TO")).not.toBeInTheDocument();
     expect(screen.getAllByText("FBN-123").length).toBeGreaterThan(0);
-    expect(screen.getByText("21 days")).toBeInTheDocument();
+    expect(screen.queryByText("21 days")).not.toBeInTheDocument();
     expect(screen.getByText("Use the invoice number as the transfer reference")).toBeInTheDocument();
     expect(screen.getByText("Purchase order")).toBeInTheDocument();
     expect(screen.getByText("PO-42")).toBeInTheDocument();
