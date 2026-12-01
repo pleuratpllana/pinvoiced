@@ -493,6 +493,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           {selectedElement && (
             <div className="studio-panel-section">
               <h3>{selectedElement.name}</h3>
+              <p className="studio-control-label">Position &amp; size <span>pixels</span></p>
               <div className="form-grid">
                 <NumberField
                   label="X"
@@ -535,7 +536,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
                 </Field>
               )}
               {!["logo", "divider", "spacer"].includes(selectedElement.kind) && <>
-                <p className="field-label typography-label">Individual text styling <span>Geist</span></p>
+                <p className="studio-control-label">Typography <span>Individual text</span></p>
                 <ChoiceField label="Text element" value={activeTypographyKey} onChange={setSelectedTypographyKey} disabled={lock || selectedElement.locked} options={typographyTargets.map(target => ({ value: target.key, label: target.label }))} />
                 <Field label="Font weight">
                   <Select value={selectedTextStyle.fontWeight === undefined ? "inherit" : String(selectedTextStyle.fontWeight)} onValueChange={value => changeElementTextStyle(selectedElement.id, activeTypographyKey, value === "inherit" ? { fontWeight: undefined } : { fontWeight: Number(value) })} disabled={lock || selectedElement.locked}>
