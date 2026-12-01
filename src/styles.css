@@ -693,12 +693,10 @@ body { background:var(--canvas); }
 }
 
 /* Keep every invoice document divider fully black in the editor, preview, and print/PDF. */
-.invoice-paper .document-business-contact > div,
 .invoice-paper .document-client > div:not(.document-section-heading),
 .invoice-paper .document-services tr + tr td,
 .invoice-paper .document-grand-total,
 .invoice-paper .document-bank > div,
-.invoice-paper .invoice-data-row,
 .invoice-paper .document-logo-empty,
 .invoice-paper .document-client-logo {
   border-color:#000!important;
