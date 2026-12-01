@@ -117,12 +117,23 @@ export interface Element {
   underline?: boolean;
   lineHeight?: number;
   letterSpacing: number;
+  textStyles?: Record<string, TypographyStyle>;
   align: "left" | "center" | "right";
   color: string;
   background: string;
   padding: number;
   hidden: boolean;
   locked: boolean;
+}
+export interface TypographyStyle {
+  fontSize?: number;
+  fontWeight?: number;
+  italic?: boolean;
+  underline?: boolean;
+  lineHeight?: number;
+  letterSpacing?: number;
+  align?: "left" | "center" | "right";
+  color?: string;
 }
 export interface Template {
   id: string;

@@ -1,14 +1,19 @@
 import { createElement, useEffect, useRef, type ReactNode } from "react";
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InvoicesPage } from "@/components/invoice/pages";
+import { InvoiceStudio } from "@/components/invoice/studio";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
+import { createInvoice, emptyClient, initialData } from "@/lib/invoice/model";
+import { InvoiceDocument } from "@/components/invoice/document";
+
+const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
 
 vi.mock("@tanstack/react-router", async importOriginal => {
   const actual = await importOriginal<typeof import("@tanstack/react-router")>();
   return {
     ...actual,
-    useNavigate: () => vi.fn(),
+    useNavigate: () => navigateMock,
     Link: ({ to, params, children, ...props }: {
       to: string;
       params?: { invoiceId?: string };
@@ -33,12 +38,100 @@ function SeedInvoice() {
 }
 
 describe("invoice management links", () => {
-  it("opens each invoice directly in its editor from the invoice number or name", async () => {
+  beforeEach(() => {
     window.localStorage.clear();
+    navigateMock.mockClear();
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it("opens each invoice directly in its editor from the invoice number or name", async () => {
     render(<StudioProvider><SeedInvoice /><InvoicesPage /></StudioProvider>);
 
     const openLink = await screen.findByRole("link", { name: /Open invoice .* for editing/ });
     expect(openLink.getAttribute("href")).toMatch(/^\/invoices\/[^/]+\/edit$/);
     expect(openLink).toHaveTextContent(/INV-/);
+    fireEvent.click(openLink.closest("tr")!.children[2]!);
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/invoices/$invoiceId/edit", params: { invoiceId: openLink.getAttribute("href")!.split("/")[2] } });
+  });
+
+  it("loads and saves an existing issued invoice without changing its identity or other data", async () => {
+    const data = initialData();
+    const invoice = createInvoice(data);
+    invoice.status = "Sent";
+    invoice.issuedAt = "2025-03-04T12:00:00.000Z";
+    invoice.client = { ...emptyClient, id: "client-edit", company: "Existing client", name: "Existing contact" };
+    invoice.items = [{ id: "item-existing", description: "Existing service", detail: "Existing scope", quantity: 2, price: 125 }];
+    invoice.notes = "Keep this note";
+    data.invoices = [invoice];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+
+    render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} editMode /></StudioProvider>);
+    const name = await screen.findByLabelText("Invoice name");
+    fireEvent.change(name, { target: { value: "Updated existing invoice" } });
+
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+      expect(saved.invoices).toHaveLength(1);
+      expect(saved.invoices[0]).toMatchObject({
+        id: invoice.id,
+        name: "Updated existing invoice",
+        number: invoice.number,
+        status: "Sent",
+        issuedAt: invoice.issuedAt,
+        issueDate: invoice.issueDate,
+        dueDate: invoice.dueDate,
+        client: { id: "client-edit", company: "Existing client" },
+        items: [{ id: "item-existing", description: "Existing service", detail: "Existing scope", quantity: 2, price: 125 }],
+        notes: "Keep this note",
+      });
+    }, { timeout: 4000 });
+  });
+
+  it("renders invoice detail labels and values with independent typography", () => {
+    const data = initialData();
+    const invoice = createInvoice(data);
+    const meta = invoice.elements.find(element => element.kind === "meta")!;
+    meta.textStyles = {
+      "meta.number.label": { fontWeight: 400, fontSize: 8 },
+      "meta.number.value": { fontWeight: 700, fontSize: 14, color: "#8b2d44" },
+    };
+    render(<InvoiceDocument invoice={invoice} />);
+
+    const numberLabel = document.querySelector('[data-typography-key="meta.number.label"]') as HTMLElement;
+    const numberValue = document.querySelector('[data-typography-key="meta.number.value"]') as HTMLElement;
+    expect(numberLabel.style.fontWeight).toBe("400");
+    expect(numberLabel.style.fontSize).toBe("8px");
+    expect(numberValue.style.fontWeight).toBe("700");
+    expect(numberValue.style.fontSize).toBe("14px");
+    expect(numberValue.style.color).toBe("rgb(139, 45, 68)");
+  });
+
+  it("updates one selected invoice text element without changing its sibling", async () => {
+    const data = initialData();
+    const invoice = createInvoice(data);
+    data.invoices = [invoice];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} /></StudioProvider>);
+    await screen.findByLabelText("Invoice name");
+
+    fireEvent.click(screen.getByRole("button", { name: "Invoice details", exact: true }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Text element" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Invoice number · value" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Font weight" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Bold" }));
+
+    let numberLabel = document.querySelector(".studio-canvas [data-typography-key='meta.number.label']") as HTMLElement;
+    let numberValue = document.querySelector(".studio-canvas [data-typography-key='meta.number.value']") as HTMLElement;
+    await waitFor(() => expect(numberValue.style.fontWeight).toBe("700"));
+    expect(numberLabel.style.fontWeight).toBe("");
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Text element" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Invoice number · label" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Font weight" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Regular" }));
+    numberLabel = document.querySelector(".studio-canvas [data-typography-key='meta.number.label']") as HTMLElement;
+    numberValue = document.querySelector(".studio-canvas [data-typography-key='meta.number.value']") as HTMLElement;
+    await waitFor(() => expect(numberLabel.style.fontWeight).toBe("400"));
+    expect(numberValue.style.fontWeight).toBe("700");
   });
 });

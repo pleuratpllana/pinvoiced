@@ -134,7 +134,7 @@ describe("invoice studio autosave", () => {
     fireEvent.change(screen.getByRole("spinbutton", { name: "Letter spacing" }), { target: { value: "0.5" } });
     fireEvent.change(screen.getByLabelText("Text color"), { target: { value: "#a12345" } });
 
-    const heading = document.querySelector(".kind-heading .element-inner");
+    const heading = document.querySelector('.kind-heading [data-typography-key="content"]');
     await waitFor(() => expect(heading).toHaveStyle({
       fontSize: "48px",
       fontWeight: "700",
@@ -150,12 +150,12 @@ describe("invoice studio autosave", () => {
       const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
       const savedHeading = saved.invoices?.find((invoice: { id: string }) => invoice.id === invoiceId)
         ?.elements.find((element: { kind: string }) => element.kind === "heading");
-      expect(savedHeading).toMatchObject({ fontSize: 48, fontWeight: 700, italic: true, underline: true, lineHeight: 1.2, letterSpacing: 0.5, color: "#a12345" });
+      expect(savedHeading.textStyles.content).toMatchObject({ fontSize: 48, fontWeight: 700, italic: true, underline: true, lineHeight: 1.2, letterSpacing: 0.5, color: "#a12345" });
     }, { timeout: 3000 });
 
     editor.unmount();
     render(<StudioProvider><InvoiceStudio invoiceId={invoiceId} /></StudioProvider>);
-    await waitFor(() => expect(document.querySelector(".kind-heading .element-inner")).toHaveStyle({
+    await waitFor(() => expect(document.querySelector('.kind-heading [data-typography-key="content"]')).toHaveStyle({
       fontSize: "48px",
       fontWeight: "700",
       fontStyle: "italic",

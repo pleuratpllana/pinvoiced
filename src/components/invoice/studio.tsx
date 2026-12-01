@@ -10,7 +10,9 @@ import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
 import { CreateInvoiceButton } from "./create-invoice-button";
 import { RecordActionsMenu } from "./record-actions-menu";
 import { ElementContent, elementStyle, InvoiceDocument, invoicePdfFilename, pageItems, PAGE_HEIGHT, PAGE_WIDTH } from "./document";
+import { typographyTargetsFor } from "@/lib/invoice/typography";
 import { ChoiceField, Field, NumberField } from "./fields";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useStudio } from "@/lib/invoice/store";
 import {
   addPayment,
@@ -32,6 +34,7 @@ import {
   type PaymentSummaryField,
   type CustomPaymentSummaryRow,
   type ManualInvoiceStatus,
+  type TypographyStyle,
 } from "@/lib/invoice/model";
 
 function colorPickerValue(value: string, kind: Element["kind"]) {
@@ -60,6 +63,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const [errors, setErrors] = useState<string[]>([]);
   const [clientOpen, setClientOpen] = useState(false);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [selectedTypographyKey, setSelectedTypographyKey] = useState("");
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [actionBusy, setActionBusy] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
@@ -209,6 +213,18 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
       }),
     });
   };
+  const changeElementTextStyle = (id: string, key: string, changes: Partial<TypographyStyle> | null) => {
+    const element = draft.elements.find(item => item.id === id);
+    if (!element) return;
+    const textStyles = { ...(element.textStyles ?? {}) };
+    if (changes === null) delete textStyles[key];
+    else {
+      const nextStyle = Object.fromEntries(Object.entries({ ...(textStyles[key] ?? {}), ...changes }).filter(([, value]) => value !== undefined)) as TypographyStyle;
+      if (Object.keys(nextStyle).length) textStyles[key] = nextStyle;
+      else delete textStyles[key];
+    }
+    update({ elements: draft.elements.map(item => item.id === id ? { ...item, textStyles } : item) });
+  };
   const showDragFeedback = (element: Element, x: number, y: number) => {
     const tolerance = 5;
     const peers = draft.elements.filter((item) => item.id !== element.id && !item.hidden);
@@ -329,6 +345,11 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     return false;
   };
   const selectedElement = draft.elements.find((element) => element.id === selectedElementId);
+  const typographyTargets = selectedElement ? typographyTargetsFor(selectedElement, draft) : [];
+  const activeTypographyKey = typographyTargets.some(target => target.key === selectedTypographyKey)
+    ? selectedTypographyKey
+    : typographyTargets[0]?.key ?? "";
+  const selectedTextStyle = selectedElement?.textStyles?.[activeTypographyKey] ?? {};
   const lock = (draft.status !== "Draft" && !editMode) || actionBusy;
   const suggestion = taxSuggestion(draft.business, draft.client);
   const changeStatus = (value: string) => {
@@ -522,25 +543,33 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
                 </Field>
               )}
               {!["logo", "divider", "spacer"].includes(selectedElement.kind) && <>
-                <p className="field-label typography-label">Typography <span>Geist</span></p>
+                <p className="field-label typography-label">Individual text styling <span>Geist</span></p>
+                <ChoiceField label="Text element" value={activeTypographyKey} onChange={setSelectedTypographyKey} disabled={lock || selectedElement.locked} options={typographyTargets.map(target => ({ value: target.key, label: target.label }))} />
+                <Field label="Font weight">
+                  <Select value={selectedTextStyle.fontWeight === undefined ? "inherit" : String(selectedTextStyle.fontWeight)} onValueChange={value => changeElementTextStyle(selectedElement.id, activeTypographyKey, value === "inherit" ? { fontWeight: undefined } : { fontWeight: Number(value) })} disabled={lock || selectedElement.locked}>
+                    <SelectTrigger aria-label="Font weight"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="inherit">Inherit</SelectItem><SelectItem value="400">Regular</SelectItem><SelectItem value="500">Medium</SelectItem><SelectItem value="600">Semibold</SelectItem><SelectItem value="700">Bold</SelectItem></SelectContent>
+                  </Select>
+                </Field>
                 <div className="property-icons" aria-label="Text formatting">
-                  <Button variant="ghost" size="icon" aria-label="Bold" aria-pressed={selectedElement.fontWeight >= 600} title="Bold" disabled={lock || selectedElement.locked} onClick={() => changeElement(selectedElement.id, { fontWeight: selectedElement.fontWeight >= 600 ? 400 : 700 })}><Bold /></Button>
-                  <Button variant="ghost" size="icon" aria-label="Italic" aria-pressed={Boolean(selectedElement.italic)} title="Italic" disabled={lock || selectedElement.locked} onClick={() => changeElement(selectedElement.id, { italic: !selectedElement.italic })}><Italic /></Button>
-                  <Button variant="ghost" size="icon" aria-label="Underline" aria-pressed={Boolean(selectedElement.underline)} title="Underline" disabled={lock || selectedElement.locked} onClick={() => changeElement(selectedElement.id, { underline: !selectedElement.underline })}><Underline /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Bold" aria-pressed={selectedTextStyle.fontWeight === 700} title="Bold" disabled={lock || selectedElement.locked} onClick={() => changeElementTextStyle(selectedElement.id, activeTypographyKey, { fontWeight: selectedTextStyle.fontWeight === 700 ? 400 : 700 })}><Bold /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Italic" aria-pressed={Boolean(selectedTextStyle.italic)} title="Italic" disabled={lock || selectedElement.locked} onClick={() => changeElementTextStyle(selectedElement.id, activeTypographyKey, { italic: !selectedTextStyle.italic })}><Italic /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Underline" aria-pressed={Boolean(selectedTextStyle.underline)} title="Underline" disabled={lock || selectedElement.locked} onClick={() => changeElementTextStyle(selectedElement.id, activeTypographyKey, { underline: !selectedTextStyle.underline })}><Underline /></Button>
                 </div>
                 <div className="property-icons" aria-label="Text alignment">
-                  <Button variant="ghost" size="icon" aria-label="Align left" aria-pressed={selectedElement.align === "left"} title="Align left" disabled={lock || selectedElement.locked} onClick={() => changeElement(selectedElement.id, { align: "left" })}><AlignLeft /></Button>
-                  <Button variant="ghost" size="icon" aria-label="Align center" aria-pressed={selectedElement.align === "center"} title="Align center" disabled={lock || selectedElement.locked} onClick={() => changeElement(selectedElement.id, { align: "center" })}><AlignCenter /></Button>
-                  <Button variant="ghost" size="icon" aria-label="Align right" aria-pressed={selectedElement.align === "right"} title="Align right" disabled={lock || selectedElement.locked} onClick={() => changeElement(selectedElement.id, { align: "right" })}><AlignRight /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Align left" aria-pressed={(selectedTextStyle.align ?? selectedElement.align) === "left"} title="Align left" disabled={lock || selectedElement.locked} onClick={() => changeElementTextStyle(selectedElement.id, activeTypographyKey, { align: "left" })}><AlignLeft /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Align center" aria-pressed={(selectedTextStyle.align ?? selectedElement.align) === "center"} title="Align center" disabled={lock || selectedElement.locked} onClick={() => changeElementTextStyle(selectedElement.id, activeTypographyKey, { align: "center" })}><AlignCenter /></Button>
+                  <Button variant="ghost" size="icon" aria-label="Align right" aria-pressed={(selectedTextStyle.align ?? selectedElement.align) === "right"} title="Align right" disabled={lock || selectedElement.locked} onClick={() => changeElementTextStyle(selectedElement.id, activeTypographyKey, { align: "right" })}><AlignRight /></Button>
                 </div>
                 <div className="form-grid typography-numbers">
-                  <NumberField label="Font size" value={selectedElement.fontSize} onChange={fontSize => changeElement(selectedElement.id, { fontSize })} min={6} max={72} step={1} disabled={lock || selectedElement.locked} />
-                  <NumberField label="Line height" value={selectedElement.lineHeight ?? 1.35} onChange={lineHeight => changeElement(selectedElement.id, { lineHeight })} min={0.7} max={3} step={0.05} disabled={lock || selectedElement.locked} />
-                  <NumberField label="Letter spacing" value={selectedElement.letterSpacing} onChange={letterSpacing => changeElement(selectedElement.id, { letterSpacing })} min={-2} max={10} step={0.1} disabled={lock || selectedElement.locked} />
+                  <NumberField label="Font size" value={selectedTextStyle.fontSize ?? selectedElement.fontSize} onChange={fontSize => changeElementTextStyle(selectedElement.id, activeTypographyKey, { fontSize })} min={6} max={72} step={1} disabled={lock || selectedElement.locked} />
+                  <NumberField label="Line height" value={selectedTextStyle.lineHeight ?? selectedElement.lineHeight ?? 1.35} onChange={lineHeight => changeElementTextStyle(selectedElement.id, activeTypographyKey, { lineHeight })} min={0.7} max={3} step={0.05} disabled={lock || selectedElement.locked} />
+                  <NumberField label="Letter spacing" value={selectedTextStyle.letterSpacing ?? selectedElement.letterSpacing} onChange={letterSpacing => changeElementTextStyle(selectedElement.id, activeTypographyKey, { letterSpacing })} min={-2} max={10} step={0.1} disabled={lock || selectedElement.locked} />
                 </div>
                 <Field label="Text color" className="element-text-color">
-                  <input type="color" aria-label="Text color" value={colorPickerValue(selectedElement.color, selectedElement.kind)} onChange={event => changeElement(selectedElement.id, { color: event.target.value })} disabled={lock || selectedElement.locked} />
+                  <input type="color" aria-label="Text color" value={colorPickerValue(selectedTextStyle.color ?? selectedElement.color, selectedElement.kind)} onChange={event => changeElementTextStyle(selectedElement.id, activeTypographyKey, { color: event.target.value })} disabled={lock || selectedElement.locked} />
                 </Field>
+                <Button type="button" variant="outline" size="sm" disabled={lock || selectedElement.locked || Object.keys(selectedTextStyle).length === 0} onClick={() => changeElementTextStyle(selectedElement.id, activeTypographyKey, null)}>Reset this text style</Button>
               </>}
               <label className="checkbox-field">
                 <input

@@ -73,6 +73,21 @@ export function elementStyle(el: Element): CSSProperties {
     ...(el.kind === "logo" ? { height: el.height } : {}),
   };
 }
+function elementTextStyle(el: Element, key: string): CSSProperties {
+  const style = el.textStyles?.[key];
+  if (!style) return {};
+  return {
+    fontFamily: "Geist Variable, sans-serif",
+    ...(style.fontSize === undefined ? {} : { fontSize: style.fontSize }),
+    ...(style.fontWeight === undefined ? {} : { fontWeight: style.fontWeight }),
+    ...(style.italic === undefined ? {} : { fontStyle: style.italic ? "italic" : "normal" }),
+    ...(style.underline === undefined ? {} : { textDecoration: style.underline ? "underline" : "none" }),
+    ...(style.lineHeight === undefined ? {} : { lineHeight: style.lineHeight }),
+    ...(style.letterSpacing === undefined ? {} : { letterSpacing: style.letterSpacing }),
+    ...(style.align === undefined ? {} : { textAlign: style.align }),
+    ...(style.color === undefined ? {} : { color: style.color === "ink" ? "var(--ink)" : style.color }),
+  };
+}
 export function ElementContent({
   element: el,
   invoice,
@@ -168,8 +183,8 @@ export function ElementContent({
               const definition = definitions[key];
               if (!editable && !definition.value.trim()) return null;
               return <div className={`invoice-data-row ${key === "name" ? "issuer-company-name" : ""}`} key={key}>
-                <span>{compactLabels[key] ?? (key === "name" ? "" : definition.label)}</span>
-                <div className="invoice-data-value">{field(`business.${key}`, definition.label, definition.value, definition.type, definition.label)}</div>
+                <span data-typography-key={`business.${key}.label`} style={elementTextStyle(el, `business.${key}.label`)}>{compactLabels[key] ?? (key === "name" ? "" : definition.label)}</span>
+                <div className="invoice-data-value" data-typography-key={`business.${key}.value`} style={elementTextStyle(el, `business.${key}.value`)}>{field(`business.${key}`, definition.label, definition.value, definition.type, definition.label)}</div>
                 {fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}
               </div>;
             })}
@@ -181,14 +196,14 @@ export function ElementContent({
       return (
         <div className="document-meta">
           <div>
-            <span>Invoice number</span>
-            <strong>
+            <span data-typography-key="meta.number.label" style={elementTextStyle(el, "meta.number.label")}>Invoice number</span>
+            <strong data-typography-key="meta.number.value" style={elementTextStyle(el, "meta.number.value")}>
               {field("invoice.number", "Invoice number", invoice.number, "text", "Invoice number")}
             </strong>
           </div>
           <div>
-            <span>Issue date</span>
-            <strong>
+            <span data-typography-key="meta.issueDate.label" style={elementTextStyle(el, "meta.issueDate.label")}>Issue date</span>
+            <strong data-typography-key="meta.issueDate.value" style={elementTextStyle(el, "meta.issueDate.value")}>
               {field(
                 "invoice.issueDate",
                 "Issue date",
@@ -200,8 +215,8 @@ export function ElementContent({
             </strong>
           </div>
           <div>
-            <span>Due date</span>
-            <strong>
+            <span data-typography-key="meta.dueDate.label" style={elementTextStyle(el, "meta.dueDate.label")}>Due date</span>
+            <strong data-typography-key="meta.dueDate.value" style={elementTextStyle(el, "meta.dueDate.value")}>
               {field(
                 "invoice.dueDate",
                 "Due date",
@@ -212,7 +227,7 @@ export function ElementContent({
               )}
             </strong>
           </div>
-          <h1>Invoice</h1>
+          <h1 data-typography-key="meta.title" style={elementTextStyle(el, "meta.title")}>Invoice</h1>
         </div>
       );
     case "client": {
@@ -231,13 +246,13 @@ export function ElementContent({
       const choices = Object.entries(definitions).map(([key, value]) => ({ key: key as RecipientField, label: value.label }));
       return (
         <div className="document-client">
-          <div className="document-section-heading"><h2>To</h2>{addFieldSelect("recipient", fields, choices, onRecipientFieldsChange ?? (() => {}))}</div>
+          <div className="document-section-heading"><h2 data-typography-key="client.title" style={elementTextStyle(el, "client.title")}>To</h2>{addFieldSelect("recipient", fields, choices, onRecipientFieldsChange ?? (() => {}))}</div>
           {fields.map((key, index) => {
             const definition = definitions[key];
             if (!editable && !definition.value.trim()) return null;
             return <div className="invoice-data-row" key={key}>
-              <span>{definition.label}</span>
-              <div className="invoice-data-value">{field(`client.${key}`, definition.label, definition.value, definition.type, definition.label, undefined, definition.options)}</div>
+              <span data-typography-key={`client.${key}.label`} style={elementTextStyle(el, `client.${key}.label`)}>{definition.label}</span>
+              <div className="invoice-data-value" data-typography-key={`client.${key}.value`} style={elementTextStyle(el, `client.${key}.value`)}>{field(`client.${key}`, definition.label, definition.value, definition.type, definition.label, undefined, definition.options)}</div>
               {fieldActions(fields, key, index, onRecipientFieldsChange ?? (() => {}))}
             </div>;
           })}
@@ -248,7 +263,7 @@ export function ElementContent({
     case "text":
       return (
         <div className="document-custom-text">
-          {field(`element.${el.id}.text`, el.name, el.text, "multiline", "Click to edit text")}
+          <span data-typography-key="content" style={elementTextStyle(el, "content")}>{field(`element.${el.id}.text`, el.name, el.text, "multiline", "Click to edit text")}</span>
         </div>
       );
     case "services":
@@ -258,7 +273,7 @@ export function ElementContent({
             {items.map((i) => (
               <tr key={i.id}>
                 <td>
-                  <div>
+                  <div data-typography-key={`item.${i.id}.description`} style={elementTextStyle(el, `item.${i.id}.description`)}>
                     {field(
                       `item.${i.id}.description`,
                       "Service description",
@@ -268,7 +283,7 @@ export function ElementContent({
                     )}
                   </div>
                   {(i.detail || editable) && (
-                    <small>
+                    <small data-typography-key={`item.${i.id}.detail`} style={elementTextStyle(el, `item.${i.id}.detail`)}>
                       {field(
                         `item.${i.id}.detail`,
                         "Service details",
@@ -279,18 +294,18 @@ export function ElementContent({
                     </small>
                   )}
                   <small>
-                    {field(`item.${i.id}.quantity`, "Quantity", String(i.quantity), "number")} ×{" "}
-                    {field(
+                    <span data-typography-key={`item.${i.id}.quantity`} style={{ ...elementTextStyle(el, `item.${i.id}.quantity`), display: "inline-block", width: "46%" }}>{field(`item.${i.id}.quantity`, "Quantity", String(i.quantity), "number")}</span> ×{" "}
+                    <span data-typography-key={`item.${i.id}.price`} style={{ ...elementTextStyle(el, `item.${i.id}.price`), display: "inline-block", width: "46%" }}>{field(
                       `item.${i.id}.price`,
                       "Unit price",
                       String(i.price),
                       "number",
                       "Unit price",
                       formatMoney(i.price, invoice.currency),
-                    )}
+                    )}</span>
                   </small>
                 </td>
-                <td>{formatMoney(i.price * i.quantity, invoice.currency)}</td>
+                <td><div data-typography-key={`item.${i.id}.total`} style={{ ...elementTextStyle(el, `item.${i.id}.total`), width: "100%" }}>{formatMoney(i.price * i.quantity, invoice.currency)}</div></td>
               </tr>
             ))}
           </tbody>
@@ -305,20 +320,20 @@ export function ElementContent({
       const customRows = invoice.customPaymentSummary ?? [];
       return page !== pages - 1 || (!summaryFields.length && !customRows.length && !editable) ? null : (
         <div className="document-totals">
-          <div className="document-summary-heading"><h3>Payment summary</h3>{editable && addFieldSelect("payment summary", summaryFields, summaryChoices, onPaymentSummaryFieldsChange ?? (() => {}))}</div>
+          <div className="document-summary-heading"><h3 data-typography-key="totals.title" style={elementTextStyle(el, "totals.title")}>Payment summary</h3>{editable && addFieldSelect("payment summary", summaryFields, summaryChoices, onPaymentSummaryFieldsChange ?? (() => {}))}</div>
           {summaryFields.map((key, index) => {
             const defaultLabel = key === "taxes" ? !b.vatRegistered ? "VAT 0%" : total.rate > 0 ? `VAT ${total.rate}%` : "Taxes" : summaryLabels[key];
             const label = invoice.paymentSummaryLabels?.[key]?.trim() || defaultLabel;
             return <div className={key === "total" || key === "balanceDue" ? "document-grand-total" : "document-summary-row"} key={key}>
-              <span>{field(`paymentSummaryLabel.${key}`, "Payment summary label", label, "text", label)}</span>
-              <span>{key === "discount" ? field("invoice.discount", "Discount percent", String(invoice.discount), "number", "0%", summaryValues.discount) : summaryValues[key]}</span>
+              <span data-typography-key={`totals.${key}.label`} style={elementTextStyle(el, `totals.${key}.label`)}>{field(`paymentSummaryLabel.${key}`, "Payment summary label", label, "text", label)}</span>
+              <span data-typography-key={`totals.${key}.value`} style={elementTextStyle(el, `totals.${key}.value`)}>{key === "discount" ? field("invoice.discount", "Discount percent", String(invoice.discount), "number", "0%", summaryValues.discount) : summaryValues[key]}</span>
               {fieldActions(summaryFields, key, index, onPaymentSummaryFieldsChange ?? (() => {}))}
             </div>;
           })}
           {customRows.map((row, index) => (
             <div className="document-summary-row" key={row.id}>
-              <span>{field(`paymentSummary.${row.id}.label`, "Payment summary label", row.label, "text", "Label")}</span>
-              <span>{field(`paymentSummary.${row.id}.value`, "Payment summary value", row.value, "text", "Value")}</span>
+              <span data-typography-key={`totals.custom.${row.id}.label`} style={elementTextStyle(el, `totals.custom.${row.id}.label`)}>{field(`paymentSummary.${row.id}.label`, "Payment summary label", row.label, "text", "Label")}</span>
+              <span data-typography-key={`totals.custom.${row.id}.value`} style={elementTextStyle(el, `totals.custom.${row.id}.value`)}>{field(`paymentSummary.${row.id}.value`, "Payment summary value", row.value, "text", "Value")}</span>
               {editable && <span className="invoice-field-actions">
                 <button type="button" aria-label="Move custom payment row up" disabled={index === 0} onClick={() => onCustomPaymentSummaryChange?.([...customRows.slice(0, index - 1), customRows[index]!, customRows[index - 1]!, ...customRows.slice(index + 1)])}><ChevronUp size={11} /></button>
                 <button type="button" aria-label="Move custom payment row down" disabled={index === customRows.length - 1} onClick={() => onCustomPaymentSummaryChange?.([...customRows.slice(0, index), customRows[index + 1]!, customRows[index]!, ...customRows.slice(index + 2)])}><ChevronDown size={11} /></button>
@@ -337,13 +352,13 @@ export function ElementContent({
       if (!editable && !hasPaymentProfile && !invoice.paymentInstructions.trim() && invoice.paymentTerms <= 0) return null;
       return (
         <div className="document-bank">
-          <h3>{hasPaymentProfile ? invoice.paymentMethod === "payoneer" ? "Payoneer" : "Bank Details" : "Payment details"}</h3>
+          <h3 data-typography-key="bank.title" style={elementTextStyle(el, "bank.title")}>{hasPaymentProfile ? invoice.paymentMethod === "payoneer" ? "Payoneer" : "Bank Details" : "Payment details"}</h3>
           {invoice.paymentMethod === "payoneer" ? ([
             ["Payoneer email", "payoneerEmail"],
             ["Customer ID", "payoneerCustomerId"],
           ] as const).map(([label, key]) => {
             const value = b[key];
-            return value || editable ? <div key={key}><span>{label}</span><strong>{field(`business.${key}`, label, value, key === "payoneerEmail" ? "email" : "text", label)}</strong></div> : null;
+            return value || editable ? <div key={key}><span data-typography-key={`bank.${key}.label`} style={elementTextStyle(el, `bank.${key}.label`)}>{label}</span><strong data-typography-key={`bank.${key}.value`} style={elementTextStyle(el, `bank.${key}.value`)}>{field(`business.${key}`, label, value, key === "payoneerEmail" ? "email" : "text", label)}</strong></div> : null;
           }) : (
             [
               ["Bank", "bankName"],
@@ -354,13 +369,13 @@ export function ElementContent({
             const value = b[key];
             return value || editable ? (
               <div key={key}>
-                <span>{label}</span>
-                <strong>{field(`business.${key}`, label, value, "text", label)}</strong>
+                <span data-typography-key={`bank.${key}.label`} style={elementTextStyle(el, `bank.${key}.label`)}>{label}</span>
+                <strong data-typography-key={`bank.${key}.value`} style={elementTextStyle(el, `bank.${key}.value`)}>{field(`business.${key}`, label, value, "text", label)}</strong>
               </div>
             ) : null;
           })}
-          {(hasPaymentProfile || editable || invoice.paymentTerms > 0) && <div><span>Payment terms</span><strong>{invoice.paymentTerms} days</strong></div>}
-          {invoice.paymentInstructions && <p>{field("invoice.paymentInstructions", "Payment instructions", invoice.paymentInstructions, "multiline", "Payment instructions")}</p>}
+          {(hasPaymentProfile || editable || invoice.paymentTerms > 0) && <div><span data-typography-key="bank.paymentTerms.label" style={elementTextStyle(el, "bank.paymentTerms.label")}>Payment terms</span><strong data-typography-key="bank.paymentTerms.value" style={elementTextStyle(el, "bank.paymentTerms.value")}>{invoice.paymentTerms} days</strong></div>}
+          {invoice.paymentInstructions && <p data-typography-key="bank.instructions" style={elementTextStyle(el, "bank.instructions")}>{field("invoice.paymentInstructions", "Payment instructions", invoice.paymentInstructions, "multiline", "Payment instructions")}</p>}
         </div>
       );
     }
@@ -368,11 +383,11 @@ export function ElementContent({
       if (!editable && !invoice.terms?.length && !invoice.notes) return null;
       return (
         <div className="document-terms">
-          <div className="document-terms-heading"><h3>Terms & Conditions</h3>{editable && <button type="button" className="invoice-term-add no-print" onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...(invoice.terms ?? []), { id: crypto.randomUUID(), text: "" }])}>Add term</button>}</div>
-          {invoice.notes && <p className="document-invoice-note">{field("invoice.notes", "Invoice note", invoice.notes, "multiline", "Invoice note")}</p>}
-          {invoice.taxBasis && <p className="document-invoice-note">{field("invoice.taxBasis", "Tax basis", invoice.taxBasis, "multiline", "Tax basis")}</p>}
+          <div className="document-terms-heading"><h3 data-typography-key="terms.title" style={elementTextStyle(el, "terms.title")}>Terms & Conditions</h3>{editable && <button type="button" className="invoice-term-add no-print" onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...(invoice.terms ?? []), { id: crypto.randomUUID(), text: "" }])}>Add term</button>}</div>
+          {invoice.notes && <p className="document-invoice-note" data-typography-key="terms.notes" style={elementTextStyle(el, "terms.notes")}>{field("invoice.notes", "Invoice note", invoice.notes, "multiline", "Invoice note")}</p>}
+          {invoice.taxBasis && <p className="document-invoice-note" data-typography-key="terms.taxBasis" style={elementTextStyle(el, "terms.taxBasis")}>{field("invoice.taxBasis", "Tax basis", invoice.taxBasis, "multiline", "Tax basis")}</p>}
           <ol className="invoice-terms-list">
-            {(invoice.terms ?? []).map((term, index) => <li key={term.id}><span className="invoice-term-number" /><div>{field(`invoiceTerm.${term.id}.text`, `Term ${index + 1}`, term.text, "multiline", "Click to add a term")}</div>{editable && <span className="invoice-field-actions invoice-term-actions no-print"><button type="button" aria-label={`Move term ${index + 1} up`} disabled={index === 0} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...invoice.terms.slice(0, index - 1), invoice.terms[index]!, invoice.terms[index - 1]!, ...invoice.terms.slice(index + 1)])}><ChevronUp size={11} /></button><button type="button" aria-label={`Move term ${index + 1} down`} disabled={index === invoice.terms.length - 1} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...invoice.terms.slice(0, index), invoice.terms[index + 1]!, invoice.terms[index]!, ...invoice.terms.slice(index + 2)])}><ChevronDown size={11} /></button><button type="button" aria-label={`Remove term ${index + 1}`} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.(invoice.terms.filter(item => item.id !== term.id))}><X size={11} /></button></span>}</li>)}
+            {(invoice.terms ?? []).map((term, index) => <li key={term.id}><span className="invoice-term-number" /><div data-typography-key={`terms.${term.id}`} style={elementTextStyle(el, `terms.${term.id}`)}>{field(`invoiceTerm.${term.id}.text`, `Term ${index + 1}`, term.text, "multiline", "Click to add a term")}</div>{editable && <span className="invoice-field-actions invoice-term-actions no-print"><button type="button" aria-label={`Move term ${index + 1} up`} disabled={index === 0} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...invoice.terms.slice(0, index - 1), invoice.terms[index]!, invoice.terms[index - 1]!, ...invoice.terms.slice(index + 1)])}><ChevronUp size={11} /></button><button type="button" aria-label={`Move term ${index + 1} down`} disabled={index === invoice.terms.length - 1} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...invoice.terms.slice(0, index), invoice.terms[index + 1]!, invoice.terms[index]!, ...invoice.terms.slice(index + 2)])}><ChevronDown size={11} /></button><button type="button" aria-label={`Remove term ${index + 1}`} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.(invoice.terms.filter(item => item.id !== term.id))}><X size={11} /></button></span>}</li>)}
           </ol>
         </div>
       );
@@ -380,16 +395,16 @@ export function ElementContent({
       return (
         <div className="document-footer">
           <span>
-            {field("business.name", "Business name", b.name, "text", "Business name")}{" "}
+            <span data-typography-key="footer.businessName" style={elementTextStyle(el, "footer.businessName")}>{field("business.name", "Business name", b.name, "text", "Business name")}</span>{" "}
             {b.registrationNumber && (
               <>
                 · Registration no.{" "}
-                {field("business.registrationNumber", "Registration number", b.registrationNumber)}
+                <span data-typography-key="footer.registration" style={elementTextStyle(el, "footer.registration")}>{field("business.registrationNumber", "Registration number", b.registrationNumber)}</span>
               </>
             )}
           </span>
           <span>
-            Page {page + 1} / {pages}
+            <span data-typography-key="footer.page" style={elementTextStyle(el, "footer.page")}>Page {page + 1} / {pages}</span>
           </span>
         </div>
       );

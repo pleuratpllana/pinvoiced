@@ -81,7 +81,10 @@ export function InvoicesPage() {
             </thead>
             <tbody>
               {data.invoices.map((i) => (
-                <tr key={i.id}>
+                <tr key={i.id} className="invoice-record-row" onClick={(event) => {
+                  if ((event.target as HTMLElement).closest("a, button, input, [role=checkbox]")) return;
+                  void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } });
+                }}>
                   <td><Checkbox aria-label={`Select invoice ${i.number}`} checked={selectedIds.includes(i.id)} onCheckedChange={checked => setSelectedIds(current => checked ? [...current, i.id] : current.filter(id => id !== i.id))} /></td>
                   <td>
                     <Link
