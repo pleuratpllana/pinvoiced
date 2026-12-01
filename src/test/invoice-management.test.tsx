@@ -1,7 +1,7 @@
 import { createElement, useEffect, useRef, type ReactNode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { InvoicesPage } from "@/components/invoice/pages";
+import { InvoicesPage, SettingsPage } from "@/components/invoice/pages";
 import { InvoiceStudio } from "@/components/invoice/studio";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
 import { createInvoice, emptyClient, initialData } from "@/lib/invoice/model";
@@ -133,5 +133,33 @@ describe("invoice management links", () => {
     numberValue = document.querySelector(".studio-canvas [data-typography-key='meta.number.value']") as HTMLElement;
     await waitFor(() => expect(numberLabel.style.fontWeight).toBe("400"));
     expect(numberValue.style.fontWeight).toBe("700");
+  });
+
+  it("shows only the selected settings tab and preserves unsaved values while switching", async () => {
+    render(<StudioProvider><SettingsPage /></StudioProvider>);
+    const businessName = await screen.findByLabelText("Business name");
+    fireEvent.change(businessName, { target: { value: "My studio" } });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Tax profile" }));
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("id", "panel-settings-tax");
+    expect(screen.queryByRole("textbox", { name: "Business name" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Legal entity" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Invoice defaults" }));
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("id", "panel-settings-payment");
+    expect(screen.getByRole("textbox", { name: "Bank name" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Legal entity" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Data portability" }));
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("id", "panel-settings-portability");
+    expect(screen.getByRole("button", { name: "Export data" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Business" }));
+    expect(screen.getByRole("textbox", { name: "Business name" })).toHaveValue("My studio");
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+      expect(saved.business.name).toBe("My studio");
+    });
   });
 });

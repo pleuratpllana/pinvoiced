@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Check, Copy, Download, FileText, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,13 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CreateInvoiceButton } from "./create-invoice-button";
+
+const settingsSections = [
+  { id: "settings-business", label: "Business" },
+  { id: "settings-tax", label: "Tax profile" },
+  { id: "settings-payment", label: "Invoice defaults" },
+  { id: "settings-portability", label: "Data portability" },
+] as const;
 
 export function InvoicesPage() {
   const { data, newInvoice, duplicateInvoice, deleteInvoices } = useStudio();
@@ -276,9 +283,17 @@ export function SettingsPage() {
     }
     else toast.error("Settings could not be saved");
   };
-  const goToSettingsSection = (id: string) => {
-    setActiveSettingsSection(id);
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const onSettingsTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const nextIndex = event.key === "ArrowRight" ? (index + 1) % settingsSections.length
+      : event.key === "ArrowLeft" ? (index - 1 + settingsSections.length) % settingsSections.length
+      : event.key === "Home" ? 0
+      : event.key === "End" ? settingsSections.length - 1
+      : -1;
+    if (nextIndex < 0) return;
+    event.preventDefault();
+    const next = settingsSections[nextIndex]!;
+    setActiveSettingsSection(next.id);
+    document.getElementById(`tab-${next.id}`)?.focus();
   };
   const uploadCompanyLogo = async (file?: File) => {
     if (!file) return;
@@ -362,19 +377,14 @@ export function SettingsPage() {
           {saving ? "Saving…" : "Save settings"}
         </Button>
       </header>
-      <nav className="settings-tabs" aria-label="Settings sections">
-        {[
-          ["settings-business", "Business"],
-          ["settings-tax", "Tax profile"],
-          ["settings-payment", "Invoice defaults"],
-          ["settings-portability", "Data portability"],
-        ].map(([id, label]) => (
-          <button key={id} type="button" aria-current={activeSettingsSection === id ? "location" : undefined} onClick={() => goToSettingsSection(id)}>
-            {label}
+      <nav className="settings-tabs" role="tablist" aria-label="Settings sections">
+        {settingsSections.map((section, index) => (
+          <button key={section.id} id={`tab-${section.id}`} type="button" role="tab" aria-selected={activeSettingsSection === section.id} aria-controls={`panel-${section.id}`} tabIndex={activeSettingsSection === section.id ? 0 : -1} onClick={() => setActiveSettingsSection(section.id)} onKeyDown={event => onSettingsTabKeyDown(event, index)}>
+            {section.label}
           </button>
         ))}
       </nav>
-      <section className="settings-section settings-form">
+      <section id="panel-settings-business" role="tabpanel" aria-labelledby="tab-settings-business" hidden={activeSettingsSection !== "settings-business"} className="settings-section settings-form">
         <h2 id="settings-business" className="settings-anchor">Your business</h2>
         <p>These details are saved into each new invoice as a snapshot.</p>
         <div className="form-grid">
@@ -436,6 +446,10 @@ export function SettingsPage() {
             />
           </Field>
         </div>
+      </section>
+      <section id="panel-settings-tax" role="tabpanel" aria-labelledby="tab-settings-tax" hidden={activeSettingsSection !== "settings-tax"} className="settings-section settings-form">
+        <h2>Tax profile</h2>
+        <p>Business tax is estimated separately from invoice totals. Confirm your regime with ATK or an accountant.</p>
         <label className="checkbox-field">
           <input
             type="checkbox"
@@ -465,8 +479,6 @@ export function SettingsPage() {
           </div>
         )}
         <NumberField label="VAT registration threshold (€)" value={business.vatRegistrationThreshold} onChange={(vatRegistrationThreshold) => setBusiness({ ...business, vatRegistrationThreshold })} min={1} step={1000} />
-        <h2 id="settings-tax" className="settings-anchor">Tax profile</h2>
-        <p>Business tax is estimated separately from invoice totals. Confirm your regime with ATK or an accountant.</p>
         <div className="form-grid">
           <Field label="Legal entity">
             <Select value={business.legalEntityType} onValueChange={(legalEntityType) => setBusiness({ ...business, legalEntityType: legalEntityType as typeof business.legalEntityType })}>
@@ -508,7 +520,9 @@ export function SettingsPage() {
         </div>
         <p className="field-hint">Quarterly gross-income estimates use 3% for trade or 9% for services, with minimum €37.50 when a quarter has income. Eligibility depends on entity type and annual gross income (individual businesses up to €50,000; small corporations up to €30,000). Pension contributions are tracked separately; update the minimum when the wage regulation changes. This is a planning estimate, not a filing.</p>
         <TaxQuarterlySummary business={business} invoices={data.invoices} payments={data.taxPayments} year={new Date().getFullYear()} onPaymentChange={saveTaxPayment} />
-        <h2 id="settings-payment" className="settings-anchor">Payment & invoice defaults</h2>
+      </section>
+      <section id="panel-settings-payment" role="tabpanel" aria-labelledby="tab-settings-payment" hidden={activeSettingsSection !== "settings-payment"} className="settings-section settings-form">
+        <h2>Payment & invoice defaults</h2>
         <h3 className="settings-subheading">Local bank account</h3>
         <div className="form-grid">
           <Field label="Bank name">
@@ -568,9 +582,8 @@ export function SettingsPage() {
         <Field label="Default legal terms">
           <textarea value={business.legalTerms} onChange={(e) => setBusiness({ ...business, legalTerms: e.target.value })} placeholder="Optional service, delivery, or late-payment terms" />
         </Field>
-        <div className="settings-save-row"><span role="status">{settingsDirty ? "Unsaved settings changes" : "All settings saved"}</span></div>
       </section>
-      <section id="settings-portability" className="settings-section settings-anchor">
+      <section id="panel-settings-portability" role="tabpanel" aria-labelledby="tab-settings-portability" hidden={activeSettingsSection !== "settings-portability"} className="settings-section">
         <h2>Data portability</h2>
         <p>Download a portable copy of your studio data or restore records from a file.</p>
         <div className="backup-actions">
@@ -590,6 +603,7 @@ export function SettingsPage() {
           </label>
         </div>
       </section>
+      <div className="settings-save-row"><span role="status">{settingsDirty ? "Unsaved settings changes" : "All settings saved"}</span></div>
       {storageError && (
         <p className="notice" role="alert">
           {storageError}
