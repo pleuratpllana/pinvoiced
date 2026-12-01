@@ -434,87 +434,6 @@ export function InvoiceDocument({
     </div>
   );
 }
-export function resolveModernColors(value: string, context: CanvasRenderingContext2D): string {
-  const colorFunction = /\b(?:oklch|oklab|color-mix|color|lab|lch|hwb)\(/ig;
-  const oklchToRgba = (expression: string): string | null => {
-    const match = expression.match(/^oklch\(\s*([+-]?[\d.]+%?)\s+([+-]?[\d.]+)\s+([+-]?[\d.]+)(?:deg)?(?:\s*\/\s*([\d.]+%?))?\s*\)$/i);
-    if (!match) return null;
-    const lightness = Number(match[1].replace("%", "")) / (match[1].endsWith("%") ? 100 : 1);
-    const chroma = Number(match[2]);
-    const hue = (Number(match[3]) * Math.PI) / 180;
-    const a = chroma * Math.cos(hue);
-    const b = chroma * Math.sin(hue);
-    const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-    const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-    const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
-    const encode = (channel: number) => {
-      const srgb = channel <= 0.0031308 ? 12.92 * channel : 1.055 * channel ** (1 / 2.4) - 0.055;
-      return Math.round(Math.max(0, Math.min(1, srgb)) * 255);
-    };
-    const red = encode(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s);
-    const green = encode(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s);
-    const blue = encode(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s);
-    const alpha = match[4] ? Number(match[4].replace("%", "")) / (match[4].endsWith("%") ? 100 : 1) : 1;
-    return `rgba(${red}, ${green}, ${blue}, ${Math.max(0, Math.min(1, alpha))})`;
-  };
-  const convert = (input: string): string => {
-    let output = "";
-    let cursor = 0;
-    colorFunction.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = colorFunction.exec(input))) {
-      let depth = 1;
-      let end = match.index + match[0].length;
-      for (; end < input.length && depth; end++) {
-        if (input[end] === "(") depth++;
-        else if (input[end] === ")") depth--;
-      }
-      if (depth) break;
-      const expression = input.slice(match.index, end);
-      const inner = convert(expression.slice(match[0].length, -1));
-      const resolved = `${match[0]}${inner})`;
-      context.fillStyle = "#010203";
-      const sentinel = context.fillStyle;
-      context.fillStyle = resolved;
-      let color = context.fillStyle;
-      if (color === sentinel) {
-        color = oklchToRgba(resolved) ?? color;
-        const doc = context.canvas?.ownerDocument;
-        if (color === sentinel && doc) {
-          const probe = doc.createElement("span");
-          probe.style.color = resolved;
-          if (probe.style.color && doc.body) {
-            probe.style.position = "fixed";
-            probe.style.visibility = "hidden";
-            doc.body.append(probe);
-            try {
-              color = doc.defaultView?.getComputedStyle(probe).color ?? color;
-            } finally {
-              probe.remove();
-            }
-          }
-        }
-      }
-      output += input.slice(cursor, match.index);
-      if (color === "#010203") output += expression;
-      else {
-        context.clearRect(0, 0, 1, 1);
-        context.fillStyle = color;
-        if (context.fillStyle === sentinel) {
-          throw new Error(`The PDF renderer could not convert CSS color ${expression}.`);
-        }
-        context.fillRect(0, 0, 1, 1);
-        const [red, green, blue, alpha] = context.getImageData(0, 0, 1, 1).data;
-        output += `rgba(${red}, ${green}, ${blue}, ${(alpha ?? 255) / 255})`;
-      }
-      cursor = end;
-      colorFunction.lastIndex = end;
-    }
-    return output ? output + input.slice(cursor) : input;
-  };
-  return convert(value);
-}
-
 export async function downloadInvoicePdf(invoice: Invoice) {
   const [{ default: html2canvas }, { default: jsPDF }, { createRoot }, { flushSync }] =
     await Promise.all([
@@ -542,32 +461,9 @@ export async function downloadInvoicePdf(invoice: Invoice) {
       const canvas = await html2canvas(page, {
         scale: 2,
         backgroundColor: null,
+        foreignObjectRendering: true,
         useCORS: true,
         logging: false,
-        onclone: (clonedDocument) => {
-          // html2canvas 1.x does not understand modern CSS colors. Convert the
-          // invoice's computed colors with the browser's own color parser.
-          const colorCanvas = clonedDocument.createElement("canvas");
-          const context = colorCanvas.getContext("2d");
-          if (!context) throw new Error("This browser could not prepare invoice colors for PDF export.");
-          const clonedPage = clonedDocument.querySelectorAll<HTMLElement>(".invoice-paper")[index];
-          if (!clonedPage) throw new Error(`PDF page ${index + 1} could not be prepared.`);
-          const nodes = [clonedPage, ...clonedPage.querySelectorAll<HTMLElement>("*")];
-          for (const node of nodes) {
-            const computed = clonedDocument.defaultView?.getComputedStyle(node);
-            if (!computed) continue;
-            for (let propertyIndex = 0; propertyIndex < computed.length; propertyIndex++) {
-              const property = computed.item(propertyIndex);
-              const value = computed.getPropertyValue(property);
-              if (!/(?:oklch|oklab|color-mix|color|lab|lch|hwb)\(/i.test(value)) continue;
-              const compatible = resolveModernColors(value, context);
-              if (compatible === value && /\b(?:oklch|oklab|color-mix|color|lab|lch|hwb)\(/i.test(value)) {
-                throw new Error(`The PDF renderer could not convert CSS colors in ${property}.`);
-              }
-              if (compatible !== value) node.style.setProperty(property, compatible, "important");
-            }
-          }
-        },
       });
       if (!canvas.width || !canvas.height) throw new Error(`PDF page ${index + 1} could not be rendered.`);
       if (index) pdf.addPage();
