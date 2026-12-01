@@ -38,11 +38,16 @@ describe("invoice PDF download", () => {
     await downloadInvoicePdf(previewInvoice(initialData()));
 
     expect(renderPage).toHaveBeenCalledOnce();
-    expect(renderPage.mock.calls[0]?.[1]).toMatchObject({
+    const options = renderPage.mock.calls[0]?.[1];
+    expect(options).toMatchObject({
       scale: 2,
       foreignObjectRendering: true,
       backgroundColor: null,
     });
+    const clonedDocument = document.implementation.createHTMLDocument("PDF clone");
+    options?.onclone?.(clonedDocument);
+    expect(clonedDocument.documentElement.style.backgroundColor).toBe("transparent");
+    expect(clonedDocument.body.style.backgroundColor).toBe("transparent");
     expect(addImage).toHaveBeenCalledWith(
       "data:image/jpeg;base64,rendered-invoice",
       "JPEG",

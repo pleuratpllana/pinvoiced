@@ -464,6 +464,14 @@ export async function downloadInvoicePdf(invoice: Invoice) {
         foreignObjectRendering: true,
         useCORS: true,
         logging: false,
+        onclone: (clonedDocument) => {
+          // html2canvas parses the cloned html/body background colors before
+          // selecting its foreign-object renderer. The app theme uses OKLCH,
+          // which that preliminary parser rejects. The invoice page has its
+          // own paper background, so these outer wrappers can stay transparent.
+          clonedDocument.documentElement.style.setProperty("background-color", "transparent", "important");
+          clonedDocument.body.style.setProperty("background-color", "transparent", "important");
+        },
       });
       if (!canvas.width || !canvas.height) throw new Error(`PDF page ${index + 1} could not be rendered.`);
       if (index) pdf.addPage();
