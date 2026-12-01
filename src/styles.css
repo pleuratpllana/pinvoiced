@@ -332,14 +332,14 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .document-business-fields .invoice-data-row { margin-left:-14px; margin-right:-14px; padding:6px 14px; border-top-color:#fff; }
 .studio-preview .canvas-element.element-selected { border-color:transparent; }
 .document-bank > div > span { font-weight:600; }
-.payment-method-options { display: grid; gap: .65rem; }
-.payment-method-option { display: flex; align-items: center; gap: .9rem; width: 100%; padding: 1rem; border: 1px solid hsl(var(--border)); border-radius: 12px; background: hsl(var(--background)); color: inherit; text-align: left; cursor: pointer; transition: border-color .18s ease, background-color .18s ease, transform .18s ease; }
-.payment-method-option:hover { border-color: hsl(var(--foreground) / .35); background: hsl(var(--muted) / .45); transform: translateY(-1px); }
-.payment-method-option:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.payment-method-options { display: grid; gap: .8rem; }
+.payment-method-option { display: flex; align-items: center; gap: .9rem; width: 100%; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(180deg,#fff,var(--background)); color: var(--foreground); text-align: left; cursor: pointer; box-shadow: 0 2px 7px oklch(.2 0 0 / .035); transition: border-color .16s ease-out, background-color .16s ease-out, transform .16s ease-out, box-shadow .16s ease-out; }
+.payment-method-option:hover { border-color: color-mix(in oklab,var(--foreground) 38%,var(--border)); background: color-mix(in oklab,var(--muted) 64%,white); transform: translateY(-1px); box-shadow: 0 4px 11px oklch(.2 0 0 / .07); }
+.payment-method-option:focus-visible { outline: 2px solid var(--selection); outline-offset: 2px; }
 .payment-method-option > span:last-child { display: grid; gap: .25rem; min-width: 0; }
 .payment-method-option strong { font-size: .92rem; font-weight: 600; }
-.payment-method-option small { color: hsl(var(--muted-foreground)); font-size: .78rem; overflow-wrap: anywhere; }
-.payment-method-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; border-radius: 10px; background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+.payment-method-option small { color: var(--muted-foreground); font-size: .78rem; overflow-wrap: anywhere; }
+.payment-method-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; border: 1px solid var(--border); border-radius: 10px; background: var(--muted); color: var(--foreground); }
 .issuer-company-name { display: block; border-top: 0; padding: 4px 0 8px; font-size: 17px; line-height: 1.15; }
 .issuer-company-name > span { display: none; }
 .document-business-fields .invoice-data-row:not(.issuer-company-name) { grid-template-columns: 16px minmax(0,1fr); gap: 5px; padding: 6px 14px; }
@@ -488,6 +488,44 @@ body { background:var(--canvas); }
 @media(max-width:680px) {
   .page-title-actions { width:100%; }
   .page-title-actions > button { flex:1; justify-content:center; padding:0 10px; }
+}
+
+@media(max-width:680px) {
+  .table-scroll { overflow:visible; padding:8px; }
+  .table-scroll .data-table { display:block; width:100%; min-width:0; border-spacing:0; }
+  .table-scroll .data-table thead,.table-scroll .data-table tbody { display:block; width:100%; }
+  .table-scroll .data-table th,.table-scroll .data-table td { min-width:0; }
+  .table-scroll .data-table td:first-child { min-width:0; }
+  .table-scroll .data-table tbody { display:grid; gap:9px; }
+  .table-scroll .data-table tbody tr { position:relative; display:grid; width:100%; min-width:0; grid-template-columns:minmax(0,1fr) auto; align-items:center; overflow:hidden; border:1px solid var(--border); border-radius:10px; background:#fff; box-shadow:0 2px 7px oklch(.2 0 0 / .025); }
+  .table-scroll .data-table tbody td { min-width:0; padding:9px 11px; border:0; font-size:11px; overflow-wrap:anywhere; }
+  .table-scroll .data-table tbody td[data-label]::before { display:block; margin-bottom:4px; color:var(--muted-foreground); font-size:8px; font-weight:550; letter-spacing:.045em; text-transform:uppercase; content:attr(data-label); }
+  .table-scroll .data-table tbody td[data-label="Actions"] { display:flex; align-items:center; justify-content:flex-end; gap:8px; }
+  .table-scroll .data-table tbody td[data-label="Actions"]::before { margin:0; }
+  .table-scroll .data-table tbody td[data-label="Actions"] .row-actions { flex:0 0 auto; }
+
+  .invoices-data-table thead tr { display:block; }
+  .invoices-data-table thead th { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  .invoices-data-table thead th:first-child { position:static; display:flex; align-items:center; gap:8px; width:max-content; height:auto; padding:0 0 8px; overflow:visible; clip:auto; border:0; border-radius:0; background:transparent; }
+  .invoices-data-table thead th:first-child::after { color:var(--muted-foreground); font-size:10px; content:"Select all invoices"; }
+  .invoices-data-table tbody tr { grid-template-areas:"invoice invoice" "client status" "amount actions"; }
+  .invoices-data-table tbody td:nth-child(1) { position:absolute; z-index:1; top:12px; left:10px; padding:0; }
+  .invoices-data-table tbody td:nth-child(2) { grid-area:invoice; min-width:0; padding:12px 10px 10px 42px; border-bottom:1px solid var(--border); }
+  .invoices-data-table tbody td:nth-child(3) { grid-area:client; }
+  .invoices-data-table tbody td:nth-child(4) { grid-area:status; justify-self:end; text-align:right; }
+  .invoices-data-table tbody td:nth-child(5) { grid-area:amount; text-align:left; }
+  .invoices-data-table tbody td:nth-child(6) { grid-area:actions; }
+  .invoices-data-table .amount-cell { white-space:normal; }
+  .invoices-data-table .invoice-table-link { min-width:0; overflow-wrap:anywhere; }
+
+  .clients-data-table thead { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  .clients-data-table tbody tr { grid-template-areas:"client client" "email country" "actions actions"; }
+  .clients-data-table tbody td:nth-child(1) { grid-area:client; padding:12px; border-bottom:1px solid var(--border); }
+  .clients-data-table tbody td:nth-child(2) { grid-area:email; }
+  .clients-data-table tbody td:nth-child(3) { grid-area:country; justify-self:end; text-align:right; }
+  .clients-data-table tbody td:nth-child(4) { grid-area:actions; border-top:1px solid var(--border); }
+  .clients-data-table tbody td[data-label="Email"] { overflow-wrap:anywhere; }
+  .clients-data-table .invoice-table-link { min-width:0; overflow-wrap:anywhere; }
 }
 
 /* Invoice Studio workspace and editing controls */

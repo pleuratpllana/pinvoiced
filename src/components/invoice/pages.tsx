@@ -74,7 +74,7 @@ export function InvoicesPage() {
       </header>
       {data.invoices.length ? (
         <div className="table-scroll">
-          <table className="data-table">
+          <table className="data-table invoices-data-table">
             <thead>
               <tr>
                 <th><Checkbox aria-label="Select all invoices" checked={data.invoices.length > 0 && selectedIds.length === data.invoices.length} onCheckedChange={checked => setSelectedIds(checked ? data.invoices.map(invoice => invoice.id) : [])} /></th>
@@ -92,7 +92,7 @@ export function InvoicesPage() {
                   void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } });
                 }}>
                   <td><Checkbox aria-label={`Select invoice ${i.number}`} checked={selectedIds.includes(i.id)} onCheckedChange={checked => setSelectedIds(current => checked ? [...current, i.id] : current.filter(id => id !== i.id))} /></td>
-                  <td>
+                  <td data-label="Invoice">
                     <Link
                       className="invoice-table-link"
                       to="/invoices/$invoiceId/edit"
@@ -103,10 +103,10 @@ export function InvoicesPage() {
                       <span className="secondary">{i.name}</span>
                     </Link>
                   </td>
-                  <td>{i.client?.company || i.client?.name || "—"}</td>
-                  <td><span className={`status status-${invoiceStatus(i).replaceAll(" ", "-").toLowerCase()}`}>{invoiceStatus(i)}</span></td>
-                  <td className="amount-cell">{formatMoney(calculate(i).total, i.currency)}</td>
-                  <td><div className="row-actions"><RecordActionsMenu label={`invoice ${i.number}`} actions={[
+                  <td data-label="Client">{i.client?.company || i.client?.name || "—"}</td>
+                  <td data-label="Status"><span className={`status status-${invoiceStatus(i).replaceAll(" ", "-").toLowerCase()}`}>{invoiceStatus(i)}</span></td>
+                  <td className="amount-cell" data-label="Amount">{formatMoney(calculate(i).total, i.currency)}</td>
+                  <td data-label="Actions"><div className="row-actions"><RecordActionsMenu label={`invoice ${i.number}`} actions={[
                     { label: "Edit", icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } }); } },
                     { label: "Duplicate", icon: <Copy size={15} />, onSelect: () => duplicate(i.id) },
                     { label: "Delete", icon: <Trash2 size={15} />, destructive: true, onSelect: () => setDeleteTarget({ ids: [i.id], label: `${i.number} · ${i.name}` }) },
@@ -154,7 +154,7 @@ export function ClientsPage() {
       </header>
       {data.clients.length ? (
         <div className="table-scroll">
-          <table className="data-table">
+          <table className="data-table clients-data-table">
             <thead>
               <tr>
                 <th>CLIENT</th>
@@ -169,15 +169,15 @@ export function ClientsPage() {
                   if ((event.target as HTMLElement).closest("a, button, input, [role=checkbox]")) return;
                   void navigate({ to: "/clients/$clientId/edit", params: { clientId: c.id } });
                 }}>
-                  <td>
+                  <td data-label="Client">
                     <Link className="invoice-table-link" to="/clients/$clientId/edit" params={{ clientId: c.id }} aria-label={`Open ${c.company || c.name} for editing`}>
                       <strong>{c.company || c.name}</strong>
                     </Link>
                     <span className="secondary">{c.name}</span>
                   </td>
-                  <td>{c.email || "—"}</td>
-                  <td>{c.country}</td>
-                  <td><div className="row-actions"><RecordActionsMenu label={`client ${c.company || c.name}`} actions={[
+                  <td data-label="Email">{c.email || "—"}</td>
+                  <td data-label="Country">{c.country}</td>
+                  <td data-label="Actions"><div className="row-actions"><RecordActionsMenu label={`client ${c.company || c.name}`} actions={[
                     { label: "Edit", icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: "/clients/$clientId/edit", params: { clientId: c.id } }); } },
                     { label: "Delete", icon: <Trash2 size={15} />, destructive: true, onSelect: () => setDeleteTarget(c) },
                   ]} /></div>
