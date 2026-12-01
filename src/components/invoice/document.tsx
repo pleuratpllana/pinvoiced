@@ -434,14 +434,83 @@ export function InvoiceDocument({
     </div>
   );
 }
+async function rasterizeInvoicePage(page: HTMLElement, scale: number): Promise<HTMLCanvasElement> {
+  const bounds = page.getBoundingClientRect();
+  const width = Math.round(bounds.width || page.offsetWidth || PAGE_WIDTH);
+  const height = Math.round(bounds.height || page.offsetHeight || PAGE_HEIGHT);
+  const clone = page.cloneNode(true) as HTMLElement;
+  const sourceNodes = [page, ...page.querySelectorAll<HTMLElement>("*")];
+  const cloneNodes = [clone, ...clone.querySelectorAll<HTMLElement>("*")];
+  for (const [index, source] of sourceNodes.entries()) {
+    const target = cloneNodes[index];
+    if (!target) continue;
+    const computed = window.getComputedStyle(source);
+    for (let propertyIndex = 0; propertyIndex < computed.length; propertyIndex++) {
+      const property = computed.item(propertyIndex);
+      target.style.setProperty(property, computed.getPropertyValue(property));
+    }
+    if (source instanceof HTMLImageElement && target instanceof HTMLImageElement) {
+      target.src = source.currentSrc || source.src;
+    }
+  }
+  clone.style.setProperty("width", width + "px");
+  clone.style.setProperty("height", height + "px");
+  clone.style.setProperty("margin", "0");
+  clone.querySelectorAll<HTMLElement>(".invoice-term-number").forEach((term, index) => {
+    term.textContent = (index + 1) + ".";
+  });
+
+  const wrapper = document.createElement("div");
+  wrapper.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+  wrapper.style.cssText = "width:" + width + "px;height:" + height + "px;overflow:hidden";
+  const fontFaces: string[] = [];
+  for (const stylesheet of Array.from(document.styleSheets)) {
+    try {
+      for (const rule of Array.from(stylesheet.cssRules)) {
+        if (!rule.cssText.startsWith("@font-face")) continue;
+        const baseUrl = stylesheet.href || document.baseURI;
+        fontFaces.push(rule.cssText.replace(/url\((['"]?)(.*?)\1\)/g, (_match, _quote: string, url: string) => {
+          return 'url("' + new URL(url, baseUrl).href + '")';
+        }));
+      }
+    } catch {
+      // Cross-origin stylesheets cannot expose their rules; system fallback fonts remain usable.
+    }
+  }
+  if (fontFaces.length) {
+    const fontStyles = document.createElement("style");
+    fontStyles.textContent = fontFaces.join("\n");
+    wrapper.append(fontStyles);
+  }
+  wrapper.append(clone);
+  const content = new XMLSerializer().serializeToString(wrapper);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width * scale + 'px" height="' + height * scale + 'px" viewBox="0 0 ' + width + " " + height + '"><foreignObject x="0" y="0" width="' + width + '" height="' + height + '">' + content + "</foreignObject></svg>";
+  const objectUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+  try {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("The browser could not render the invoice page for PDF export."));
+      image.src = objectUrl;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("This browser could not prepare the invoice PDF image.");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export async function downloadInvoicePdf(invoice: Invoice) {
-  const [{ default: html2canvas }, { default: jsPDF }, { createRoot }, { flushSync }] =
-    await Promise.all([
-      import("html2canvas"),
-      import("jspdf"),
-      import("react-dom/client"),
-      import("react-dom"),
-    ]);
+  const [{ default: jsPDF }, { createRoot }, { flushSync }] = await Promise.all([
+    import("jspdf"),
+    import("react-dom/client"),
+    import("react-dom"),
+  ]);
   const host = document.createElement("div");
   host.className = "invoice-pdf-export-host";
   host.style.cssText = "position:fixed;left:0;top:0;width:794px;z-index:-1;pointer-events:none;--ink:#1f1f1f;--paper:#ebeae5;--paper-white:#ffffff;--foreground:#1f1f1f;--background:#ffffff;--border:#d8d7d2;--selection:#5262a8";
@@ -458,21 +527,7 @@ export async function downloadInvoicePdf(invoice: Invoice) {
     if (!pages.length) throw new Error("The invoice document is empty.");
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
     for (const [index, page] of pages.entries()) {
-      const canvas = await html2canvas(page, {
-        scale: 2,
-        backgroundColor: null,
-        foreignObjectRendering: true,
-        useCORS: true,
-        logging: false,
-        onclone: (clonedDocument) => {
-          // html2canvas parses the cloned html/body background colors before
-          // selecting its foreign-object renderer. The app theme uses OKLCH,
-          // which that preliminary parser rejects. The invoice page has its
-          // own paper background, so these outer wrappers can stay transparent.
-          clonedDocument.documentElement.style.setProperty("background-color", "transparent", "important");
-          clonedDocument.body.style.setProperty("background-color", "transparent", "important");
-        },
-      });
+      const canvas = await rasterizeInvoicePage(page, 2);
       if (!canvas.width || !canvas.height) throw new Error(`PDF page ${index + 1} could not be rendered.`);
       if (index) pdf.addPage();
       pdf.addImage(canvas.toDataURL("image/jpeg", 0.94), "JPEG", 0, 0, 210, 297, undefined, "FAST");
