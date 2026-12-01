@@ -337,15 +337,17 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .document-business-fields .invoice-data-row:not(.issuer-company-name) { grid-template-columns: 16px minmax(0,1fr); gap: 5px; padding: 6px 14px; }
 .document-business-fields .invoice-data-row > span { font-size: 8px; font-weight: 600; opacity: .82; }
 .document-summary-heading,.document-terms-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 9px; }
+.document-bank > h3 { display:flex; align-items:flex-start; min-height:23px; margin:0 0 10px; }
 .document-summary-heading h3 { margin: 0; font-size: 12px; font-weight: 550; }
 .document-summary-row,.document-totals > .document-grand-total { position: relative; }
 .document-totals > .document-grand-total { margin-top: 8px; }
 .document-summary-row:hover .invoice-field-actions,.document-summary-row .invoice-field-actions:focus-within { opacity: 1; pointer-events: auto; }
 .document-terms h3 { margin: 0; font-size: 15px; }
-.document-terms-heading { margin-bottom: 10px; }
+.document-terms-heading { align-items:flex-start; min-height:23px; margin-bottom:10px; }
 .invoice-term-add { border: 1px solid color-mix(in oklab,currentColor 20%,transparent); border-radius: 4px; padding: 3px 7px; color: inherit; background: transparent; font: inherit; font-size: 8px; cursor: pointer; }
 .invoice-term-add:hover { background: color-mix(in oklab,currentColor 8%,transparent); }
-.invoice-terms-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; counter-reset: invoice-term; }
+.invoice-terms-list { list-style: none; padding: 5px 0 0; margin: 0; display: grid; gap: 8px; counter-reset: invoice-term; }
+.document-terms > .document-invoice-note:first-of-type { margin-top:5px; }
 .invoice-terms-list > li { position: relative; display: grid; grid-template-columns: 16px minmax(0,1fr); gap: 8px; align-items: start; counter-increment: invoice-term; font-size: 9px; line-height: 1.45; }
 .invoice-term-number::before { content: counter(invoice-term) "."; }
 .invoice-terms-list > li > div { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
