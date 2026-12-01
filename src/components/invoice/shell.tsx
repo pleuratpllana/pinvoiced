@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { LayoutGrid, PenTool, FileText, Users, PanelsTopLeft, Settings2, PanelLeftClose, PanelLeftOpen, ShieldCheck, LogOut, ChevronUp, ChevronDown } from 'lucide-react';
+import { LayoutGrid, PenTool, FileText, Users, PanelsTopLeft, Settings2, PanelLeftClose, PanelLeftOpen, ShieldCheck, LogOut, UserRound, ChevronUp, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useStudio } from '@/lib/invoice/store';
@@ -26,8 +26,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="nav-profile-menu" side={collapsed ? 'right' : 'top'} align={collapsed ? 'end' : 'start'} sideOffset={8}>
-          <DropdownMenuItem asChild className="nav-profile-menu-item"><Link to="/profile">Profile</Link></DropdownMenuItem>
-          <DropdownMenuItem className="nav-profile-menu-item" onSelect={() => { void signOut(); }}><LogOut />Sign Out</DropdownMenuItem>
+          <DropdownMenuItem asChild className="nav-profile-menu-item cursor-pointer"><Link to="/profile"><UserRound />Profile</Link></DropdownMenuItem>
+          <DropdownMenuItem className="nav-profile-menu-item cursor-pointer" onSelect={() => { void signOut(); }}><LogOut />Sign Out</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <div className="nav-bottom-actions">

@@ -288,7 +288,8 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .nav-profile-chevrons svg { width:12px; height:12px; stroke-width:2.25; }
 .nav-profile-trigger[data-state="open"] .nav-profile-chevrons { color:var(--foreground); }
 .nav-profile-menu { min-width:160px; padding:5px; }
-.nav-profile-menu-item { min-height:34px; font-size:11px; }
+.nav-profile-menu-item { min-height:34px; font-size:11px; cursor:pointer; transition:background-color .15s ease,color .15s ease; }
+.nav-profile-menu-item:hover { background:var(--accent); color:var(--foreground); }
 .nav-bottom-actions { display:flex; align-items:center; justify-content:flex-end; gap:5px; margin-top:6px; }
 .nav-collapse-button { width:34px; height:34px; color:var(--muted-foreground); }
 .nav-collapsed .nav-profile-trigger { justify-content:space-between; gap:3px; padding:3px; }

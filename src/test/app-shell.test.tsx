@@ -33,8 +33,13 @@ describe("AppShell account navigation", () => {
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole("button", { name: "Account menu for Ada Lovelace" }), { key: "ArrowDown" });
     const menu = screen.getByRole("menu");
-    expect(within(menu).getAllByRole("menuitem").map(item => item.textContent?.trim())).toEqual(["Profile", "Sign Out"]);
-    expect(within(menu).getByRole("menuitem", { name: "Profile" })).toHaveAttribute("href", "/profile");
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items.map(item => item.textContent?.trim())).toEqual(["Profile", "Sign Out"]);
+    const profileItem = within(menu).getByRole("menuitem", { name: "Profile" });
+    expect(profileItem).toHaveAttribute("href", "/profile");
+    expect(profileItem).toHaveClass("cursor-pointer");
+    expect(profileItem.querySelector("svg.lucide-user-round")).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "Sign Out" })).toHaveClass("cursor-pointer");
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Sign Out" }));
     expect(signOut).toHaveBeenCalledOnce();
   });
