@@ -757,3 +757,31 @@ body { background:var(--canvas); }
   border-color:#000!important;
 }
 .invoice-paper .document-divider { background-color:#000!important; color:#000!important; }
+
+/* Keep the desktop sidebar collapse compact and let its contents follow the width change. */
+@media(min-width:901px) {
+  .app-nav {
+    transition:width .2s cubic-bezier(.2,.7,.3,1),padding .2s cubic-bezier(.2,.7,.3,1);
+  }
+  .brand,.nav-item,.nav-profile-link,.nav-bottom-actions,.nav-signout {
+    transition:padding .2s cubic-bezier(.2,.7,.3,1),gap .2s cubic-bezier(.2,.7,.3,1),width .2s cubic-bezier(.2,.7,.3,1),flex-basis .2s cubic-bezier(.2,.7,.3,1),background-color .15s ease,color .15s ease;
+  }
+  .brand-name,.nav-item > span:not(.nav-active-dot),.nav-profile-copy,.nav-signout span {
+    overflow:hidden;
+    max-width:190px;
+    opacity:1;
+    transform:translateX(0);
+    white-space:nowrap;
+    transition:max-width .18s ease,opacity .12s ease,transform .18s ease;
+  }
+  .nav-collapsed .brand-name,.nav-collapsed .nav-item > span:not(.nav-active-dot),.nav-collapsed .nav-profile-copy,.nav-collapsed .nav-signout span {
+    display:block;
+    max-width:0;
+    opacity:0;
+    transform:translateX(-4px);
+    pointer-events:none;
+  }
+  .nav-collapsed .nav-active-dot { display:none; }
+  .nav-collapse-button svg { transition:transform .2s cubic-bezier(.2,.7,.3,1); }
+  .nav-collapsed .nav-collapse-button svg { transform:rotate(180deg); }
+}

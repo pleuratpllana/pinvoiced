@@ -22,7 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Link>
       <div className="nav-bottom-actions">
         <Button type="button" variant="ghost" className="nav-signout" aria-label="Sign out" title="Sign out" onClick={() => { void signOut(); }}><LogOut size={16} /><span>Sign out</span></Button>
-        <Button size="icon" variant="ghost" className="nav-collapse-button" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
+        <Button size="icon" variant="ghost" className="nav-collapse-button" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} aria-expanded={!collapsed} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
       </div>
     </div>
   </aside><div className="app-main"><header className="app-header no-print"><div className="breadcrumb"><span>Personal workspace</span><span>/</span><strong>{active?.label || (pathname === '/profile' ? 'Profile' : 'Workspace')}</strong></div><div className="header-right"><GlobalRecordSearch /><span className="private-header"><ShieldCheck size={14} /> Workspace</span><Button asChild variant="ghost" size="icon"><Link to="/settings" aria-label="Open business settings"><Settings2 /></Link></Button></div></header>{storageError && <div role="alert" className="storage-warning no-print">{storageError}</div>}{children}</div></div>;
