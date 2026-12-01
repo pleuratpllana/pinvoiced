@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/invoice/shell";
 
-const { signOut } = vi.hoisted(() => ({ signOut: vi.fn() }));
+const { signOut, navigate } = vi.hoisted(() => ({ signOut: vi.fn(), navigate: vi.fn() }));
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...props }: { to: string; children: ReactNode; [key: string]: unknown }) => <a href={to} {...props}>{children}</a>,
+  useNavigate: () => navigate,
   useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => string }) =>
     select({ location: { pathname: "/" } }),
 }));
@@ -16,6 +17,7 @@ vi.mock("@/lib/invoice/store", () => ({
     user: { email: "ada@example.test", user_metadata: { full_name: "Ada Lovelace" } },
     cloudStatus: "synced",
     signOut,
+    data: { invoices: [], clients: [] },
   }),
 }));
 

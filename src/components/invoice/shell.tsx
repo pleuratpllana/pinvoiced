@@ -3,6 +3,7 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import { LayoutGrid, PenTool, FileText, Users, PanelsTopLeft, Settings2, PanelLeftClose, PanelLeftOpen, ShieldCheck, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useStudio } from '@/lib/invoice/store';
+import { GlobalRecordSearch } from './global-record-search';
 const nav = [{ label: 'Workspace', to: '/', icon: LayoutGrid }, { label: 'Invoice Studio', to: '/studio', icon: PenTool }, { label: 'Invoices', to: '/invoices', icon: FileText }, { label: 'Clients', to: '/clients', icon: Users }, { label: 'Templates', to: '/templates', icon: PanelsTopLeft }, { label: 'Business Settings', to: '/settings', icon: Settings2 }] as const;
 export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -24,5 +25,5 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Button size="icon" variant="ghost" className="nav-collapse-button" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button>
       </div>
     </div>
-  </aside><div className="app-main"><header className="app-header no-print"><div className="breadcrumb"><span>Personal workspace</span><span>/</span><strong>{active?.label || (pathname === '/profile' ? 'Profile' : 'Workspace')}</strong></div><div className="header-right"><span className="private-header"><ShieldCheck size={14} /> Workspace</span><Button asChild variant="ghost" size="icon"><Link to="/settings" aria-label="Open business settings"><Settings2 /></Link></Button></div></header>{storageError && <div role="alert" className="storage-warning no-print">{storageError}</div>}{children}</div></div>;
+  </aside><div className="app-main"><header className="app-header no-print"><div className="breadcrumb"><span>Personal workspace</span><span>/</span><strong>{active?.label || (pathname === '/profile' ? 'Profile' : 'Workspace')}</strong></div><div className="header-right"><GlobalRecordSearch /><span className="private-header"><ShieldCheck size={14} /> Workspace</span><Button asChild variant="ghost" size="icon"><Link to="/settings" aria-label="Open business settings"><Settings2 /></Link></Button></div></header>{storageError && <div role="alert" className="storage-warning no-print">{storageError}</div>}{children}</div></div>;
 }

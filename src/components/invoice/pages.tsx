@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Check, Copy, Download, FileText, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,10 +22,13 @@ import {
   type Business,
   type Invoice,
   type Template,
+  type Status,
 } from "@/lib/invoice/model";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CreateInvoiceButton } from "./create-invoice-button";
+import { ActiveFilterChips, NoRecordResults, RecordFilterPopover, RecordSearchInput } from "./record-search";
+import { filterClients, filterInvoices, type ClientSearchFilters, type InvoiceSearchFilters } from "@/lib/invoice/search";
 
 const settingsSections = [
   { id: "settings-business", label: "Business" },
@@ -34,12 +37,39 @@ const settingsSections = [
   { id: "settings-portability", label: "Data portability" },
 ] as const;
 
+const invoiceStatusOptions: Status[] = ["Draft", "Issued", "Pending", "Unpaid", "Partially Paid", "Paid", "Overdue", "Cancelled"];
+const initialInvoiceFilters = (): InvoiceSearchFilters => ({ query: "", statuses: [], clientId: "", dateField: "issueDate", dateFrom: "", dateTo: "", amountMin: "", amountMax: "" });
+const initialClientFilters = (): ClientSearchFilters => ({ query: "", type: "", country: "" });
+
 export function InvoicesPage() {
   const { data, newInvoice, duplicateInvoice, deleteInvoices } = useStudio();
   const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [filters, setFilters] = useState<InvoiceSearchFilters>(initialInvoiceFilters);
   const [deleteTarget, setDeleteTarget] = useState<{ ids: string[]; label: string } | null>(null);
+  const visibleInvoices = useMemo(() => filterInvoices(data.invoices, filters), [data.invoices, filters]);
+  const visibleInvoiceIds = visibleInvoices.map(invoice => invoice.id);
+  const allVisibleSelected = visibleInvoiceIds.length > 0 && visibleInvoiceIds.every(id => selectedIds.includes(id));
+  const someVisibleSelected = visibleInvoiceIds.some(id => selectedIds.includes(id));
+  const selectedOutsideFilterCount = selectedIds.filter(id => !visibleInvoiceIds.includes(id)).length;
+  const invoiceFilterChips = [
+    ...(filters.query ? [{ key: "query", label: `Search: ${filters.query}` }] : []),
+    ...(filters.statuses.length ? [{ key: "statuses", label: `Status: ${filters.statuses.join(", ")}` }] : []),
+    ...(filters.clientId ? [{ key: "clientId", label: `Client: ${data.clients.find(client => client.id === filters.clientId)?.company || data.clients.find(client => client.id === filters.clientId)?.name || "Selected client"}` }] : []),
+    ...(filters.dateFrom || filters.dateTo ? [{ key: "date", label: `${filters.dateField === "issueDate" ? "Issue" : "Due"}: ${filters.dateFrom || "…"} – ${filters.dateTo || "…"}` }] : []),
+    ...(filters.amountMin || filters.amountMax ? [{ key: "amount", label: `Amount: €${filters.amountMin || "0"} – €${filters.amountMax || "∞"}` }] : []),
+  ];
+  const clearInvoiceFilters = () => setFilters(initialInvoiceFilters());
+  const clearInvoiceFilter = (key: string) => setFilters(current => {
+    if (key === "query") return { ...current, query: "" };
+    if (key === "statuses") return { ...current, statuses: [] };
+    if (key === "clientId") return { ...current, clientId: "" };
+    if (key === "date") return { ...current, dateFrom: "", dateTo: "" };
+    if (key === "amount") return { ...current, amountMin: "", amountMax: "" };
+    return current;
+  });
+  const activeInvoiceFilterCount = filters.statuses.length + Number(Boolean(filters.clientId)) + Number(Boolean(filters.dateFrom || filters.dateTo)) + Number(Boolean(filters.amountMin || filters.amountMax));
   const create = (method: import("@/lib/invoice/model").PaymentMethod) => {
     const invoice = newInvoice(undefined, method);
     setPaymentDialogOpen(false);
@@ -70,15 +100,30 @@ export function InvoicesPage() {
           </h1>
           <p className="page-subtitle">Every draft and issued invoice, together.</p>
         </div>
-        {selectedIds.length > 0 && <Button variant="destructive" onClick={() => setDeleteTarget({ ids: selectedIds, label: `${selectedIds.length} selected invoice${selectedIds.length === 1 ? "" : "s"}` })}><Trash2 size={15} />Delete selected · {selectedIds.length}</Button>}
+        {selectedIds.length > 0 && <div className="invoice-selection-actions"><Button variant="destructive" onClick={() => setDeleteTarget({ ids: selectedIds, label: `${selectedIds.length} selected invoice${selectedIds.length === 1 ? "" : "s"}` })}><Trash2 size={15} />Delete selected · {selectedIds.length}</Button>{selectedOutsideFilterCount > 0 && <span role="status">{selectedOutsideFilterCount} selected outside current filters</span>}</div>}
         <CreateInvoiceButton onClick={() => setPaymentDialogOpen(true)} />
       </header>
       {data.invoices.length ? (
-        <div className="table-scroll">
+        <>
+          <div className="record-toolbar">
+            <RecordSearchInput value={filters.query} onChange={query => setFilters(current => ({ ...current, query }))} placeholder="Search invoice, client, or service…" label="Search invoices" />
+            <div className="record-toolbar-controls">
+              <RecordFilterPopover activeCount={activeInvoiceFilterCount}>
+                <section className="record-filter-section"><strong>Status</strong><div className="record-filter-status-list">{invoiceStatusOptions.map(status => <label className="record-filter-check" key={status}><input type="checkbox" checked={filters.statuses.includes(status)} onChange={event => setFilters(current => ({ ...current, statuses: event.target.checked ? [...current.statuses, status] : current.statuses.filter(item => item !== status) }))} />{status}</label>)}</div></section>
+                <section className="record-filter-section"><strong>Client</strong><select aria-label="Filter invoices by client" value={filters.clientId} onChange={event => setFilters(current => ({ ...current, clientId: event.target.value }))}><option value="">All clients</option>{data.clients.map(client => <option key={client.id} value={client.id}>{client.company || client.name || client.email || "Unnamed client"}</option>)}</select></section>
+                <section className="record-filter-section"><strong>Date range</strong><select aria-label="Invoice date to filter" value={filters.dateField} onChange={event => setFilters(current => ({ ...current, dateField: event.target.value as InvoiceSearchFilters["dateField"] }))}><option value="issueDate">Issue date</option><option value="dueDate">Due date</option></select><div className="record-filter-range"><label className="record-filter-field"><span>From</span><input type="date" aria-label="Invoice date from" value={filters.dateFrom} onChange={event => setFilters(current => ({ ...current, dateFrom: event.target.value }))} /></label><label className="record-filter-field"><span>To</span><input type="date" aria-label="Invoice date to" value={filters.dateTo} onChange={event => setFilters(current => ({ ...current, dateTo: event.target.value }))} /></label></div></section>
+                <section className="record-filter-section"><strong>Amount (EUR equivalent)</strong><div className="record-filter-range"><label className="record-filter-field"><span>Minimum</span><input type="number" min="0" step="0.01" aria-label="Minimum invoice amount in EUR" placeholder="0.00" value={filters.amountMin} onChange={event => setFilters(current => ({ ...current, amountMin: event.target.value }))} /></label><label className="record-filter-field"><span>Maximum</span><input type="number" min="0" step="0.01" aria-label="Maximum invoice amount in EUR" placeholder="Any" value={filters.amountMax} onChange={event => setFilters(current => ({ ...current, amountMax: event.target.value }))} /></label></div></section>
+                {activeInvoiceFilterCount > 0 && <div className="record-filter-footer"><Button type="button" variant="ghost" size="sm" onClick={clearInvoiceFilters}>Clear filters</Button></div>}
+              </RecordFilterPopover>
+              {activeInvoiceFilterCount > 0 && <Button type="button" variant="ghost" size="sm" onClick={clearInvoiceFilters}>Clear all</Button>}
+            </div>
+            <ActiveFilterChips filters={invoiceFilterChips} onClear={clearInvoiceFilter} />
+          </div>
+          {visibleInvoices.length ? <div className="table-scroll">
           <table className="data-table invoices-data-table">
             <thead>
               <tr>
-                <th><Checkbox aria-label="Select all invoices" checked={data.invoices.length > 0 && selectedIds.length === data.invoices.length} onCheckedChange={checked => setSelectedIds(checked ? data.invoices.map(invoice => invoice.id) : [])} /></th>
+                <th><Checkbox aria-label="Select all visible invoices" checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false} onCheckedChange={checked => setSelectedIds(current => checked ? [...new Set([...current, ...visibleInvoiceIds])] : current.filter(id => !visibleInvoiceIds.includes(id)))} /></th>
                 <th>INVOICE</th>
                 <th>CLIENT</th>
                 <th>STATUS</th>
@@ -87,7 +132,7 @@ export function InvoicesPage() {
               </tr>
             </thead>
             <tbody>
-              {data.invoices.map((i) => (
+              {visibleInvoices.map((i) => (
                 <tr key={i.id} className="invoice-record-row" onClick={(event) => {
                   if ((event.target as HTMLElement).closest("a, button, input, [role=checkbox]")) return;
                   void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } });
@@ -116,7 +161,8 @@ export function InvoicesPage() {
               ))}
             </tbody>
           </table>
-        </div>
+          </div> : <NoRecordResults onClear={() => { clearInvoiceFilters(); setSelectedIds([]); }} />}
+        </>
       ) : (
         <Empty title="No invoices yet." />
       )}
@@ -129,6 +175,17 @@ export function ClientsPage() {
   const { data, deleteClient } = useStudio();
   const navigate = useNavigate();
   const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
+  const [filters, setFilters] = useState<ClientSearchFilters>(initialClientFilters);
+  const visibleClients = useMemo(() => filterClients(data.clients, filters), [data.clients, filters]);
+  const countries = useMemo(() => [...new Set(data.clients.map(client => client.country.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [data.clients]);
+  const clientFilterChips = [
+    ...(filters.query ? [{ key: "query", label: `Search: ${filters.query}` }] : []),
+    ...(filters.type ? [{ key: "type", label: `Type: ${filters.type}` }] : []),
+    ...(filters.country ? [{ key: "country", label: `Country: ${filters.country}` }] : []),
+  ];
+  const activeClientFilterCount = Number(Boolean(filters.type)) + Number(Boolean(filters.country));
+  const clearClientFilters = () => setFilters(initialClientFilters());
+  const clearClientFilter = (key: string) => setFilters(current => key === "query" ? { ...current, query: "" } : key === "type" ? { ...current, type: "" } : key === "country" ? { ...current, country: "" } : current);
   const removeClient = () => {
     if (!deleteTarget) return false;
     const removed = deleteClient(deleteTarget.id);
@@ -154,7 +211,20 @@ export function ClientsPage() {
         </Button>
       </header>
       {data.clients.length ? (
-        <div className="table-scroll">
+        <>
+        <div className="record-toolbar">
+          <RecordSearchInput value={filters.query} onChange={query => setFilters(current => ({ ...current, query }))} placeholder="Search clients by name, email, or country…" label="Search clients" />
+          <div className="record-toolbar-controls">
+            <RecordFilterPopover activeCount={activeClientFilterCount}>
+              <section className="record-filter-section"><strong>Client type</strong><select aria-label="Filter clients by type" value={filters.type} onChange={event => setFilters(current => ({ ...current, type: event.target.value as ClientSearchFilters["type"] }))}><option value="">All types</option><option value="Business">Business</option><option value="Individual">Individual</option></select></section>
+              <section className="record-filter-section"><strong>Country</strong><select aria-label="Filter clients by country" value={filters.country} onChange={event => setFilters(current => ({ ...current, country: event.target.value }))}><option value="">All countries</option>{countries.map(country => <option key={country} value={country}>{country}</option>)}</select></section>
+              {activeClientFilterCount > 0 && <div className="record-filter-footer"><Button type="button" variant="ghost" size="sm" onClick={clearClientFilters}>Clear filters</Button></div>}
+            </RecordFilterPopover>
+            {activeClientFilterCount > 0 && <Button type="button" variant="ghost" size="sm" onClick={clearClientFilters}>Clear all</Button>}
+          </div>
+          <ActiveFilterChips filters={clientFilterChips} onClear={clearClientFilter} />
+        </div>
+        {visibleClients.length ? <div className="table-scroll">
           <table className="data-table clients-data-table">
             <thead>
               <tr>
@@ -165,7 +235,7 @@ export function ClientsPage() {
               </tr>
             </thead>
             <tbody>
-              {data.clients.map((c) => (
+              {visibleClients.map((c) => (
                 <tr key={c.id} className="invoice-record-row" onClick={(event) => {
                   if ((event.target as HTMLElement).closest("a, button, input, [role=checkbox]")) return;
                   void navigate({ to: "/clients/$clientId/edit", params: { clientId: c.id } });
@@ -188,7 +258,8 @@ export function ClientsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </div> : <NoRecordResults onClear={clearClientFilters} />}
+        </>
       ) : (
         <Empty title="Your client list is ready." />
       )}

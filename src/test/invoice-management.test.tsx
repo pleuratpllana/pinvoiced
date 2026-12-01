@@ -6,6 +6,7 @@ import { InvoiceStudio } from "@/components/invoice/studio";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
 import { createInvoice, emptyClient, initialData } from "@/lib/invoice/model";
 import { InvoiceDocument } from "@/components/invoice/document";
+import { GlobalRecordSearch } from "@/components/invoice/global-record-search";
 
 const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
 
@@ -56,6 +57,91 @@ describe("invoice management links", () => {
     fireEvent.keyDown(await screen.findByRole("button", { name: /Actions for invoice/ }), { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Edit" }));
     expect(navigateMock).toHaveBeenLastCalledWith({ to: "/invoices/$invoiceId/edit", params: { invoiceId: openLink.getAttribute("href")!.split("/")[2] } });
+  });
+
+  it("combines invoice search and filters while selecting only visible rows", async () => {
+    const data = initialData();
+    const acme = { ...emptyClient, id: "client-acme", company: "Acme Studio", name: "Ari", email: "ari@acme.test" };
+    const beta = { ...emptyClient, id: "client-beta", company: "Beta Labs", name: "Bo" };
+    data.clients = [acme, beta];
+    const paidInvoice = createInvoice(data);
+    Object.assign(paidInvoice, { id: "invoice-paid", number: "INV-ACME", name: "Tracking service", issueDate: "2026-01-15", dueDate: "2026-01-22", status: "Sent", statusOverride: "Paid", currency: "EUR", client: acme, items: [{ id: "acme-line", description: "Tracking implementation", detail: "", quantity: 1, price: 120 }] });
+    const draftInvoice = createInvoice(data);
+    Object.assign(draftInvoice, { id: "invoice-draft", number: "INV-BETA", name: "Tracking setup", issueDate: "2026-01-18", dueDate: "2026-01-25", currency: "USD", exchangeRate: 0.9, client: beta, items: [{ id: "beta-line", description: "Tracking implementation", detail: "", quantity: 1, price: 120 }] });
+    data.invoices = [paidInvoice, draftInvoice];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+
+    render(<StudioProvider><InvoicesPage /></StudioProvider>);
+    await screen.findByRole("link", { name: "Open invoice INV-ACME for editing" });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search invoices" }), { target: { value: "Acme" } });
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(screen.getByLabelText("Paid"));
+    fireEvent.change(screen.getByLabelText("Filter invoices by client"), { target: { value: "client-acme" } });
+    fireEvent.change(screen.getByLabelText("Invoice date from"), { target: { value: "2026-01-01" } });
+    fireEvent.change(screen.getByLabelText("Invoice date to"), { target: { value: "2026-01-31" } });
+    fireEvent.change(screen.getByLabelText("Minimum invoice amount in EUR"), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText("Maximum invoice amount in EUR"), { target: { value: "130" } });
+
+    expect(screen.getByRole("link", { name: "Open invoice INV-ACME for editing" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open invoice INV-BETA for editing" })).not.toBeInTheDocument();
+    const selectVisible = screen.getByRole("checkbox", { name: "Select all visible invoices" });
+    fireEvent.click(selectVisible);
+    expect(selectVisible).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "Delete selected · 1" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search invoices" }), { target: { value: "Beta" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all visible invoices" }));
+    expect(screen.getByRole("button", { name: "Delete selected · 2" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("1 selected outside current filters");
+  });
+
+  it("filters clients by accent-insensitive search, type, and country and offers a clear empty state", async () => {
+    const data = initialData();
+    data.clients = [
+      { ...emptyClient, id: "client-zoe", name: "Zoë Smith", company: "Acme Studio", type: "Business", country: "Kosovo" },
+      { ...emptyClient, id: "client-other", name: "Morgan Lee", company: "Other Studio", type: "Individual", country: "Germany" },
+    ];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    render(<StudioProvider><ClientsPage /></StudioProvider>);
+    await screen.findByRole("link", { name: "Open Acme Studio for editing" });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search clients" }), { target: { value: "zoe" } });
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.change(screen.getByLabelText("Filter clients by type"), { target: { value: "Business" } });
+    fireEvent.change(screen.getByLabelText("Filter clients by country"), { target: { value: "Kosovo" } });
+    expect(screen.getByRole("link", { name: "Open Acme Studio for editing" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open Other Studio for editing" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Filter clients by country"), { target: { value: "Germany" } });
+    expect(screen.getByText("No matching records")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
+    expect(screen.getByRole("link", { name: "Open Other Studio for editing" })).toBeInTheDocument();
+  });
+
+  it("opens global search with Ctrl+K and navigates from an invoice result", async () => {
+    vi.stubGlobal("ResizeObserver", class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    const data = initialData();
+    const client = { ...emptyClient, id: "client-global", company: "Acme Studio", email: "billing@acme.test" };
+    data.clients = [client];
+    const invoice = createInvoice(data);
+    Object.assign(invoice, { id: "invoice-global", number: "INV-GLOBAL", client, items: [{ id: "line-global", description: "Acme tracking", detail: "", quantity: 1, price: 75 }] });
+    data.invoices = [invoice];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    render(<StudioProvider><GlobalRecordSearch /></StudioProvider>);
+
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const search = await screen.findByPlaceholderText("Search invoices and clients…");
+    fireEvent.change(search, { target: { value: "Acme" } });
+    const result = await screen.findByRole("option", { name: /INV-GLOBAL/ });
+    fireEvent.click(result);
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/invoices/$invoiceId/edit", params: { invoiceId: "invoice-global" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Search invoices and clients" }));
+    fireEvent.change(await screen.findByPlaceholderText("Search invoices and clients…"), { target: { value: "Kosovo" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Acme Studio/ }));
+    expect(navigateMock).toHaveBeenLastCalledWith({ to: "/clients/$clientId/edit", params: { clientId: "client-global" } });
   });
 
   it("opens an existing client from its list row for editing", async () => {
