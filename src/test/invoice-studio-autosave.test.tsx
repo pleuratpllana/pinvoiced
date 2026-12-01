@@ -60,4 +60,15 @@ describe("invoice studio autosave", () => {
     render(<StudioProvider><InvoiceStudio invoiceId={invoiceId} /></StudioProvider>);
     await waitFor(() => expect(screen.getByLabelText("Invoice name")).toHaveValue("Quietly autosaved"));
   });
+
+  it("opens the browser PDF print flow using the rendered invoice document", async () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => {});
+    render(<NewDraftStudio onReady={() => {}} />);
+    await waitFor(() => expect(screen.getByLabelText("Invoice name")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "Save PDF" }));
+    await waitFor(() => expect(print).toHaveBeenCalledOnce());
+    expect(document.querySelector(".print-document .invoice-document")).toBeInTheDocument();
+    print.mockRestore();
+  });
 });

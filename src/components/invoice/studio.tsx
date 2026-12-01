@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Copy, Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Copy, Eye, Pencil, Plus, Printer, Trash2 } from "lucide-react";
 import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -331,6 +331,20 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     }
     update({ status: "Sent", issuedAt, statusOverride: value as ManualInvoiceStatus });
   };
+  const savePdf = async () => {
+    await document.fonts?.ready;
+    const printable = document.querySelector(".print-document");
+    if (!printable) {
+      toast.error("The invoice is not ready to print yet.");
+      return;
+    }
+    await Promise.all(
+      Array.from(printable.querySelectorAll("img"), async (image) => {
+        if (image.decode) await image.decode().catch(() => undefined);
+      }),
+    );
+    window.print();
+  };
   return (
     <main className={`studio ${previewMode ? "studio-preview" : ""}`}>
       <div className="studio-toolbar no-print">
@@ -361,6 +375,10 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
         <Button variant="outline" onClick={() => setPreviewMode(value => !value)} aria-pressed={previewMode}>
           {previewMode ? <Pencil /> : <Eye />}
           <span className="button-text">{previewMode ? "Return to editor" : "Preview invoice"}</span>
+        </Button>
+        <Button variant="outline" onClick={() => void savePdf()} title="Print the invoice or save it as a PDF">
+          <Printer />
+          <span className="button-text">Save PDF</span>
         </Button>
       </div>
       <div className="studio-body">
