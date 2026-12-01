@@ -436,6 +436,27 @@ export function InvoiceDocument({
 }
 export function resolveModernColors(value: string, context: CanvasRenderingContext2D): string {
   const colorFunction = /\b(?:oklch|oklab|color-mix|color|lab|lch|hwb)\(/ig;
+  const oklchToRgba = (expression: string): string | null => {
+    const match = expression.match(/^oklch\(\s*([+-]?[\d.]+%?)\s+([+-]?[\d.]+)\s+([+-]?[\d.]+)(?:deg)?(?:\s*\/\s*([\d.]+%?))?\s*\)$/i);
+    if (!match) return null;
+    const lightness = Number(match[1].replace("%", "")) / (match[1].endsWith("%") ? 100 : 1);
+    const chroma = Number(match[2]);
+    const hue = (Number(match[3]) * Math.PI) / 180;
+    const a = chroma * Math.cos(hue);
+    const b = chroma * Math.sin(hue);
+    const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const encode = (channel: number) => {
+      const srgb = channel <= 0.0031308 ? 12.92 * channel : 1.055 * channel ** (1 / 2.4) - 0.055;
+      return Math.round(Math.max(0, Math.min(1, srgb)) * 255);
+    };
+    const red = encode(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s);
+    const green = encode(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s);
+    const blue = encode(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s);
+    const alpha = match[4] ? Number(match[4].replace("%", "")) / (match[4].endsWith("%") ? 100 : 1) : 1;
+    return `rgba(${red}, ${green}, ${blue}, ${Math.max(0, Math.min(1, alpha))})`;
+  };
   const convert = (input: string): string => {
     let output = "";
     let cursor = 0;
@@ -453,11 +474,13 @@ export function resolveModernColors(value: string, context: CanvasRenderingConte
       const inner = convert(expression.slice(match[0].length, -1));
       const resolved = `${match[0]}${inner})`;
       context.fillStyle = "#010203";
+      const sentinel = context.fillStyle;
       context.fillStyle = resolved;
       let color = context.fillStyle;
-      if (color === "#010203") {
+      if (color === sentinel) {
+        color = oklchToRgba(resolved) ?? color;
         const doc = context.canvas?.ownerDocument;
-        if (doc) {
+        if (color === sentinel && doc) {
           const probe = doc.createElement("span");
           probe.style.color = resolved;
           if (probe.style.color && doc.body) {
@@ -477,7 +500,7 @@ export function resolveModernColors(value: string, context: CanvasRenderingConte
       else {
         context.clearRect(0, 0, 1, 1);
         context.fillStyle = color;
-        if (context.fillStyle === "#010203") {
+        if (context.fillStyle === sentinel) {
           throw new Error(`The PDF renderer could not convert CSS color ${expression}.`);
         }
         context.fillRect(0, 0, 1, 1);
@@ -538,6 +561,9 @@ export async function downloadInvoicePdf(invoice: Invoice) {
               const value = computed.getPropertyValue(property);
               if (!/(?:oklch|oklab|color-mix|color|lab|lch|hwb)\(/i.test(value)) continue;
               const compatible = resolveModernColors(value, context);
+              if (compatible === value && /\b(?:oklch|oklab|color-mix|color|lab|lch|hwb)\(/i.test(value)) {
+                throw new Error(`The PDF renderer could not convert CSS colors in ${property}.`);
+              }
               if (compatible !== value) node.style.setProperty(property, compatible, "important");
             }
           }

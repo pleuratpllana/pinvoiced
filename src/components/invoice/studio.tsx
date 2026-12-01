@@ -80,13 +80,8 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     autoSaveTimer.current = window.setTimeout(() => {
       const issued = draft.status !== "Draft";
       const persisted = issued ? updateIssued(draft) : saveInvoice(draft);
-      dirty.current = false;
+      dirty.current = !persisted;
       setSaveState(persisted ? "saved" : "error");
-      if (persisted) toast.success(issued ? "Invoice revision saved" : "Draft saved", { id: `autosave-${draft.id}` });
-      else
-        toast.error("This change could not be saved. Check storage availability.", {
-          id: `autosave-${draft.id}`,
-        });
     }, 650);
     return () => {
       if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
@@ -154,6 +149,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
       </main>
     );
   const update = (changes: Partial<Invoice>) => {
+    if (!Object.entries(changes).some(([key, value]) => !Object.is(draft[key as keyof Invoice], value))) return;
     dirty.current = true;
     setDraft((current) => (current ? { ...current, ...changes } : current));
   };
@@ -322,11 +318,13 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     setIssueConfirmOpen(true);
   };
   const onSave = () => {
+    if (!dirty.current) return;
     if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
     autoSaveTimer.current = null;
-    dirty.current = false;
+    setSaveState("saving");
     const isIssued = draft.status !== "Draft";
     const persisted = isIssued ? updateIssued(draft) : saveInvoice(draft);
+    dirty.current = !persisted;
     setSaveState(persisted ? "saved" : "error");
     if (persisted) toast.success(isIssued ? "Invoice revision saved; issued date and number retained" : "Draft saved");
     else toast.error("Changes could not be saved. Check storage availability.");

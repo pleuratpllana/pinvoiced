@@ -39,4 +39,22 @@ describe("PDF CSS color conversion", () => {
     expect(resolveModernColors("color-mix(in oklab, oklch(60% 0.1 240), white)", context))
       .toBe("rgba(44, 55, 66, 1)");
   });
+
+  it("converts OKLCH mathematically when the canvas does not support it", () => {
+    let fillStyle = "";
+    const context = {
+      get fillStyle() { return fillStyle; },
+      set fillStyle(value: string) {
+        if (value === "#010203") fillStyle = "rgb(1, 2, 3)";
+        else if (value.startsWith("rgba(")) fillStyle = value;
+      },
+      clearRect() {},
+      fillRect() {},
+      getImageData() { return { data: new Uint8ClampedArray([100, 120, 140, 255]) }; },
+    } as unknown as CanvasRenderingContext2D;
+
+    const converted = resolveModernColors("oklch(60% 0.1 240)", context);
+    expect(converted).toMatch(/^rgba\(\d+, \d+, \d+, 1\)$/);
+    expect(converted).not.toContain("oklch");
+  });
 });
