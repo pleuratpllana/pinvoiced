@@ -187,4 +187,26 @@ describe("invoice studio autosave", () => {
       color: "rgb(161, 35, 69)",
     }));
   });
+
+  it("applies service typography across all rows and allows an individual item override", async () => {
+    render(<NewDraftStudio onReady={() => {}} />);
+    await waitFor(() => expect(screen.getByLabelText("Invoice name")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Line items" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Text element" }));
+    fireEvent.click(screen.getByRole("option", { name: "All service text" }));
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Font size" }), { target: { value: "20" } });
+
+    const description = document.querySelector(".studio-canvas .kind-services [data-typography-key$='.description']");
+    const details = document.querySelector(".studio-canvas .kind-services [data-typography-key$='.detail']");
+    await waitFor(() => {
+      expect(description).toHaveStyle({ fontSize: "20px" });
+      expect(details).toHaveStyle({ fontSize: "20px" });
+    });
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Text element" }));
+    fireEvent.click(screen.getByRole("option", { name: "Item 1 · description" }));
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Font size" }), { target: { value: "24" } });
+    await waitFor(() => expect(description).toHaveStyle({ fontSize: "24px" }));
+    expect(details).toHaveStyle({ fontSize: "20px" });
+  });
 });

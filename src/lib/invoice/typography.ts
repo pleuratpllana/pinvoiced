@@ -47,13 +47,16 @@ export function typographyTargetsFor(element: Element, invoice: Invoice): Typogr
     case "text":
       return [{ key: "content", label: element.name || "Text" }];
     case "services":
-      return invoice.items.flatMap((item, index) => [
-        { key: `item.${item.id}.description`, label: `Item ${index + 1} · description` },
-        { key: `item.${item.id}.detail`, label: `Item ${index + 1} · details` },
-        { key: `item.${item.id}.quantity`, label: `Item ${index + 1} · quantity` },
-        { key: `item.${item.id}.price`, label: `Item ${index + 1} · unit price` },
-        { key: `item.${item.id}.total`, label: `Item ${index + 1} · amount` },
-      ]);
+      return [
+        { key: "services.all", label: "All service text" },
+        ...invoice.items.flatMap((item, index) => [
+          { key: `item.${item.id}.description`, label: `Item ${index + 1} · description` },
+          { key: `item.${item.id}.detail`, label: `Item ${index + 1} · details` },
+          { key: `item.${item.id}.quantity`, label: `Item ${index + 1} · quantity` },
+          { key: `item.${item.id}.price`, label: `Item ${index + 1} · unit price` },
+          { key: `item.${item.id}.total`, label: `Item ${index + 1} · amount` },
+        ]),
+      ];
     case "totals": {
       const fields = invoice.paymentSummaryFields ?? ["subtotal", "taxes", "total"];
       const labels: Record<PaymentSummaryField, string> = {

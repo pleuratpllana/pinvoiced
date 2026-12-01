@@ -88,6 +88,9 @@ function elementTextStyle(el: Element, key: string): CSSProperties {
     ...(style.color === undefined ? {} : { color: style.color === "ink" ? "var(--ink)" : style.color }),
   };
 }
+function serviceTextStyle(el: Element, key: string): CSSProperties {
+  return { ...elementTextStyle(el, "services.all"), ...elementTextStyle(el, key) };
+}
 export function ElementContent({
   element: el,
   invoice,
@@ -273,7 +276,7 @@ export function ElementContent({
             {items.map((i) => (
               <tr key={i.id}>
                 <td>
-                  <div data-typography-key={`item.${i.id}.description`} style={elementTextStyle(el, `item.${i.id}.description`)}>
+                  <div data-typography-key={`item.${i.id}.description`} style={serviceTextStyle(el, `item.${i.id}.description`)}>
                     {field(
                       `item.${i.id}.description`,
                       "Service description",
@@ -283,7 +286,7 @@ export function ElementContent({
                     )}
                   </div>
                   {(i.detail || editable) && (
-                    <small data-typography-key={`item.${i.id}.detail`} style={elementTextStyle(el, `item.${i.id}.detail`)}>
+                    <small data-typography-key={`item.${i.id}.detail`} style={serviceTextStyle(el, `item.${i.id}.detail`)}>
                       {field(
                         `item.${i.id}.detail`,
                         "Service details",
@@ -294,8 +297,8 @@ export function ElementContent({
                     </small>
                   )}
                   <small>
-                    <span data-typography-key={`item.${i.id}.quantity`} style={{ ...elementTextStyle(el, `item.${i.id}.quantity`), display: "inline-block", width: "46%" }}>{field(`item.${i.id}.quantity`, "Quantity", String(i.quantity), "number")}</span> ×{" "}
-                    <span data-typography-key={`item.${i.id}.price`} style={{ ...elementTextStyle(el, `item.${i.id}.price`), display: "inline-block", width: "46%" }}>{field(
+                    <span data-typography-key={`item.${i.id}.quantity`} style={{ ...serviceTextStyle(el, `item.${i.id}.quantity`), display: "inline-block", width: "46%" }}>{field(`item.${i.id}.quantity`, "Quantity", String(i.quantity), "number")}</span> ×{" "}
+                    <span data-typography-key={`item.${i.id}.price`} style={{ ...serviceTextStyle(el, `item.${i.id}.price`), display: "inline-block", width: "46%" }}>{field(
                       `item.${i.id}.price`,
                       "Unit price",
                       String(i.price),
@@ -305,7 +308,7 @@ export function ElementContent({
                     )}</span>
                   </small>
                 </td>
-                <td><div data-typography-key={`item.${i.id}.total`} style={{ ...elementTextStyle(el, `item.${i.id}.total`), width: "100%" }}>{formatMoney(i.price * i.quantity, invoice.currency)}</div></td>
+                <td><div data-typography-key={`item.${i.id}.total`} style={{ ...serviceTextStyle(el, `item.${i.id}.total`), width: "100%" }}>{formatMoney(i.price * i.quantity, invoice.currency)}</div></td>
               </tr>
             ))}
           </tbody>
