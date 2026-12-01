@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, normalizeIssuerLogoPosition, type Client, type ClientImageAsset, type Business, type PaymentMethod, today, dueDate } from './model';
+import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, normalizeIssuerLogoPosition, type Client, type Business, type PaymentMethod, today, dueDate } from './model';
 
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -8,45 +8,45 @@ import { fetchRemoteState, saveRemoteState, readSyncedBase, writeSyncedBase, cle
 const STORAGE_KEY = 'personal-invoice-studio.v1';
 const SYNC_CHANNEL = 'personal-invoice-studio.sync.v1';
 function normalizeStudioData(saved: StudioData): StudioData {
+  type LegacyImage = { id: string; name?: string };
+  type LegacyAsset = { dataUrl: string; width: number; height: number };
+  type LegacyClient = Client & { images?: LegacyImage[] };
+  type LegacyLineItem = Invoice['items'][number] & { images?: LegacyImage[] };
+  type LegacyInvoice = Invoice & { items: LegacyLineItem[]; client: LegacyClient | null };
+  const legacyData = saved as StudioData & { imageAssets?: Record<string, LegacyAsset>; clients: LegacyClient[]; invoices: LegacyInvoice[] };
   const migratedBusiness = { ...emptyBusiness, ...saved.business };
+  const legacyAssets = legacyData.imageAssets ?? {};
+  const { imageAssets: _legacyImageAssets, ...savedData } = legacyData;
+  const clients = legacyData.clients.map((client: LegacyClient) => {
+    const { images, ...currentClient } = client;
+    const migratedLogo = images?.map(image => legacyAssets[image.id]?.dataUrl).find(Boolean);
+    return { ...emptyClient, ...currentClient, logo: currentClient.logo || migratedLogo || "" };
+  });
+  const clientById = new Map(clients.map(client => [client.id, client]));
   return {
-    ...saved,
+    ...savedData,
     business: migratedBusiness,
-    clients: saved.clients.map(client => ({ ...emptyClient, ...client, images: client.images ?? [] })),
-    imageAssets: saved.imageAssets ?? {},
+    clients,
     taxPayments: saved.taxPayments ?? [],
-    invoices: saved.invoices.map(invoice => ({
+    invoices: legacyData.invoices.map((invoice: LegacyInvoice) => ({
       ...invoice,
-      items: invoice.items.map(item => ({ ...item, images: item.images ?? [] })),
+      items: invoice.items.map((item: LegacyLineItem) => { const { images: _legacyImages, ...currentItem } = item; return currentItem; }),
       elements: normalizeIssuerLogoPosition(invoice.elements),
       terms: invoice.terms ?? (invoice.legalTerms ? [{ id: 'legacy-legal-term', text: invoice.legalTerms }] : []),
       paymentSummaryFields: invoice.paymentSummaryFields ?? ['subtotal', 'taxes', 'total'] as Invoice['paymentSummaryFields'],
       paymentMethod: invoice.paymentMethod ?? 'bank',
       business: { ...emptyBusiness, ...invoice.business },
-      client: invoice.client ? { ...emptyClient, ...invoice.client, images: [] } : null,
+      client: invoice.client ? (() => {
+        const { images, ...snapshot } = invoice.client;
+        const migratedLogo = images?.map(image => legacyAssets[image.id]?.dataUrl).find(Boolean);
+        return { ...emptyClient, ...snapshot, logo: snapshot.logo || migratedLogo || clientById.get(snapshot.id)?.logo || "" };
+      })() : null,
       issuerFields: invoice.issuerFields ?? [...DEFAULT_ISSUER_FIELDS],
       recipientFields: invoice.recipientFields ?? [...DEFAULT_RECIPIENT_FIELDS],
       paymentTerms: invoice.paymentTerms ?? migratedBusiness.paymentTerms,
       legalTerms: invoice.legalTerms ?? migratedBusiness.legalTerms,
     })),
   };
-}
-function pruneImageAssets(data: StudioData): Record<string, ClientImageAsset> {
-  const used = new Set<string>();
-  for (const client of data.clients) for (const image of client.images ?? []) used.add(image.id);
-  const addInvoiceImages = (invoice: Pick<Invoice, 'items'>) => {
-    for (const item of invoice.items) for (const image of item.images ?? []) used.add(image.id);
-  };
-  for (const invoice of data.invoices) {
-    addInvoiceImages(invoice);
-    for (const revision of invoice.revisions ?? []) {
-      try {
-        const snapshot = JSON.parse(revision.snapshot) as Invoice;
-        if (Array.isArray(snapshot.items)) addInvoiceImages(snapshot);
-      } catch { /* Ignore malformed legacy revision snapshots. */ }
-    }
-  }
-  return Object.fromEntries(Object.entries(data.imageAssets ?? {}).filter(([id]) => used.has(id)));
 }
 function readStoredData(raw: string | null): StudioData | null {
   if (!raw) return null;
@@ -73,7 +73,7 @@ interface Store {
   newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice; duplicateInvoice: (id: string) => Invoice | null; saveInvoice: (invoice: Invoice) => boolean;
   deleteInvoice: (id: string) => boolean; deleteInvoices: (ids: string[]) => boolean;
   updateIssued: (invoice: Invoice) => boolean;
-  saveClient: (client: Client, imageAssets?: Record<string, ClientImageAsset>) => boolean; deleteClient: (id: string) => boolean;
+  saveClient: (client: Client) => boolean; deleteClient: (id: string) => boolean;
   saveBusiness: (business: Business) => boolean;
   saveTaxPayment: (payment: Omit<TaxPaymentRecord, 'updatedAt'>) => boolean;
   deleteTemplate: (id: string) => boolean; replace: (data: StudioData) => boolean;
@@ -93,7 +93,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Writes a snapshot locally (cache + other tabs) without merging. */
   function applyLocal(next: StudioData) {
-    const candidate = { ...next, syncVersion: { counter: (latestData.current.syncVersion?.counter ?? 0) + 1, writer: writer.current } };
+    const normalized = normalizeStudioData(next);
+    const candidate = { ...normalized, syncVersion: { counter: (latestData.current.syncVersion?.counter ?? 0) + 1, writer: writer.current } };
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate)); } catch { /* cache only */ }
     latestData.current = candidate;
     setData(candidate);
@@ -115,7 +116,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const result = await saveRemoteState(c.base.revision, local);
         if (cloud.current !== c) return false;
         if (result.saved) { c.base = { revision: result.revision, data: local }; writeSyncedBase(c.userId, c.base); continue; }
-        const remote = result.data ?? initialData();
+        const remote = result.data ? normalizeStudioData(result.data) : initialData();
         const merged = mergeConcurrentState(c.base.data ?? initialData(), latestData.current, remote);
         c.base = { revision: result.revision, data: remote };
         writeSyncedBase(c.userId, c.base);
@@ -154,11 +155,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       if (cloud.current !== c) return;
       if (!c.loaded) {
         // First load in this browser: merge existing local records into the cloud copy.
-        const base = readSyncedBase(c.userId);
-        const remoteData = remote.data ?? initialData();
+        const storedBase = readSyncedBase(c.userId);
+        const base = storedBase ? { ...storedBase, data: storedBase.data ? normalizeStudioData(storedBase.data) : null } : null;
+        const remoteData = remote.data ? normalizeStudioData(remote.data) : initialData();
         const merged = mergeConcurrentState(base?.data ?? initialData(), latestData.current, remoteData);
         merged.business = { ...merged.business, nextNumber: Math.max(latestData.current.business.nextNumber, remoteData.business.nextNumber, merged.business.nextNumber) };
-        c.base = { revision: remote.revision, data: remote.data };
+        c.base = { revision: remote.revision, data: remote.data ? remoteData : null };
         c.loaded = true;
         if (remote.data) writeSyncedBase(c.userId, c.base);
         applyLocal(merged);
@@ -166,11 +168,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (remote.revision <= c.base.revision || !remote.data) return;
-      const merged = mergeConcurrentState(c.base.data ?? initialData(), latestData.current, remote.data);
-      c.base = remote;
+      const remoteData = normalizeStudioData(remote.data);
+      const merged = mergeConcurrentState(c.base.data ?? initialData(), latestData.current, remoteData);
+      c.base = { ...remote, data: remoteData };
       writeSyncedBase(c.userId, c.base);
       if (!sameCloudData(merged, latestData.current)) applyLocal(merged);
-      if (!sameCloudData(merged, remote.data)) await syncNow(); else setCloudStatus('synced');
+      if (!sameCloudData(merged, remoteData)) await syncNow(); else setCloudStatus('synced');
     } catch { setCloudStatus('error'); }
   }
   useEffect(() => {
@@ -216,6 +219,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       if (raw) {
         const parsed = readStoredData(raw);
         if (!parsed) throw new Error('Saved data is invalid.');
+        if (JSON.stringify(parsed) !== raw) {
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed)); } catch { /* The in-memory migration remains available. */ }
+        }
         latestData.current = parsed;
         setData(parsed);
       }
@@ -262,7 +268,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         counter: Math.max(data.syncVersion?.counter ?? 0, remote.syncVersion?.counter ?? 0) + 1,
         writer: writer.current,
       };
-      const candidate = { ...merged, syncVersion: revision, imageAssets: pruneImageAssets(merged) };
+      const candidate = { ...normalizeStudioData(merged), syncVersion: revision };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate));
       latestData.current = candidate;
       setData(candidate);
@@ -372,7 +378,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       };
       return persist({ ...data, invoices: data.invoices.map(i => i.id === invoice.id ? next : i) });
     },
-    saveClient(client, imageAssets = {}) { return persist({ ...data, imageAssets: { ...(data.imageAssets ?? {}), ...imageAssets }, clients: [...data.clients.filter(c => c.id !== client.id), { ...client, images: client.images ?? [] }] }); },
+    saveClient(client) { return persist({ ...data, clients: [...data.clients.filter(c => c.id !== client.id), { ...client, logo: client.logo ?? "" }] }); },
     deleteClient(id) { return persist({ ...data, clients: data.clients.filter(c => c.id !== id) }); },
     saveBusiness(business) { return persist({ ...data, business }); },
     saveTaxPayment(payment) {
@@ -385,7 +391,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return persist({ ...data, taxPayments: [...data.taxPayments.filter(item => item.year !== payment.year || item.quarter !== payment.quarter), record] });
     },
     deleteTemplate(id) { return persist({ ...data, templates: data.templates.filter(t => t.id !== id) }); },
-    replace(next) { return persist({ ...next, business: { ...emptyBusiness, ...next.business }, clients: next.clients.map(client => ({ ...emptyClient, ...client })), taxPayments: next.taxPayments ?? [], invoices: next.invoices.map(invoice => ({ ...invoice, elements: normalizeIssuerLogoPosition(invoice.elements), terms: invoice.terms ?? (invoice.legalTerms ? [{ id: 'legacy-legal-term', text: invoice.legalTerms }] : []), paymentSummaryFields: invoice.paymentSummaryFields ?? ['subtotal', 'taxes', 'total'] as Invoice['paymentSummaryFields'], paymentMethod: invoice.paymentMethod ?? 'bank', business: { ...emptyBusiness, ...invoice.business }, client: invoice.client ? { ...emptyClient, ...invoice.client } : null, issuerFields: invoice.issuerFields ?? [...DEFAULT_ISSUER_FIELDS], recipientFields: invoice.recipientFields ?? [...DEFAULT_RECIPIENT_FIELDS], paymentTerms: invoice.paymentTerms ?? next.business.paymentTerms, legalTerms: invoice.legalTerms ?? next.business.legalTerms })) }); },
+    replace(next) { return persist(normalizeStudioData({ ...next, business: { ...emptyBusiness, ...next.business }, clients: next.clients.map(client => ({ ...emptyClient, ...client })), taxPayments: next.taxPayments ?? [], invoices: next.invoices.map(invoice => ({ ...invoice, elements: normalizeIssuerLogoPosition(invoice.elements), terms: invoice.terms ?? (invoice.legalTerms ? [{ id: 'legacy-legal-term', text: invoice.legalTerms }] : []), paymentSummaryFields: invoice.paymentSummaryFields ?? ['subtotal', 'taxes', 'total'] as Invoice['paymentSummaryFields'], paymentMethod: invoice.paymentMethod ?? 'bank', business: { ...emptyBusiness, ...invoice.business }, client: invoice.client ? { ...emptyClient, ...invoice.client } : null, issuerFields: invoice.issuerFields ?? [...DEFAULT_ISSUER_FIELDS], recipientFields: invoice.recipientFields ?? [...DEFAULT_RECIPIENT_FIELDS], paymentTerms: invoice.paymentTerms ?? next.business.paymentTerms, legalTerms: invoice.legalTerms ?? next.business.legalTerms })) })); },
   };
   return <Context.Provider value={store}>{children}</Context.Provider>;
 }

@@ -8,7 +8,6 @@ import {
   type Element,
   type Invoice,
   type LineItem,
-  type ClientImageAsset,
   type IssuerField,
   type RecipientField,
   type PaymentSummaryField,
@@ -26,7 +25,7 @@ export function pageItems(items: LineItem[]): LineItem[][] {
   for (const item of items) {
     const row = Math.max(
       42,
-      26 + Math.ceil(item.description.length / 70) * 15 + Math.ceil(item.detail.length / 90) * 12 + Math.ceil((item.images?.length ?? 0) / 4) * 34,
+      26 + Math.ceil(item.description.length / 70) * 15 + Math.ceil(item.detail.length / 90) * 12,
     );
     if (height + row > 240 && page.length) {
       pages.push(page);
@@ -92,7 +91,6 @@ function elementTextStyle(el: Element, key: string): CSSProperties {
 export function ElementContent({
   element: el,
   invoice,
-  imageAssets = {},
   items = invoice.items,
   page = 0,
   pages = 1,
@@ -106,7 +104,6 @@ export function ElementContent({
 }: {
   element: Element;
   invoice: Invoice;
-  imageAssets?: Record<string, ClientImageAsset>;
   items?: LineItem[];
   page?: number;
   pages?: number;
@@ -249,7 +246,7 @@ export function ElementContent({
       const choices = Object.entries(definitions).map(([key, value]) => ({ key: key as RecipientField, label: value.label }));
       return (
         <div className="document-client">
-          <div className="document-section-heading"><h2 data-typography-key="client.title" style={elementTextStyle(el, "client.title")}>To</h2>{addFieldSelect("recipient", fields, choices, onRecipientFieldsChange ?? (() => {}))}</div>
+          <div className="document-section-heading"><div className="document-recipient-title"><h2 data-typography-key="client.title" style={elementTextStyle(el, "client.title")}>To</h2>{c?.logo && <img className="document-client-logo" src={c.logo} alt={`${c.company || c.name || "Client"} logo`} />}</div>{addFieldSelect("recipient", fields, choices, onRecipientFieldsChange ?? (() => {}))}</div>
           {fields.map((key, index) => {
             const definition = definitions[key];
             if (!editable && !definition.value.trim()) return null;
@@ -307,12 +304,6 @@ export function ElementContent({
                       formatMoney(i.price, invoice.currency),
                     )}</span>
                   </small>
-                  {(i.images ?? []).length > 0 && <div className="invoice-item-images" aria-label="Selected client images">
-                    {(i.images ?? []).map(image => {
-                      const asset = imageAssets[image.id];
-                      return asset ? <img key={image.id} src={asset.dataUrl} alt={image.name} title={image.name} width={36} height={36} /> : null;
-                    })}
-                  </div>}
                 </td>
                 <td><div data-typography-key={`item.${i.id}.total`} style={{ ...elementTextStyle(el, `item.${i.id}.total`), width: "100%" }}>{formatMoney(i.price * i.quantity, invoice.currency)}</div></td>
               </tr>
@@ -435,11 +426,9 @@ export function ElementContent({
 }
 export function InvoiceDocument({
   invoice,
-  imageAssets = {},
   className = "",
 }: {
   invoice: Invoice;
-  imageAssets?: Record<string, ClientImageAsset>;
   className?: string;
 }) {
   const pages = pageItems(invoice.items);
@@ -464,7 +453,6 @@ export function InvoiceDocument({
                 <ElementContent
                   element={el}
                   invoice={invoice}
-                  imageAssets={imageAssets}
                   items={items}
                   page={p}
                   pages={pages.length}

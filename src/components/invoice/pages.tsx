@@ -9,6 +9,7 @@ import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
 import { RecordActionsMenu } from "./record-actions-menu";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
+import { prepareLogoImage } from "@/lib/invoice/logo-image";
 import {
   calculate,
   formatMoney,
@@ -103,7 +104,7 @@ export function InvoicesPage() {
                       <span className="secondary">{i.name}</span>
                     </Link>
                   </td>
-                  <td data-label="Client">{i.client?.company || i.client?.name || "—"}</td>
+                  <td data-label="Client"><span className="client-table-identity">{i.client?.logo && <img src={i.client.logo} alt="" />}{i.client?.company || i.client?.name || "—"}</span></td>
                   <td data-label="Status"><span className={`status status-${invoiceStatus(i).replaceAll(" ", "-").toLowerCase()}`}>{invoiceStatus(i)}</span></td>
                   <td className="amount-cell" data-label="Amount">{formatMoney(calculate(i).total, i.currency)}</td>
                   <td data-label="Actions"><div className="row-actions"><RecordActionsMenu label={`invoice ${i.number}`} actions={[
@@ -170,7 +171,8 @@ export function ClientsPage() {
                   void navigate({ to: "/clients/$clientId/edit", params: { clientId: c.id } });
                 }}>
                   <td data-label="Client">
-                    <Link className="invoice-table-link" to="/clients/$clientId/edit" params={{ clientId: c.id }} aria-label={`Open ${c.company || c.name} for editing`}>
+                    <Link className="invoice-table-link client-table-identity" to="/clients/$clientId/edit" params={{ clientId: c.id }} aria-label={`Open ${c.company || c.name} for editing`}>
+                      {c.logo && <img src={c.logo} alt="" />}
                       <strong>{c.company || c.name}</strong>
                     </Link>
                     <span className="secondary">{c.name}</span>
@@ -230,7 +232,6 @@ export function TemplatesPage() {
                       elements: t.elements,
                       paper: t.paper,
                     }}
-                    imageAssets={data.imageAssets}
                   />
                 </div>
               </div>
@@ -300,33 +301,8 @@ export function SettingsPage() {
   };
   const uploadCompanyLogo = async (file?: File) => {
     if (!file) return;
-    if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
-      toast.error("Choose a PNG, JPG, WebP, or GIF logo.");
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error("Logo files must be 2 MB or smaller.");
-      return;
-    }
     try {
-      const original = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read logo"));
-        reader.onerror = () => reject(new Error("Could not read logo"));
-        reader.readAsDataURL(file);
-      });
-      const image = new Image();
-      image.src = original;
-      await image.decode();
-      const scale = Math.min(1, 1200 / image.naturalWidth, 800 / image.naturalHeight);
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("Could not process logo");
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const logo = canvas.toDataURL("image/webp", 0.88);
-      if (logo.length > 1_200_000) throw new Error("This logo is too detailed. Choose a smaller image file.");
+      const logo = await prepareLogoImage(file);
       setBusiness((current) => ({ ...current, logo }));
       toast.success("Logo added. Save settings to apply it.");
     } catch (error) {

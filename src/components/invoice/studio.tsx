@@ -352,7 +352,6 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const selectedTextStyle = selectedElement?.textStyles?.[activeTypographyKey] ?? {};
   const lock = (draft.status !== "Draft" && !editMode) || actionBusy;
   const suggestion = taxSuggestion(draft.business, draft.client);
-  const selectedClient = data.clients.find(client => client.id === draft.client?.id) ?? null;
   const changeStatus = (value: string) => {
     if (value === "Cancelled") { update({ status: "Cancelled", statusOverride: undefined }); return; }
     if (value === "Draft") { update({ status: "Draft", statusOverride: undefined, issuedAt: "" }); return; }
@@ -606,8 +605,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           <ChoiceField label="Client" value={draft.client?.id ?? ""} onChange={(value) => {
                 const client = data.clients.find((c) => c.id === value) ?? null;
                 update({
-                  client: client ? { ...client, images: [] } : null,
-                  ...(client?.id !== draft.client?.id ? { items: draft.items.map(item => ({ ...item, images: [] })) } : {}),
+                  client: client ? { ...client } : null,
                   currency: client?.currency ?? draft.currency,
                   ...(client
                     ? {
@@ -722,7 +720,6 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
                           items={items}
                           page={page}
                           pages={pageItems(draft.items).length}
-                          imageAssets={data.imageAssets}
                           editable={!lock && !element.locked && !previewMode}
                           onFieldChange={changeInlineField}
                           onIssuerFieldsChange={changeIssuerFields}
@@ -801,18 +798,6 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
                   onChange={(e) => changeItem(item.id, { detail: e.target.value })}
                 />
               </Field>
-              {draft.client && <div className="invoice-client-image-picker">
-                <span className="field-label">Client images for this item</span>
-                {((selectedClient?.images ?? []).length || (item.images ?? []).length) ? <div className="invoice-client-image-options">{[...(selectedClient?.images ?? []), ...(item.images ?? []).filter(selected => !(selectedClient?.images ?? []).some(image => image.id === selected.id))].map(image => {
-                  const asset = data.imageAssets?.[image.id];
-                  const checked = (item.images ?? []).some(selected => selected.id === image.id);
-                  return <label className="invoice-client-image-option" key={image.id}>
-                    <input type="checkbox" checked={checked} disabled={lock || !asset} onChange={event => changeItem(item.id, { images: event.target.checked ? [...(item.images ?? []), image] : (item.images ?? []).filter(selected => selected.id !== image.id) })} />
-                    {asset ? <img src={asset.dataUrl} alt="" /> : <span className="invoice-client-image-placeholder" />}
-                    <span title={image.name}>{image.name}</span>
-                  </label>;
-                })}</div> : <span className="field-hint">No images are saved for this client.</span>}
-              </div>}
               <div className="form-grid">
                 <NumberField
                   label="Quantity"
@@ -905,10 +890,10 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
       <ClientDialog
         open={clientOpen}
         onOpenChange={setClientOpen}
-        onSaved={(client) => update({ client: { ...client, images: [] } })}
+        onSaved={(client) => update({ client: { ...client } })}
       />
       <div className="print-document">
-        <InvoiceDocument invoice={draft} imageAssets={data.imageAssets} />
+        <InvoiceDocument invoice={draft} />
       </div>
     </main>
   );

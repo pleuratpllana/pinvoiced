@@ -5,20 +5,20 @@ import { ClientEditPage } from "@/components/invoice/client-edit-page";
 import { StudioProvider } from "@/lib/invoice/store";
 import { createInvoice, initialData } from "@/lib/invoice/model";
 
-const { navigate, prepareClientImage } = vi.hoisted(() => ({ navigate: vi.fn(), prepareClientImage: vi.fn() }));
+const { navigate, prepareLogoImage } = vi.hoisted(() => ({ navigate: vi.fn(), prepareLogoImage: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useNavigate: () => navigate,
 }));
-vi.mock("@/lib/invoice/client-images", async importOriginal => ({
-  ...(await importOriginal<typeof import("@/lib/invoice/client-images")>()),
-  prepareClientImage,
+vi.mock("@/lib/invoice/logo-image", async importOriginal => ({
+  ...(await importOriginal<typeof import("@/lib/invoice/logo-image")>()),
+  prepareLogoImage,
 }));
 
 describe("ClientEditPage", () => {
   beforeEach(() => {
     navigate.mockReset();
-    prepareClientImage.mockReset();
+    prepareLogoImage.mockReset();
     window.localStorage.clear();
   });
 
@@ -56,16 +56,16 @@ describe("ClientEditPage", () => {
     expect(saved.clients[0]).toMatchObject({ name: "Rina Example", address: "1 Main Street", country: "Kosovo" });
   });
 
-  it("adds a validated image to the client library before explicit save", async () => {
+  it("uploads one client logo and stores it only when the client is saved", async () => {
     const data = initialData();
     window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
-    prepareClientImage.mockResolvedValue({ id: "asset-1", name: "product.png", asset: { dataUrl: "data:image/webp;base64,AA==", width: 320, height: 240 } });
+    prepareLogoImage.mockResolvedValue("data:image/webp;base64,AA==");
     render(<StudioProvider><ClientEditPage /></StudioProvider>);
     await screen.findByRole("heading", { name: /New client/ });
 
-    const file = new File(["image"], "product.png", { type: "image/png" });
-    fireEvent.change(screen.getByLabelText("Upload client images"), { target: { files: [file] } });
-    expect(await screen.findByText("product.png")).toBeInTheDocument();
+    const file = new File(["image"], "company.png", { type: "image/png" });
+    fireEvent.change(screen.getByLabelText("Upload client logo"), { target: { files: [file] } });
+    expect(await screen.findByRole("img", { name: "Client logo preview" })).toHaveAttribute("src", "data:image/webp;base64,AA==");
     expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "null").clients).toHaveLength(0);
 
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Rina Example" } });
@@ -73,32 +73,33 @@ describe("ClientEditPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create client" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/clients" }));
     const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "null");
-    expect(saved.clients[0].images).toEqual([{ id: "asset-1", name: "product.png" }]);
-    expect(saved.imageAssets["asset-1"]).toEqual({ dataUrl: "data:image/webp;base64,AA==", width: 320, height: 240 });
+    expect(saved.clients[0].logo).toBe("data:image/webp;base64,AA==");
+    expect(saved.imageAssets).toBeUndefined();
   });
 
-  it("saves client images once and preserves invoice image references when a client image is removed", async () => {
+  it("migrates one legacy client image into a logo and removes image-library data", async () => {
     const data = initialData();
     const image = { id: "image-1", name: "reference.webp" };
     const asset = { dataUrl: "data:image/webp;base64,AA==", width: 320, height: 240 };
     const client = { id: "client-1", name: "Ari", company: "Acme", website: "", email: "ari@example.test", phone: "", address: "Pristina", country: "Kosovo", type: "Business" as const, taxId: "", currency: "EUR" as const, paymentTerms: 14, notes: "", images: [image] };
     const invoice = createInvoice(data);
-    invoice.client = { ...client, images: [] };
-    invoice.items[0]!.images = [image];
-    data.clients = [client];
+    invoice.client = { ...client };
+    data.clients = [client as (typeof data.clients)[number]];
     data.invoices = [invoice];
-    data.imageAssets = { [image.id]: asset };
+    (data as typeof data & { imageAssets: Record<string, typeof asset> }).imageAssets = { [image.id]: asset };
     window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
     render(<StudioProvider><ClientEditPage clientId="client-1" /></StudioProvider>);
 
-    await screen.findByDisplayValue("Acme");
-    fireEvent.click(screen.getByRole("button", { name: "Remove reference.webp" }));
+    expect(await screen.findByRole("img", { name: "Client logo preview" })).toHaveAttribute("src", asset.dataUrl);
     fireEvent.click(screen.getByRole("button", { name: "Save client" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/clients" }));
-
-    const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "null") as typeof data;
-    expect(saved.clients[0]?.images).toEqual([]);
-    expect(saved.invoices[0]?.items[0]?.images).toEqual([image]);
-    expect(saved.imageAssets?.[image.id]).toEqual(asset);
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "null");
+      expect(saved.clients[0]?.logo).toBe(asset.dataUrl);
+      expect(saved.clients[0]?.images).toBeUndefined();
+      expect(saved.imageAssets).toBeUndefined();
+      expect(saved.invoices[0]?.client?.logo).toBe(asset.dataUrl);
+      expect(saved.invoices[0]?.items[0]?.images).toBeUndefined();
+    });
   });
 });

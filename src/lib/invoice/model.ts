@@ -64,17 +64,14 @@ export interface Client {
   currency: Currency;
   paymentTerms: number;
   notes: string;
-  images?: ClientImage[];
+  logo?: string;
 }
-export interface ClientImage { id: string; name: string; }
-export interface ClientImageAsset { dataUrl: string; width: number; height: number; }
 export interface LineItem {
   id: string;
   description: string;
   detail: string;
   quantity: number;
   price: number;
-  images?: ClientImage[];
 }
 export interface Payment {
   id: string;
@@ -199,7 +196,6 @@ export interface StudioData {
   invoices: Invoice[];
   templates: Template[];
   taxPayments: TaxPaymentRecord[];
-  imageAssets?: Record<string, ClientImageAsset>;
 }
 export const VAT_THRESHOLD = 30000;
 export const treatments: Record<Treatment, string> = {
@@ -277,6 +273,7 @@ export const emptyClient: Omit<Client, "id"> = {
   currency: "EUR",
   paymentTerms: 14,
   notes: "",
+  logo: "",
 };
 export const uid = () => crypto.randomUUID();
 export const DEFAULT_INVOICE_TERMS = [
@@ -586,7 +583,6 @@ export function initialData(): StudioData {
     invoices: [],
     templates: [structuredClone(editorialTemplate)],
     taxPayments: [],
-    imageAssets: {},
   };
 }
 export function previewInvoice(data: StudioData): Invoice {
@@ -707,9 +703,9 @@ export function validBackup(raw: unknown): raw is StudioData {
   const r = raw as Record<string, unknown>;
   const object = (value: unknown): value is Record<string, unknown> =>
     !!value && typeof value === "object" && !Array.isArray(value);
-  const has = (value: unknown, fields: string[]) =>
+  const has = (value: unknown, fields: string[]): value is Record<string, unknown> =>
     object(value) && fields.every((field) => field in value);
-  const validImageRefs = (value: unknown) => value === undefined || (Array.isArray(value) && value.length <= 12 && value.every(image => has(image, ["id", "name"]) && typeof (image as Record<string, unknown>).id === "string" && typeof (image as Record<string, unknown>).name === "string"));
+  const validImageRefs = (value: unknown) => value === undefined || (Array.isArray(value) && value.length <= 12 && value.every(image => has(image, ["id", "name"]) && typeof image["id"] === "string" && typeof image["name"] === "string"));
   if (
     r["version"] !== 1 ||
     !has(r["business"], ["name", "currency", "vatRegistered", "nextNumber"]) ||
@@ -719,7 +715,7 @@ export function validBackup(raw: unknown): raw is StudioData {
   )
     return false;
   if (!r["clients"].every((c) => has(c, ["id", "name", "country", "currency"]))) return false;
-  if (!r["clients"].every(c => validImageRefs((c as Record<string, unknown>).images))) return false;
+  if (!r["clients"].every(c => validImageRefs((c as Record<string, unknown>)["images"]))) return false;
   if (r["imageAssets"] !== undefined) {
     if (!object(r["imageAssets"])) return false;
     let storedChars = 0;
@@ -739,7 +735,7 @@ export function validBackup(raw: unknown): raw is StudioData {
     if (!(has(i, ["id", "number", "status", "items", "payments", "business", "elements", "currency"]) &&
       Array.isArray(i["items"]) && Array.isArray(i["payments"]) && Array.isArray(i["elements"]) &&
       has(i["business"], ["name", "currency", "vatRegistered"]))) return false;
-    return (i["items"] as unknown[]).every(item => validImageRefs((item as Record<string, unknown>).images));
+    return (i["items"] as unknown[]).every(item => validImageRefs((item as Record<string, unknown>)["images"]));
   });
 }
 
