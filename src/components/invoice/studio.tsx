@@ -20,6 +20,7 @@ import {
   formatMoney,
   invoiceStatus,
   issueErrors,
+  mergeConcurrentState,
   taxSuggestion,
   uid,
   type Invoice,
@@ -63,18 +64,48 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const [gridSpacing, setGridSpacing] = useState(8);
   const [dragFeedback, setDragFeedback] = useState<{ id: string; x: number; y: number; vertical: number[]; horizontal: number[] } | null>(null);
   const latestInvoices = useRef(data.invoices);
+  const draftRef = useRef<Invoice | null>(null);
+  const syncedDraft = useRef<Invoice | null>(null);
   const dirty = useRef(false);
   const autoSaveTimer = useRef<number | null>(null);
   useEffect(() => {
     latestInvoices.current = data.invoices;
   }, [data.invoices]);
   useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+  useEffect(() => {
     if (!ready) return;
     const current = latestInvoices.current.find((item) => item.id === invoiceId);
     dirty.current = false;
-    setDraft(current ? structuredClone(current) : null);
+    const initial = current ? structuredClone(current) : null;
+    syncedDraft.current = initial ? structuredClone(initial) : null;
+    draftRef.current = initial;
+    setDraft(initial);
     setSaveState("saved");
   }, [invoiceId, ready]);
+  useEffect(() => {
+    if (!ready || !invoiceId) return;
+    const remote = data.invoices.find(item => item.id === invoiceId);
+    const baseline = syncedDraft.current;
+    if (!remote) {
+      if (baseline) {
+        syncedDraft.current = null;
+        draftRef.current = null;
+        dirty.current = false;
+        setDraft(null);
+      }
+      return;
+    }
+    if (!baseline || JSON.stringify(remote) === JSON.stringify(baseline)) return;
+    const local = draftRef.current;
+    const synchronized = dirty.current && local
+      ? mergeConcurrentState(baseline, local, remote)
+      : remote;
+    syncedDraft.current = structuredClone(remote);
+    draftRef.current = structuredClone(synchronized);
+    setDraft(structuredClone(synchronized));
+  }, [data.invoices, invoiceId, ready]);
   const totals = useMemo(() => (draft ? calculate(draft) : null), [draft]);
   useEffect(() => {
     if (!ready || !draft || !dirty.current || (draft.status !== "Draft" && !editMode)) return;

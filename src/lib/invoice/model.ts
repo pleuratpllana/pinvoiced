@@ -175,6 +175,7 @@ export interface TaxPaymentRecord {
 }
 export interface StudioData {
   version: 1;
+  syncVersion?: { counter: number; writer: string };
   business: Business;
   clients: Client[];
   invoices: Invoice[];
@@ -754,4 +755,67 @@ export function validBackup(raw: unknown): raw is StudioData {
       Array.isArray(i["elements"]) &&
       has(i["business"], ["name", "currency", "vatRegistered"]),
   );
+}
+
+const sameData = (left: unknown, right: unknown) => JSON.stringify(left) === JSON.stringify(right);
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
+/** Three-way merge for cross-tab saves; unchanged leaves take the other tab's latest value. */
+export function mergeConcurrentState<T>(base: T, local: T, remote: T): T {
+  const merge = (before: unknown, ours: unknown, theirs: unknown): unknown => {
+    if (sameData(ours, before)) return theirs;
+    if (sameData(theirs, before) || sameData(ours, theirs)) return ours;
+    if (Array.isArray(before) && Array.isArray(ours) && Array.isArray(theirs)) {
+      const identify = (rows: unknown[]) => rows.every(row => isRecord(row) && typeof row.id === "string");
+      if (identify(before) && identify(ours) && identify(theirs)) {
+        const beforeMap = new Map(before.map(row => [(row as { id: string }).id, row]));
+        const ourMap = new Map(ours.map(row => [(row as { id: string }).id, row]));
+        const theirMap = new Map(theirs.map(row => [(row as { id: string }).id, row]));
+        const ids = new Set([...beforeMap.keys(), ...ourMap.keys(), ...theirMap.keys()]);
+        const result = new Map<string, unknown>();
+        for (const id of ids) {
+          const b = beforeMap.get(id), l = ourMap.get(id), r = theirMap.get(id);
+          if (b !== undefined && l === undefined) {
+            if (r !== undefined && !sameData(r, b)) result.set(id, r);
+            continue;
+          }
+          if (b !== undefined && r === undefined) {
+            if (l !== undefined && !sameData(l, b)) result.set(id, l);
+            continue;
+          }
+          if (l !== undefined && r !== undefined) result.set(id, merge(b, l, r));
+          else if (l !== undefined) result.set(id, l);
+          else if (r !== undefined) result.set(id, r);
+        }
+        const baseOrder = before.map(row => (row as { id: string }).id).filter(id => ourMap.has(id));
+        const ourOrder = ours.map(row => (row as { id: string }).id).filter(id => beforeMap.has(id));
+        const localReordered = !sameData(baseOrder, ourOrder);
+        const preferred = localReordered ? ours : theirs;
+        const secondary = localReordered ? theirs : ours;
+        return [...new Set([
+          ...preferred.map(row => (row as { id: string }).id),
+          ...secondary.map(row => (row as { id: string }).id),
+        ])].flatMap(id => result.has(id) ? [result.get(id)] : []);
+      }
+      return ours;
+    }
+    if (isRecord(before) && isRecord(ours) && isRecord(theirs)) {
+      const merged: Record<string, unknown> = {};
+      for (const key of new Set([...Object.keys(before), ...Object.keys(ours), ...Object.keys(theirs)])) {
+        const bHas = Object.hasOwn(before, key), lHas = Object.hasOwn(ours, key), rHas = Object.hasOwn(theirs, key);
+        const b = before[key], l = ours[key], r = theirs[key];
+        if (bHas && !lHas) {
+          if (rHas && !sameData(r, b)) merged[key] = r;
+        } else if (bHas && !rHas) {
+          if (lHas && !sameData(l, b)) merged[key] = l;
+        } else if (lHas && rHas) merged[key] = merge(b, l, r);
+        else if (lHas) merged[key] = l;
+        else if (rHas) merged[key] = r;
+      }
+      return merged;
+    }
+    return ours;
+  };
+  return merge(base, local, remote) as T;
 }
