@@ -160,6 +160,54 @@ describe("invoice management links", () => {
     expect(navigateMock).toHaveBeenLastCalledWith({ to: "/clients/$clientId/edit", params: { clientId: "client-row" } });
   });
 
+  it("changes draft and issued invoice status directly in the invoice list and keeps revisions", async () => {
+    const data = initialData();
+    const draft = createInvoice(data);
+    Object.assign(draft, { id: "invoice-status-draft", number: "INV-DRAFT-STATUS" });
+    const issued = createInvoice(data);
+    Object.assign(issued, { id: "invoice-status-issued", number: "INV-ISSUED-STATUS", status: "Sent", issuedAt: "2026-01-10T12:00:00.000Z" });
+    data.invoices = [draft, issued];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+
+    const view = render(<StudioProvider><InvoicesPage /></StudioProvider>);
+    const draftStatus = await screen.findByRole("combobox", { name: "Change status for invoice INV-DRAFT-STATUS" });
+    fireEvent.click(draftStatus);
+    fireEvent.click(await screen.findByRole("option", { name: "Paid" }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices;
+      expect(saved).toHaveLength(2);
+      expect(saved.find((invoice: { id: string }) => invoice.id === draft.id)).toMatchObject({ id: draft.id, number: draft.number, status: "Sent", statusOverride: "Paid", payments: [] });
+    });
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Change status for invoice INV-ISSUED-STATUS" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Partially Paid" }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices.find((invoice: { id: string }) => invoice.id === issued.id);
+      expect(saved).toMatchObject({ id: issued.id, number: issued.number, status: "Sent", statusOverride: "Partially Paid", issuedAt: issued.issuedAt });
+      expect(saved.revisions).toHaveLength(1);
+    });
+
+    view.unmount();
+    render(<StudioProvider><InvoicesPage /></StudioProvider>);
+    expect(await screen.findByRole("combobox", { name: "Change status for invoice INV-DRAFT-STATUS" })).toHaveTextContent("Paid");
+    expect(screen.getByRole("combobox", { name: "Change status for invoice INV-ISSUED-STATUS" })).toHaveTextContent("Partially Paid");
+  });
+
+  it("saves a draft status change from the Invoice Editor", async () => {
+    const data = initialData();
+    const invoice = createInvoice(data);
+    data.invoices = [invoice];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} editMode /></StudioProvider>);
+    await screen.findByLabelText("Invoice name");
+    fireEvent.click(screen.getByRole("combobox", { name: "Invoice status" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Paid" }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices[0];
+      expect(saved).toMatchObject({ id: invoice.id, number: invoice.number, status: "Sent", statusOverride: "Paid" });
+    }, { timeout: 4000 });
+  });
+
   it("loads and saves an existing issued invoice without changing its identity or other data", async () => {
     const data = initialData();
     const invoice = createInvoice(data);

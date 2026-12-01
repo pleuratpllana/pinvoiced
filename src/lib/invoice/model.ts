@@ -5,6 +5,7 @@ export type Treatment =
   "standard" | "reduced" | "zero" | "exempt" | "outside" | "reverse" | "unregistered";
 export type Status = "Draft" | "Issued" | "Pending" | "Unpaid" | "Partially Paid" | "Paid" | "Overdue" | "Cancelled";
 export type ManualInvoiceStatus = Exclude<Status, "Draft" | "Cancelled">;
+export const INVOICE_STATUS_OPTIONS: Status[] = ["Draft", "Unpaid", "Pending", "Paid", "Issued", "Partially Paid", "Overdue", "Cancelled"];
 export type LegalEntityType = "individual-business" | "company" | "partnership";
 export type IncomeTaxRegime = "unconfigured" | "gross-turnover" | "net-profit" | "corporate";
 export type BusinessActivity = "services" | "trade" | "other";
@@ -362,6 +363,14 @@ export function displayDate(date: string) {
 export function invoiceStatus(invoice: Invoice, _now = today()): Status {
   if (invoice.status === "Draft" || invoice.status === "Cancelled") return invoice.status;
   return invoice.statusOverride ?? "Unpaid";
+}
+export function applyInvoiceStatus(invoice: Invoice, value: Status): Invoice {
+  if (value === "Cancelled") return { ...invoice, status: "Cancelled", statusOverride: undefined };
+  if (value === "Draft") return { ...invoice, status: "Draft", statusOverride: undefined, issuedAt: "" };
+  return { ...invoice, status: "Sent", issuedAt: invoice.issuedAt || new Date().toISOString(), statusOverride: value };
+}
+export function availableInvoiceStatuses(invoice: Invoice): Status[] {
+  return INVOICE_STATUS_OPTIONS.filter(status => status !== "Draft" || invoice.status === "Draft");
 }
 export function taxSuggestion(
   business: Business,

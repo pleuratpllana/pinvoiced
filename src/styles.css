@@ -613,6 +613,9 @@ body { background:var(--canvas); }
 .record-no-results { display:flex; min-height:180px; flex-direction:column; align-items:center; justify-content:center; gap:9px; padding:30px 15px; border-bottom:1px solid var(--border); text-align:center; }
 .record-no-results strong { font-size:14px; font-weight:550; }
 .record-no-results > span { color:var(--muted-foreground); font-size:11px; }
+.invoices-data-table .invoice-status-select { display:inline-flex; width:auto; min-width:0; height:26px; gap:5px; padding:0 7px; border:1px solid transparent; border-radius:99px; box-shadow:none; font-size:9px; line-height:1; }
+.invoices-data-table .invoice-status-select > svg { width:12px; height:12px; opacity:.55; }
+.invoices-data-table .invoice-status-select:focus-visible { outline:2px solid var(--selection); outline-offset:2px; }
 .invoice-selection-actions { display:grid; justify-items:start; gap:4px; }
 .invoice-selection-actions > span { color:var(--muted-foreground); font-size:9px; }
 .global-search-trigger { height:34px; gap:8px; padding:0 9px; font-size:10px; }

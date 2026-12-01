@@ -12,7 +12,10 @@ import { useStudio } from "@/lib/invoice/store";
 import { prepareLogoImage } from "@/lib/invoice/logo-image";
 import {
   calculate,
+  applyInvoiceStatus,
+  availableInvoiceStatuses,
   formatMoney,
+  INVOICE_STATUS_OPTIONS,
   initialData,
   invoiceStatus,
   previewInvoice,
@@ -37,12 +40,11 @@ const settingsSections = [
   { id: "settings-portability", label: "Data portability" },
 ] as const;
 
-const invoiceStatusOptions: Status[] = ["Draft", "Issued", "Pending", "Unpaid", "Partially Paid", "Paid", "Overdue", "Cancelled"];
 const initialInvoiceFilters = (): InvoiceSearchFilters => ({ query: "", statuses: [], clientId: "", dateField: "issueDate", dateFrom: "", dateTo: "", amountMin: "", amountMax: "" });
 const initialClientFilters = (): ClientSearchFilters => ({ query: "", type: "", country: "" });
 
 export function InvoicesPage() {
-  const { data, newInvoice, duplicateInvoice, deleteInvoices } = useStudio();
+  const { data, newInvoice, duplicateInvoice, deleteInvoices, saveInvoice, updateIssued } = useStudio();
   const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -90,6 +92,12 @@ export function InvoicesPage() {
     toast.success(`Draft ${copy.number} created`);
     void navigate({ to: "/studio", search: { invoice: copy.id } });
   };
+  const changeInvoiceStatus = (invoice: Invoice, value: string) => {
+    const next = applyInvoiceStatus(invoice, value as Status);
+    const saved = invoice.status === "Draft" ? saveInvoice(next) : updateIssued(next);
+    if (saved) toast.success(`Invoice ${invoice.number} status updated`);
+    else toast.error(`Invoice ${invoice.number} status could not be saved`);
+  };
   return (
     <main className="page-content">
       <header className="page-title-row">
@@ -109,7 +117,7 @@ export function InvoicesPage() {
             <RecordSearchInput value={filters.query} onChange={query => setFilters(current => ({ ...current, query }))} placeholder="Search invoice, client, or service…" label="Search invoices" />
             <div className="record-toolbar-controls">
               <RecordFilterPopover activeCount={activeInvoiceFilterCount}>
-                <section className="record-filter-section"><strong>Status</strong><div className="record-filter-status-list">{invoiceStatusOptions.map(status => <label className="record-filter-check" key={status}><input type="checkbox" checked={filters.statuses.includes(status)} onChange={event => setFilters(current => ({ ...current, statuses: event.target.checked ? [...current.statuses, status] : current.statuses.filter(item => item !== status) }))} />{status}</label>)}</div></section>
+                <section className="record-filter-section"><strong>Status</strong><div className="record-filter-status-list">{INVOICE_STATUS_OPTIONS.map(status => <label className="record-filter-check" key={status}><input type="checkbox" checked={filters.statuses.includes(status)} onChange={event => setFilters(current => ({ ...current, statuses: event.target.checked ? [...current.statuses, status] : current.statuses.filter(item => item !== status) }))} />{status}</label>)}</div></section>
                 <section className="record-filter-section"><strong>Client</strong><select aria-label="Filter invoices by client" value={filters.clientId} onChange={event => setFilters(current => ({ ...current, clientId: event.target.value }))}><option value="">All clients</option>{data.clients.map(client => <option key={client.id} value={client.id}>{client.company || client.name || client.email || "Unnamed client"}</option>)}</select></section>
                 <section className="record-filter-section"><strong>Date range</strong><select aria-label="Invoice date to filter" value={filters.dateField} onChange={event => setFilters(current => ({ ...current, dateField: event.target.value as InvoiceSearchFilters["dateField"] }))}><option value="issueDate">Issue date</option><option value="dueDate">Due date</option></select><div className="record-filter-range"><label className="record-filter-field"><span>From</span><input type="date" aria-label="Invoice date from" value={filters.dateFrom} onChange={event => setFilters(current => ({ ...current, dateFrom: event.target.value }))} /></label><label className="record-filter-field"><span>To</span><input type="date" aria-label="Invoice date to" value={filters.dateTo} onChange={event => setFilters(current => ({ ...current, dateTo: event.target.value }))} /></label></div></section>
                 <section className="record-filter-section"><strong>Amount (EUR equivalent)</strong><div className="record-filter-range"><label className="record-filter-field"><span>Minimum</span><input type="number" min="0" step="0.01" aria-label="Minimum invoice amount in EUR" placeholder="0.00" value={filters.amountMin} onChange={event => setFilters(current => ({ ...current, amountMin: event.target.value }))} /></label><label className="record-filter-field"><span>Maximum</span><input type="number" min="0" step="0.01" aria-label="Maximum invoice amount in EUR" placeholder="Any" value={filters.amountMax} onChange={event => setFilters(current => ({ ...current, amountMax: event.target.value }))} /></label></div></section>
@@ -150,7 +158,7 @@ export function InvoicesPage() {
                     </Link>
                   </td>
                   <td data-label="Client"><span className="client-table-identity">{i.client?.logo && <img src={i.client.logo} alt="" />}{i.client?.company || i.client?.name || "—"}</span></td>
-                  <td data-label="Status"><span className={`status status-${invoiceStatus(i).replaceAll(" ", "-").toLowerCase()}`}>{invoiceStatus(i)}</span></td>
+                  <td data-label="Status"><Select value={invoiceStatus(i)} onValueChange={value => changeInvoiceStatus(i, value)}><SelectTrigger aria-label={`Change status for invoice ${i.number}`} className={`invoice-status-select status status-${invoiceStatus(i).replaceAll(" ", "-").toLowerCase()}`}><SelectValue /></SelectTrigger><SelectContent>{availableInvoiceStatuses(i).map(status => <SelectItem value={status} key={status}>{status}</SelectItem>)}</SelectContent></Select></td>
                   <td className="amount-cell" data-label="Amount">{formatMoney(calculate(i).total, i.currency)}</td>
                   <td data-label="Actions"><div className="row-actions"><RecordActionsMenu label={`invoice ${i.number}`} actions={[
                     { label: "Edit", icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } }); } },
