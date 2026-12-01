@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ClientDialog } from "./client-dialog";
 import { PaymentMethodDialog } from "./payment-method-dialog";
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
+import { CreateInvoiceButton } from "./create-invoice-button";
 import { RecordActionsMenu } from "./record-actions-menu";
 import { ElementContent, elementStyle, InvoiceDocument, invoicePdfFilename, pageItems, PAGE_HEIGHT, PAGE_WIDTH } from "./document";
 import { ChoiceField, Field, NumberField } from "./fields";
@@ -159,7 +160,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           </div>
           <div className="page-title-actions">
             {data.invoices.length > 0 && <Button variant="destructive" onClick={() => setDeleteTarget({ invoices: data.invoices, label: `${data.invoices.length} invoice${data.invoices.length === 1 ? "" : "s"}`, all: true })}><Trash2 size={15} />Delete all invoices</Button>}
-            <Button size="lg" onClick={() => setPaymentDialogOpen(true)}><Plus />Create invoice</Button>
+            <CreateInvoiceButton onClick={() => setPaymentDialogOpen(true)} />
           </div>
         </header>
         <PaymentMethodDialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} onSelect={(method: PaymentMethod) => {

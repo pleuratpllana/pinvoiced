@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Check, Copy, Download, FileText, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Check, Copy, Download, FileText, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ClientDialog } from "./client-dialog";
@@ -25,6 +25,7 @@ import {
 } from "@/lib/invoice/model";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { CreateInvoiceButton } from "./create-invoice-button";
 
 export function InvoicesPage() {
   const { data, newInvoice, duplicateInvoice, deleteInvoices } = useStudio();
@@ -63,10 +64,7 @@ export function InvoicesPage() {
           <p className="page-subtitle">Every draft and issued invoice, together.</p>
         </div>
         {selectedIds.length > 0 && <Button variant="destructive" onClick={() => setDeleteTarget({ ids: selectedIds, label: `${selectedIds.length} selected invoice${selectedIds.length === 1 ? "" : "s"}` })}><Trash2 size={15} />Delete selected · {selectedIds.length}</Button>}
-        <Button onClick={() => setPaymentDialogOpen(true)}>
-            <Plus />
-            Create invoice
-        </Button>
+        <CreateInvoiceButton onClick={() => setPaymentDialogOpen(true)} />
       </header>
       {data.invoices.length ? (
         <div className="table-scroll">
@@ -247,20 +245,38 @@ export function TemplatesPage() {
 export function SettingsPage() {
   const { data, ready, saveBusiness, saveTaxPayment, replace, storageError } = useStudio();
   const [business, setBusiness] = useState(data.business);
+  const [savedBusiness, setSavedBusiness] = useState(data.business);
+  const [businessInitialized, setBusinessInitialized] = useState(false);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
-  useEffect(() => setBusiness(data.business), [data.business, ready]);
+  const [activeSettingsSection, setActiveSettingsSection] = useState("settings-business");
+  const settingsDirty = JSON.stringify(business) !== JSON.stringify(savedBusiness);
   useEffect(() => {
-    if (!ready || business === data.business) return;
+    if (!ready) return;
+    if (!businessInitialized) {
+      setBusiness(data.business);
+      setSavedBusiness(data.business);
+      setBusinessInitialized(true);
+    } else if (!settingsDirty && JSON.stringify(savedBusiness) !== JSON.stringify(data.business)) {
+      setBusiness(data.business);
+      setSavedBusiness(data.business);
+    }
+  }, [data.business, ready, settingsDirty, businessInitialized, savedBusiness]);
+  const saveSettings = () => {
+    if (!businessInitialized || !settingsDirty || saving) return;
     setSaving(true);
-    const timeout = window.setTimeout(() => {
-      const persisted = saveBusiness(business);
-      setSaving(false);
-      if (persisted) toast.success("Business settings saved");
-      else toast.error("Settings could not be saved");
-    }, 650);
-    return () => window.clearTimeout(timeout);
-  }, [business, data.business, ready, saveBusiness]);
+    const persisted = saveBusiness(business);
+    setSaving(false);
+    if (persisted) {
+      setSavedBusiness(business);
+      toast.success("Settings saved");
+    }
+    else toast.error("Settings could not be saved");
+  };
+  const goToSettingsSection = (id: string) => {
+    setActiveSettingsSection(id);
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const uploadCompanyLogo = async (file?: File) => {
     if (!file) return;
     if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
@@ -291,7 +307,7 @@ export function SettingsPage() {
       const logo = canvas.toDataURL("image/webp", 0.88);
       if (logo.length > 1_200_000) throw new Error("This logo is too detailed. Choose a smaller image file.");
       setBusiness((current) => ({ ...current, logo }));
-      toast.success("Logo added to your business profile");
+      toast.success("Logo added. Save settings to apply it.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "This logo could not be read.");
     }
@@ -312,6 +328,7 @@ export function SettingsPage() {
       if (!validBackup(parsed)) throw new Error("This file is not a valid Invoicely backup.");
       const persisted = replace(parsed);
       setBusiness(parsed.business);
+      setSavedBusiness(parsed.business);
       setMessage(
         persisted ? "Records imported." : "Records imported but could not be saved.",
       );
@@ -337,9 +354,25 @@ export function SettingsPage() {
           </h1>
           <p className="page-subtitle">Business identity, tax details, and invoice defaults.</p>
         </div>
+        <Button onClick={saveSettings} disabled={!businessInitialized || !settingsDirty || saving}>
+          <Save />
+          {saving ? "Saving…" : "Save settings"}
+        </Button>
       </header>
+      <nav className="settings-tabs" aria-label="Settings sections">
+        {[
+          ["settings-business", "Business"],
+          ["settings-tax", "Tax profile"],
+          ["settings-payment", "Invoice defaults"],
+          ["settings-portability", "Data portability"],
+        ].map(([id, label]) => (
+          <button key={id} type="button" aria-current={activeSettingsSection === id ? "location" : undefined} onClick={() => goToSettingsSection(id)}>
+            {label}
+          </button>
+        ))}
+      </nav>
       <section className="settings-section settings-form">
-        <h2>Your business</h2>
+        <h2 id="settings-business" className="settings-anchor">Your business</h2>
         <p>These details are saved into each new invoice as a snapshot.</p>
         <div className="form-grid">
           <Field label="Business name">
@@ -429,7 +462,7 @@ export function SettingsPage() {
           </div>
         )}
         <NumberField label="VAT registration threshold (€)" value={business.vatRegistrationThreshold} onChange={(vatRegistrationThreshold) => setBusiness({ ...business, vatRegistrationThreshold })} min={1} step={1000} />
-        <h2>Tax profile</h2>
+        <h2 id="settings-tax" className="settings-anchor">Tax profile</h2>
         <p>Business tax is estimated separately from invoice totals. Confirm your regime with ATK or an accountant.</p>
         <div className="form-grid">
           <Field label="Legal entity">
@@ -472,7 +505,7 @@ export function SettingsPage() {
         </div>
         <p className="field-hint">Quarterly gross-income estimates use 3% for trade or 9% for services, with minimum €37.50 when a quarter has income. Eligibility depends on entity type and annual gross income (individual businesses up to €50,000; small corporations up to €30,000). Pension contributions are tracked separately; update the minimum when the wage regulation changes. This is a planning estimate, not a filing.</p>
         <TaxQuarterlySummary business={business} invoices={data.invoices} payments={data.taxPayments} year={new Date().getFullYear()} onPaymentChange={saveTaxPayment} />
-        <h2>Payment & invoice defaults</h2>
+        <h2 id="settings-payment" className="settings-anchor">Payment & invoice defaults</h2>
         <h3 className="settings-subheading">Local bank account</h3>
         <div className="form-grid">
           <Field label="Bank name">
@@ -532,9 +565,9 @@ export function SettingsPage() {
         <Field label="Default legal terms">
           <textarea value={business.legalTerms} onChange={(e) => setBusiness({ ...business, legalTerms: e.target.value })} placeholder="Optional service, delivery, or late-payment terms" />
         </Field>
-        <div className="settings-save-row"><span role="status">{saving ? "Saving changes…" : "Changes save automatically"}</span></div>
+        <div className="settings-save-row"><span role="status">{settingsDirty ? "Unsaved settings changes" : "All settings saved"}</span></div>
       </section>
-      <section className="settings-section">
+      <section id="settings-portability" className="settings-section settings-anchor">
         <h2>Data portability</h2>
         <p>Download a portable copy of your studio data or restore records from a file.</p>
         <div className="backup-actions">
