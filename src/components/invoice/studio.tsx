@@ -10,6 +10,7 @@ import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
 import { CreateInvoiceButton } from "./create-invoice-button";
 import { RecordActionsMenu } from "./record-actions-menu";
 import { InvoiceStatusSelect } from "./invoice-status-select";
+import { SendInvoiceDialog } from "./send-invoice-dialog";
 import { ElementContent, elementStyle, InvoiceDocument, invoicePdfFilename, pageItems, PAGE_HEIGHT, PAGE_WIDTH } from "./document";
 import { typographyTargetsFor } from "@/lib/invoice/typography";
 import { ChoiceField, Field, NumberField } from "./fields";
@@ -75,6 +76,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [expandedLineItemId, setExpandedLineItemId] = useState<string | null>(null);
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [sendInvoiceOpen, setSendInvoiceOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ invoices: Invoice[]; label: string; all: boolean } | null>(null);
   const [snapToGrid, setSnapToGrid] = useState(false);
   const [gridSpacing, setGridSpacing] = useState(8);
@@ -454,6 +456,10 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           <Printer />
           <span className="button-text">Save PDF</span>
         </Button>
+        {draft.status !== "Draft" && <Button variant="outline" onClick={() => setSendInvoiceOpen(true)} aria-label="Send Invoice">
+          <Send />
+          <span className="button-text">Send Invoice</span>
+        </Button>}
         {draft.status === "Draft" && <>
           <Button variant="outline" onClick={() => void saveDraftNow()} disabled={actionBusy} aria-label="Save Draft">
             <Save />
@@ -925,6 +931,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
         onOpenChange={setClientOpen}
         onSaved={(client) => update({ client: { ...client } })}
       />
+      <SendInvoiceDialog open={sendInvoiceOpen} onOpenChange={setSendInvoiceOpen} invoice={draft} />
       <div className="print-document">
         <InvoiceDocument invoice={draft} />
       </div>
