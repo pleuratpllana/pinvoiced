@@ -304,6 +304,41 @@ describe("invoice management links", () => {
     expect(navigateMock).toHaveBeenLastCalledWith({ to: "/clients/$clientId/edit", params: { clientId: "client-row" } });
   });
 
+  it("bulk deletes selected clients and preserves invoice recipient snapshots", async () => {
+    const data = initialData();
+    const client = { ...emptyClient, id: "client-delete-one", name: "Ari", company: "Acme" };
+    data.clients = [client, { ...emptyClient, id: "client-delete-two", name: "Lee", company: "Beta" }];
+    const invoice = createInvoice(data);
+    Object.assign(invoice, { id: "invoice-recipient-snapshot", number: "INV-KEEP", client });
+    data.invoices = [invoice];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    render(<StudioProvider><ClientsPage /></StudioProvider>);
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select all clients on this page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete selected · 2" }));
+    expect(await screen.findByRole("heading", { name: "Delete selected clients?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete 2 clients" }));
+
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+      expect(saved.clients).toHaveLength(0);
+      expect(saved.invoices).toHaveLength(1);
+      expect(saved.invoices[0].client).toMatchObject({ id: client.id, company: client.company });
+    });
+  });
+
+  it("confirms individual client deletion from the shared row action", async () => {
+    const data = initialData();
+    data.clients = [{ ...emptyClient, id: "client-delete-single", name: "Ari", company: "Acme" }];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    render(<StudioProvider><ClientsPage /></StudioProvider>);
+
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for client Acme" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete client" }));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").clients).toHaveLength(0));
+  });
+
   it("changes draft and issued invoice status directly in the invoice list and keeps revisions", async () => {
     const data = initialData();
     const draft = createInvoice(data);

@@ -7,6 +7,8 @@ import { InvoiceDocument } from "./document";
 import { PaymentMethodDialog } from "./payment-method-dialog";
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
 import { RecordActionsMenu } from "./record-actions-menu";
+import { deleteRecordAction } from "./delete-record-action";
+import { BulkDeleteToolbar, SelectAllMatchingRecords, TableSelectionCheckbox } from "./table-selection";
 import { InvoiceStatusSelect } from "./invoice-status-select";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
@@ -27,8 +29,9 @@ import {
   type Template,
 } from "@/lib/invoice/model";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useTablePagination } from "@/hooks/use-table-pagination";
+import { useTableSelection } from "@/hooks/use-table-selection";
+import { useTableDeletion } from "@/hooks/use-table-deletion";
 import { useSavedFilterViews } from "@/hooks/use-saved-filter-views";
 import { CreateInvoiceButton } from "./create-invoice-button";
 import { TablePagination } from "./table-pagination";
@@ -51,11 +54,19 @@ export function InvoicesPage() {
   const { data, newInvoice, duplicateInvoice, deleteInvoices, user } = useStudio();
   const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const selection = useTableSelection();
+  const selectedIds = selection.selectedIds;
+  const deletion = useTableDeletion({
+    singular: "Invoice",
+    plural: "invoices",
+    deleteRecords: deleteInvoices,
+    onDeleted: selection.remove,
+    description: "This permanently removes the selected invoice records from your workspace.",
+    errorMessage: () => "Selected invoices could not be deleted. Check available storage.",
+  });
   const [filters, setFilters] = useState<InvoiceSearchFilters>(initialInvoiceFilters);
   const invoiceSavedViews = useSavedFilterViews<Omit<InvoiceSearchFilters, "query">>(`invoicely:saved-filter-views:${user?.id ?? "local"}:invoices`);
   const [invoiceSort, setInvoiceSort] = useState<InvoiceSortState | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ ids: string[]; label: string } | null>(null);
   const visibleInvoices = useMemo(() => filterInvoices(data.invoices, filters), [data.invoices, filters]);
   const sortedInvoices = useMemo(() => {
     if (!invoiceSort) return visibleInvoices;
@@ -96,8 +107,7 @@ export function InvoicesPage() {
   };
   const visibleInvoiceIds = visibleInvoices.map(invoice => invoice.id);
   const currentPageInvoiceIds = invoicePagination.pageItems.map(invoice => invoice.id);
-  const allCurrentPageSelected = currentPageInvoiceIds.length > 0 && currentPageInvoiceIds.every(id => selectedIds.includes(id));
-  const someCurrentPageSelected = currentPageInvoiceIds.some(id => selectedIds.includes(id));
+  const invoicePageSelection = selection.pageState(currentPageInvoiceIds);
   const selectedMatchingCount = visibleInvoiceIds.filter(id => selectedIds.includes(id)).length;
   const selectedOutsideFilterCount = selectedIds.filter(id => !visibleInvoiceIds.includes(id)).length;
   const invoiceFilterChips = [
@@ -120,15 +130,6 @@ export function InvoicesPage() {
     setPaymentDialogOpen(false);
     void navigate({ to: "/studio", search: { invoice: invoice.id } });
   };
-  const removeInvoices = () => {
-    if (!deleteTarget) return false;
-    const removed = deleteInvoices(deleteTarget.ids);
-    if (!removed) { toast.error("Selected invoices could not be deleted. Check available storage."); return false; }
-    toast.success(deleteTarget.ids.length === 1 ? "Invoice deleted" : `${deleteTarget.ids.length} invoices deleted`);
-    setSelectedIds(current => current.filter(id => !deleteTarget.ids.includes(id)));
-    setDeleteTarget(null);
-    return true;
-  };
   const duplicate = (id: string) => {
     const copy = duplicateInvoice(id);
     if (!copy) { toast.error("Invoice could not be duplicated. Check available storage."); return; }
@@ -145,7 +146,9 @@ export function InvoicesPage() {
           </h1>
           <p className="page-subtitle">Every draft and issued invoice, together.</p>
         </div>
-        {selectedIds.length > 0 && <div className="invoice-selection-actions"><Button variant="destructive" onClick={() => setDeleteTarget({ ids: selectedIds, label: `${selectedIds.length} selected invoice${selectedIds.length === 1 ? "" : "s"}` })}><Trash2 size={15} />Delete selected · {selectedIds.length}</Button>{selectedOutsideFilterCount > 0 && <span role="status">{selectedOutsideFilterCount} selected outside current filters</span>}</div>}
+        <BulkDeleteToolbar selectedCount={selectedIds.length} onDelete={() => deletion.requestDelete(selectedIds, `${selectedIds.length} selected invoice${selectedIds.length === 1 ? "" : "s"}`)}>
+          {selectedOutsideFilterCount > 0 && <span role="status">{selectedOutsideFilterCount} selected outside current filters</span>}
+        </BulkDeleteToolbar>
         <CreateInvoiceButton onClick={() => setPaymentDialogOpen(true)} />
       </header>
       {data.invoices.length ? (
@@ -179,16 +182,12 @@ export function InvoicesPage() {
             </div>
             <ActiveFilterChips filters={invoiceFilterChips} onClear={clearInvoiceFilter} />
           </div>
-          {selectedMatchingCount > 0 && visibleInvoiceIds.length > invoicePagination.pageSize && <div className="invoice-select-matching" role="status">
-            {selectedMatchingCount === visibleInvoiceIds.length
-              ? `All ${visibleInvoiceIds.length} matching invoices are selected.`
-              : <><span>{selectedMatchingCount} matching invoice{selectedMatchingCount === 1 ? " is" : "s are"} selected.</span><Button type="button" variant="link" onClick={() => setSelectedIds(current => [...new Set([...current, ...visibleInvoiceIds])])}>Select all {visibleInvoiceIds.length} matching invoices</Button></>}
-          </div>}
+          <SelectAllMatchingRecords selectedCount={selectedMatchingCount} totalCount={visibleInvoiceIds.length} pageSize={invoicePagination.pageSize} recordLabel="invoice" onSelectAll={() => selection.add(visibleInvoiceIds)} />
           {visibleInvoices.length ? <div className="table-scroll ds-card">
           <table className="data-table invoices-data-table">
             <thead>
               <tr>
-                <th><Checkbox aria-label="Select all invoices on this page" checked={allCurrentPageSelected ? true : someCurrentPageSelected ? "indeterminate" : false} onCheckedChange={checked => setSelectedIds(current => checked ? [...new Set([...current, ...currentPageInvoiceIds])] : current.filter(id => !currentPageInvoiceIds.includes(id)))} /></th>
+                <th><TableSelectionCheckbox label="Select all invoices on this page" checked={invoicePageSelection.allSelected ? true : invoicePageSelection.someSelected ? "indeterminate" : false} onChange={checked => selection.togglePage(currentPageInvoiceIds, checked)} /></th>
                 <th aria-sort={invoiceSort?.field === "name" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("name", "INVOICE / NAME")}</th>
                 <th aria-sort={invoiceSort?.field === "issueDate" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("issueDate", "DATE")}</th>
                 <th aria-sort={invoiceSort?.field === "client" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("client", "CLIENT")}</th>
@@ -203,7 +202,7 @@ export function InvoicesPage() {
                   if ((event.target as HTMLElement).closest("a, button, input, [role=checkbox]")) return;
                   void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } });
                 }}>
-                  <td><Checkbox aria-label={`Select invoice ${i.number}`} checked={selectedIds.includes(i.id)} onCheckedChange={checked => setSelectedIds(current => checked ? [...current, i.id] : current.filter(id => id !== i.id))} /></td>
+                  <td><TableSelectionCheckbox label={`Select invoice ${i.number}`} checked={selectedIds.includes(i.id)} onChange={checked => selection.toggleRow(i.id, checked)} /></td>
                   <td data-label="Invoice">
                     <Link
                       className="invoice-table-link"
@@ -222,7 +221,7 @@ export function InvoicesPage() {
                   <td data-label="Actions"><div className="row-actions"><RecordActionsMenu label={`invoice ${i.number}`} actions={[
                     { label: "Edit", icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } }); } },
                     { label: "Duplicate", icon: <Copy size={15} />, onSelect: () => duplicate(i.id) },
-                    { label: "Delete", icon: <Trash2 size={15} />, destructive: true, onSelect: () => setDeleteTarget({ ids: [i.id], label: `${i.number} · ${i.name}` }) },
+                    deleteRecordAction(() => deletion.requestDelete([i.id], `${i.number} · ${i.name}`)),
                   ]} /></div></td>
                 </tr>
               ))}
@@ -239,20 +238,29 @@ export function InvoicesPage() {
             onPageChange={invoicePagination.setPage}
             onPageSizeChange={invoicePagination.setPageSize}
           />
-          </div> : <NoRecordResults onClear={() => { clearInvoiceFilters(); setSelectedIds([]); }} />}
+          </div> : <NoRecordResults onClear={() => { clearInvoiceFilters(); selection.clear(); }} />}
         </>
       ) : (
         <Empty title="No invoices yet." />
       )}
       <PaymentMethodDialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} onSelect={create} bankName={data.business.bankName} iban={data.business.iban} payoneerEmail={data.business.payoneerEmail} />
-      <ConfirmDeleteDialog open={deleteTarget !== null} onOpenChange={open => { if (!open) setDeleteTarget(null); }} title={deleteTarget?.ids.length === 1 ? "Delete this invoice?" : "Delete selected invoices?"} description="This permanently removes the selected invoice records from your workspace." itemName={deleteTarget?.label} deleteLabel={deleteTarget?.ids.length === 1 ? "Delete invoice" : `Delete ${deleteTarget?.ids.length ?? 0} invoices`} onConfirm={removeInvoices} />
+      {deletion.dialog}
     </main>
   );
 }
 export function ClientsPage() {
-  const { data, deleteClient, user } = useStudio();
+  const { data, deleteClients, user } = useStudio();
   const navigate = useNavigate();
-  const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
+  const selection = useTableSelection();
+  const selectedIds = selection.selectedIds;
+  const deletion = useTableDeletion({
+    singular: "Client",
+    plural: "clients",
+    deleteRecords: deleteClients,
+    onDeleted: selection.remove,
+    description: "This permanently removes the selected client profiles. Existing invoices keep their recipient snapshots.",
+    errorMessage: count => `${count > 1 ? "Selected clients" : "Client"} could not be deleted. Check available storage.`,
+  });
   const [filters, setFilters] = useState<ClientSearchFilters>(initialClientFilters);
   const clientSavedViews = useSavedFilterViews<Omit<ClientSearchFilters, "query">>(`invoicely:saved-filter-views:${user?.id ?? "local"}:clients`);
   const visibleClients = useMemo(() => filterClients(data.clients, filters), [data.clients, filters]);
@@ -267,15 +275,12 @@ export function ClientsPage() {
     ...(filters.country ? [{ key: "country", label: `Country: ${filters.country}` }] : []),
   ];
   const activeClientFilterCount = Number(Boolean(filters.type)) + Number(Boolean(filters.country));
+  const visibleClientIds = visibleClients.map(client => client.id);
+  const currentPageClientIds = clientPagination.pageItems.map(client => client.id);
+  const clientPageSelection = selection.pageState(currentPageClientIds);
+  const selectedMatchingCount = visibleClientIds.filter(id => selectedIds.includes(id)).length;
   const clearClientFilters = () => updateClientFilters(initialClientFilters());
   const clearClientFilter = (key: string) => updateClientFilters(current => key === "type" ? { ...current, type: "" } : key === "country" ? { ...current, country: "" } : current);
-  const removeClient = () => {
-    if (!deleteTarget) return false;
-    const removed = deleteClient(deleteTarget.id);
-    if (removed) { toast.success("Client deleted"); setDeleteTarget(null); return true; }
-    toast.error("Client could not be deleted. Check available storage.");
-    return false;
-  };
   return (
     <main className="page-content">
       <header className="page-title-row">
@@ -286,6 +291,7 @@ export function ClientsPage() {
           </h1>
           <p className="page-subtitle">Save billing details to use them again.</p>
         </div>
+        <BulkDeleteToolbar selectedCount={selectedIds.length} onDelete={() => deletion.requestDelete(selectedIds, `${selectedIds.length} selected client${selectedIds.length === 1 ? "" : "s"}`)} />
         <Button
           onClick={() => { void navigate({ to: "/clients/new" }); }}
         >
@@ -313,11 +319,12 @@ export function ClientsPage() {
           </div>
           <ActiveFilterChips filters={clientFilterChips} onClear={clearClientFilter} />
         </div>
+        <SelectAllMatchingRecords selectedCount={selectedMatchingCount} totalCount={visibleClientIds.length} pageSize={clientPagination.pageSize} recordLabel="client" onSelectAll={() => selection.add(visibleClientIds)} />
         {visibleClients.length ? <div className="table-scroll ds-card">
           <table className="data-table clients-data-table">
             <thead>
               <tr>
-                <th>CLIENT</th>
+                <th><span className="client-selection-header"><TableSelectionCheckbox label="Select all clients on this page" checked={clientPageSelection.allSelected ? true : clientPageSelection.someSelected ? "indeterminate" : false} onChange={checked => selection.togglePage(currentPageClientIds, checked)} />CLIENT</span></th>
                 <th>EMAIL</th>
                 <th>COUNTRY</th>
                 <th>ACTIONS</th>
@@ -330,17 +337,20 @@ export function ClientsPage() {
                   void navigate({ to: "/clients/$clientId/edit", params: { clientId: c.id } });
                 }}>
                   <td data-label="Client">
-                    <Link className="invoice-table-link client-table-identity" to="/clients/$clientId/edit" params={{ clientId: c.id }} aria-label={`Open ${c.company || c.name} for editing`}>
-                      {c.logo && <img src={c.logo} alt="" />}
-                      <strong>{c.company || c.name}</strong>
-                    </Link>
-                    <span className="secondary">{c.name}</span>
+                    <div className="client-selection-cell">
+                      <TableSelectionCheckbox label={`Select client ${c.company || c.name}`} checked={selectedIds.includes(c.id)} onChange={checked => selection.toggleRow(c.id, checked)} />
+                      <div><Link className="invoice-table-link client-table-identity" to="/clients/$clientId/edit" params={{ clientId: c.id }} aria-label={`Open ${c.company || c.name} for editing`}>
+                        {c.logo && <img src={c.logo} alt="" />}
+                        <strong>{c.company || c.name}</strong>
+                      </Link>
+                      <span className="secondary">{c.name}</span></div>
+                    </div>
                   </td>
                   <td data-label="Email">{c.email || "—"}</td>
                   <td data-label="Country">{c.country}</td>
                   <td data-label="Actions"><div className="row-actions"><RecordActionsMenu label={`client ${c.company || c.name}`} actions={[
                     { label: "Edit", icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: "/clients/$clientId/edit", params: { clientId: c.id } }); } },
-                    { label: "Delete", icon: <Trash2 size={15} />, destructive: true, onSelect: () => setDeleteTarget(c) },
+                    deleteRecordAction(() => deletion.requestDelete([c.id], `${c.company || c.name}${c.email ? ` · ${c.email}` : ""}`)),
                   ]} /></div>
                   </td>
                 </tr>
@@ -358,12 +368,12 @@ export function ClientsPage() {
             onPageChange={clientPagination.setPage}
             onPageSizeChange={clientPagination.setPageSize}
           />
-        </div> : <NoRecordResults onClear={clearClientFilters} />}
+        </div> : <NoRecordResults onClear={() => { clearClientFilters(); selection.clear(); }} />}
         </>
       ) : (
         <Empty title="Your client list is ready." />
       )}
-      <ConfirmDeleteDialog open={deleteTarget !== null} onOpenChange={value => { if (!value) setDeleteTarget(null); }} title="Delete this client?" description="This permanently removes the saved client profile. Existing invoices keep their recipient snapshots." itemName={deleteTarget ? `${deleteTarget.company || deleteTarget.name}${deleteTarget.email ? ` · ${deleteTarget.email}` : ""}` : undefined} deleteLabel="Delete client" onConfirm={removeClient} />
+      {deletion.dialog}
     </main>
   );
 }

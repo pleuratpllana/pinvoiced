@@ -97,7 +97,7 @@ interface Store {
   deleteInvoice: (id: string) => boolean; deleteInvoices: (ids: string[]) => boolean;
   updateIssued: (invoice: Invoice) => boolean;
   updateInvoiceStatus: (id: string, status: Status) => Promise<boolean>;
-  saveClient: (client: Client) => boolean; deleteClient: (id: string) => boolean;
+  saveClient: (client: Client) => boolean; deleteClient: (id: string) => boolean; deleteClients: (ids: string[]) => boolean;
   saveBusiness: (business: Business) => boolean;
   saveTaxPayment: (payment: Omit<TaxPaymentRecord, 'updatedAt'>) => boolean;
   deleteTemplate: (id: string) => boolean; replace: (data: StudioData) => boolean;
@@ -448,6 +448,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     },
     saveClient(client) { return persist({ ...data, clients: [...data.clients.filter(c => c.id !== client.id), { ...client, logo: client.logo ?? "" }] }); },
     deleteClient(id) { return persist({ ...data, clients: data.clients.filter(c => c.id !== id) }); },
+    deleteClients(ids) { const removed = new Set(ids); return persist({ ...data, clients: data.clients.filter(client => !removed.has(client.id)) }); },
     saveBusiness(business) { return persist({ ...data, business }); },
     saveTaxPayment(payment) {
       const record = {

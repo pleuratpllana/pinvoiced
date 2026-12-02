@@ -712,6 +712,10 @@ body { background:var(--canvas); }
 .record-no-results > span { color:var(--muted-foreground); font-size:11px; }
 .invoice-selection-actions { display:grid; justify-items:start; gap:4px; }
 .invoice-selection-actions > span { color:var(--muted-foreground); font-size:9px; }
+.client-selection-header { display:inline-flex; align-items:center; gap:10px; }
+.client-selection-cell { display:flex; align-items:center; gap:10px; }
+.client-selection-cell > div { min-width:0; }
+.client-selection-cell .secondary { display:block; margin:5px 0 0; color:var(--muted-foreground); font-size:10px; }
 .global-search-trigger { height:34px; gap:8px; padding:0 9px; font-size:10px; }
 .global-search-trigger kbd,.global-search-hint kbd { display:inline-flex; gap:3px; padding:2px 5px; border:1px solid var(--border); border-radius:4px; background:var(--background); color:var(--muted-foreground); font-size:8px; line-height:1.2; }
 .global-search-result-main { display:grid; flex:1; min-width:0; gap:2px; }
