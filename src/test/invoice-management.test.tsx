@@ -174,6 +174,37 @@ describe("invoice management links", () => {
     expect(navigateMock).toHaveBeenLastCalledWith({ to: "/invoices/$invoiceId/edit", params: { invoiceId: openLink.getAttribute("href")!.split("/")[2] } });
   });
 
+  it("confirms individual invoice deletion from the row actions menu", async () => {
+    const data = initialData();
+    const invoice = createInvoice(data);
+    Object.assign(invoice, { id: "invoice-delete-single", number: "INV-DELETE-ONE", name: "Single delete" });
+    data.invoices = [invoice];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    render(<StudioProvider><InvoicesPage /></StudioProvider>);
+
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for invoice INV-DELETE-ONE" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete invoice" }));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices).toHaveLength(0));
+  });
+
+  it("confirms bulk invoice deletion independently of row actions", async () => {
+    const data = initialData();
+    data.invoices = ["INV-DELETE-BULK-1", "INV-DELETE-BULK-2"].map((number, index) => {
+      const invoice = createInvoice(data);
+      Object.assign(invoice, { id: `invoice-delete-bulk-${index + 1}`, number, name: `Bulk delete ${index + 1}` });
+      return invoice;
+    });
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    render(<StudioProvider><InvoicesPage /></StudioProvider>);
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select all invoices on this page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete selected · 2" }));
+    expect(await screen.findByRole("heading", { name: "Delete selected invoices?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete 2 invoices" }));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices).toHaveLength(0));
+  });
+
   it("combines invoice search and filters while selecting only visible rows", async () => {
     const data = initialData();
     const acme = { ...emptyClient, id: "client-acme", company: "Acme Studio", name: "Ari", email: "ari@acme.test" };
