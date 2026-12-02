@@ -250,7 +250,8 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .client-edit-form .form-grid { column-gap:var(--space-4); }
 .client-edit-core-grid { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(190px,.75fr) minmax(0,1.6fr); align-items:stretch; gap:var(--space-4); margin:0; }
 .client-edit-core-grid > .settings-section { min-width:0; margin:0; }
-.client-import-panel { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--space-3); min-height:190px; margin:0; padding:16px; border:1px dashed var(--border); border-radius:var(--radius-surface); background:var(--surface); text-align:center; }
+.client-import-panel { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--space-3); min-height:190px; margin:0; padding:16px; border:1px dashed var(--border); border-radius:var(--radius-surface); background:var(--surface); text-align:center; transition:background-color .16s ease,border-color .16s ease; }
+.file-drop-zone.is-file-dragging { border-color:var(--foreground); background:var(--muted); }
 .client-import-copy { display:flex; flex-direction:column; align-items:center; gap:8px; min-width:0; text-align:center; }
 .client-import-icon { display:grid; place-items:center; width:30px; height:30px; flex:none; border-radius:8px; background:var(--muted); color:var(--foreground); }
 .client-import-copy strong,.client-import-copy span:not(.client-import-icon) { display:block; }
@@ -258,8 +259,14 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .client-import-copy div > span { color:var(--muted-foreground); font-size:11px; line-height:1.5; }
 .client-import-button { position:relative; display:inline-flex; min-height:34px; align-items:center; justify-self:center; justify-content:center; padding:0 12px; border:1px solid var(--border); border-radius:var(--radius-control); background:var(--surface-raised); font-size:11px; font-weight:500; cursor:pointer; white-space:nowrap; }
 .client-import-button:hover { background:var(--muted); }
-.client-import-button input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.client-import-button svg { flex:none; }
+.client-import-button input,.file-upload-control input { position:absolute; z-index:1; inset:0; width:100%; height:100%; margin:0; padding:0; border:0; opacity:0; cursor:pointer; }
 .client-import-button:focus-within { outline:var(--focus-outline); outline-offset:var(--focus-outline-offset); }
+.file-upload-control { position:relative; display:inline-flex; min-height:34px; align-items:center; justify-content:center; gap:7px; padding:0 12px; border:1px solid var(--border); border-radius:var(--radius-control); background:var(--surface-raised); color:var(--foreground); font-size:11px; font-weight:500; cursor:pointer; white-space:nowrap; }
+.file-upload-control:hover { background:var(--muted); }
+.file-upload-control:focus-within { outline:var(--focus-outline); outline-offset:var(--focus-outline-offset); }
+.upload-drop-hint { color:var(--muted-foreground); font-size:var(--type-caption); }
+.backup-drop-zone { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 12px; border:1px dashed var(--border); border-radius:var(--radius-control); background:var(--surface); transition:background-color .16s ease,border-color .16s ease; }
 .client-import-hint,.client-import-feedback { width:100%; margin:0!important; font-size:10px!important; line-height:1.5!important; text-align:center; }
 .client-import-hint { color:var(--muted-foreground); }
 .client-import-feedback { color:var(--status-paid); }
@@ -314,9 +321,9 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .invoice-logo-frame .custom-logo { display:block; width:auto; height:auto; max-width:100%; max-height:100%; object-fit:contain; object-position:left top; }
 .invoice-logo-remove { position:absolute; right:2px; bottom:2px; display:flex; align-items:center; gap:3px; padding:3px 5px; border:1px solid var(--border); border-radius:4px; background:var(--background); color:var(--destructive); font-size:8px; }
 .invoice-logo-remove:hover { background:var(--destructive); color:white; }
-.business-logo-upload { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.business-logo-upload { display:flex; align-items:center; flex-wrap:wrap; gap:12px; min-height:76px; padding:12px; border:1px dashed var(--border); border-radius:var(--radius-control); background:var(--surface); transition:background-color .16s ease,border-color .16s ease; }
 .business-logo-upload > img { width:64px; height:64px; object-fit:cover; border:0; border-radius:50%; padding:0; background:var(--background); }
-.business-logo-upload > input[type=file] { max-width:290px; padding:7px; font-size:11px; }
+.business-logo-upload-action { display:flex; align-items:center; flex-wrap:wrap; gap:9px; }
 @media(hover:none) { .invoice-field-actions { opacity:1; pointer-events:auto; } }
 .settings-subheading { margin: 1.5rem 0 .75rem; font-size: .9rem; font-weight: 600; letter-spacing: -.01em; }
 

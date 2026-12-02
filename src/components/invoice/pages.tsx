@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent, type SetStateAction } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Check, Copy, Download, FileText, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
+import { Check, CloudUpload, Copy, Download, FileText, Image as ImageIcon, Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { InvoiceDocument } from "./document";
@@ -34,6 +34,7 @@ import { useTablePagination } from "@/hooks/use-table-pagination";
 import { useTableSelection } from "@/hooks/use-table-selection";
 import { useTableDeletion } from "@/hooks/use-table-deletion";
 import { useSavedFilterViews } from "@/hooks/use-saved-filter-views";
+import { useFileDrop } from "@/hooks/use-file-drop";
 import { CreateInvoiceButton } from "./create-invoice-button";
 import { TablePagination } from "./table-pagination";
 import { ActiveFilterChips, NoRecordResults, RecordFilterPopover, RecordSearchInput, SavedFilterViews } from "./record-search";
@@ -517,6 +518,8 @@ export function SettingsPage() {
       setMessage(e instanceof Error ? e.message : "Could not read this backup.");
     }
   };
+  const companyLogoDrop = useFileDrop(file => { void uploadCompanyLogo(file); });
+  const backupFileDrop = useFileDrop(file => { void importBackup(file); });
   if (!ready)
     return (
       <main className="page-content">
@@ -586,9 +589,9 @@ export function SettingsPage() {
           </Field>
         </div>
         <Field label="Company logo">
-          <div className="business-logo-upload">
+          <div className={`business-logo-upload file-drop-zone${companyLogoDrop.isDragging ? " is-file-dragging" : ""}`} {...companyLogoDrop.dropProps} role="group" aria-label="Drop a company logo image here">
             {business.logo && <img src={business.logo} alt="Saved company logo preview" />}
-            <input aria-label="Upload company logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => { uploadCompanyLogo(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+            <div className="business-logo-upload-action"><span className="upload-drop-hint">Drop an image here or</span><label className="file-upload-control"><ImageIcon size={14} /><span>Upload Logo</span><input aria-label="Upload company logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(event) => { void uploadCompanyLogo(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label></div>
             {business.logo && <Button type="button" variant="ghost" onClick={() => setBusiness({ ...business, logo: "" })}>Remove saved logo</Button>}
           </div>
           <span className="field-hint">PNG, JPG, WebP, or GIF · up to 2 MB. New invoices use this saved image; existing invoices keep their copy.</span>
@@ -752,16 +755,19 @@ export function SettingsPage() {
             <Download />
             Export data
           </Button>
-          <label className="button button-outline">
-            <Upload />
-            Import data
+          <div className={`backup-drop-zone file-drop-zone${backupFileDrop.isDragging ? " is-file-dragging" : ""}`} {...backupFileDrop.dropProps} role="group" aria-label="Drop an Invoicely JSON backup here">
+            <span className="upload-drop-hint">Drop a JSON backup here or</span>
+            <label className="button button-outline file-upload-control">
+            <CloudUpload size={15} />
+            Upload Backup
             <input
               type="file"
               accept="application/json,.json"
-              className="hidden-file"
-              onChange={(e) => void importBackup(e.target.files?.[0])}
+              aria-label="Upload Invoicely JSON backup"
+              onChange={(e) => { void importBackup(e.target.files?.[0]); e.currentTarget.value = ""; }}
             />
           </label>
+          </div>
         </div>
       </section>
       <div className="settings-save-row"><span role="status">{settingsDirty ? "Unsaved settings changes" : "All settings saved"}</span></div>
