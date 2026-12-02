@@ -82,11 +82,11 @@ export function SavedFilterViews<T>({
 
   return <>
     <div className="saved-filter-views">
-      <Select value={selectedView?.id ?? ""} onValueChange={id => {
+      <Select disabled={views.length === 0} value={selectedView?.id ?? ""} onValueChange={id => {
         const view = views.find(item => item.id === id);
         if (view) onApply(view.filters);
       }}>
-        <SelectTrigger aria-label={`Saved ${label.toLowerCase()} views`} className="saved-filter-select"><SelectValue placeholder="Saved views" /></SelectTrigger>
+        <SelectTrigger aria-label={`Saved ${label.toLowerCase()} views`} className="saved-filter-select"><SelectValue placeholder={views.length ? "Saved views" : "No saved views"} /></SelectTrigger>
         <SelectContent>{views.map(view => <SelectItem key={view.id} value={view.id}>{view.name}</SelectItem>)}</SelectContent>
       </Select>
       {selectedView && <Button type="button" variant="ghost" size="icon" aria-label={`Delete saved view ${selectedView.name}`} onClick={() => {

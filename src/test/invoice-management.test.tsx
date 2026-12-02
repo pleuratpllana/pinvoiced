@@ -42,7 +42,9 @@ function SeedInvoice() {
 async function chooseSelectOption(label: string, optionLabel: string) {
   fireEvent.keyDown(screen.getByRole("combobox", { name: label }), { key: "Enter" });
   const option = await screen.findByRole("option", { name: optionLabel });
-  expect(option.closest("[role='listbox']")).toHaveStyle({ zIndex: "1000" });
+  const listbox = option.closest("[role='listbox']");
+  expect(listbox).toHaveStyle({ zIndex: "1000" });
+  expect(listbox?.querySelector("[data-radix-select-viewport]")?.getAttribute("class")).not.toContain("h-[var(--radix-select-trigger-height)]");
   fireEvent.click(option);
 }
 
@@ -241,12 +243,14 @@ describe("invoice management links", () => {
     window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
     render(<StudioProvider><InvoicesPage /></StudioProvider>);
 
+    expect(screen.getByRole("combobox", { name: "Saved invoice views" })).toBeDisabled();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search invoices" }), { target: { value: "INV-SAVED" } });
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.click(screen.getByLabelText("Paid"));
     fireEvent.click(screen.getByRole("button", { name: "Save view" }));
     fireEvent.change(screen.getByRole("textbox", { name: "View name" }), { target: { value: "Paid invoices" } });
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save view" }));
+    expect(screen.getByRole("combobox", { name: "Saved invoice views" })).toBeEnabled();
 
     fireEvent.click(screen.getByRole("button", { name: /Filters, 1 active/ }));
     fireEvent.click(screen.getByLabelText("Paid"));
