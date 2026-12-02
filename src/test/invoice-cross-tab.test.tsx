@@ -111,8 +111,12 @@ describe("cross-tab invoice synchronization", () => {
     const client = { ...emptyClient, id: "client-2", name: "New client" };
     act(() => { expect(stores[0]!.saveClient(client)).toBe(true); });
     await waitFor(() => expect(stores[1]!.data.clients).toContainEqual(client));
-    let created!: ReturnType<typeof stores[number]["newInvoice"]>;
-    act(() => { created = stores[0]!.newInvoice(); });
+    let created!: NonNullable<ReturnType<typeof stores[number]["newInvoice"]>>;
+    act(() => {
+      const result = stores[0]!.newInvoice();
+      if (!result) throw new Error("Invoice should be saved before it is returned.");
+      created = result;
+    });
     await waitFor(() => expect(stores[1]!.data.invoices.some(item => item.id === created.id)).toBe(true));
     act(() => { expect(stores[1]!.deleteInvoice(created.id)).toBe(true); });
     await waitFor(() => expect(stores[0]!.data.invoices.some(item => item.id === created.id)).toBe(false));

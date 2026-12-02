@@ -93,7 +93,7 @@ interface Store {
   flushCloud: () => Promise<boolean>;
   saveDraft: (invoice: Invoice, baseline?: Invoice | null) => Promise<boolean>;
   issueInvoice: (invoice: Invoice, baseline?: Invoice | null) => Promise<boolean>;
-  newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice; newInvoiceFromIssued: (id: string, paymentMethod: PaymentMethod) => Invoice | null; duplicateInvoice: (id: string) => Invoice | null; saveInvoice: (invoice: Invoice) => boolean;
+  newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice | null; newInvoiceFromIssued: (id: string, paymentMethod: PaymentMethod) => Invoice | null; duplicateInvoice: (id: string) => Invoice | null; saveInvoice: (invoice: Invoice) => boolean;
   deleteInvoice: (id: string) => boolean; deleteInvoices: (ids: string[]) => boolean;
   updateIssued: (invoice: Invoice) => boolean;
   updateInvoiceStatus: (id: string, status: Status) => Promise<boolean>;
@@ -458,9 +458,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setAuthReady(true);
     },
     newInvoice(base, paymentMethod = 'bank') {
-      const invoice = createInvoice(data, base, paymentMethod);
-      persist({ ...data, business: { ...data.business, nextNumber: data.business.nextNumber + 1 }, invoices: [invoice, ...data.invoices] });
-      return invoice;
+      if (!user?.id || !ready) return null;
+      const current = latestData.current;
+      const invoice = createInvoice(current, base, paymentMethod);
+      return persist({ ...current, business: { ...current.business, nextNumber: current.business.nextNumber + 1 }, invoices: [invoice, ...current.invoices] }) ? invoice : null;
     },
     newInvoiceFromIssued(id, paymentMethod) {
       const current = latestData.current;

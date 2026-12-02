@@ -22,6 +22,7 @@ function SeededStudio({ onReady }: { onReady: (id: string) => void }) {
   useEffect(() => {
     if (!store.ready || created) return;
     const invoice = store.newInvoice();
+    if (!invoice) throw new Error("Invoice should be saved before it is returned.");
     setCreated(true);
     onReady(invoice.id);
   }, [store.ready, created, onReady]);

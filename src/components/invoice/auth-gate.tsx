@@ -12,8 +12,8 @@ const GoogleLogo = () => (
 );
 
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { user, authReady } = useStudio();
-  if (!authReady) return <div className="auth-screen" aria-busy="true" />;
+  const { user, authReady, ready } = useStudio();
+  if (!authReady || (user && !ready)) return <div className="auth-screen" aria-busy="true" />;
   if (!user) return <SignIn />;
   return <>{children}</>;
 }

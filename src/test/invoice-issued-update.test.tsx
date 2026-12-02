@@ -13,8 +13,12 @@ describe("existing issued invoice updates", () => {
     render(<StudioProvider><CaptureStore /></StudioProvider>);
     await waitFor(() => expect(store.ready).toBe(true));
 
-    let draft!: ReturnType<typeof store.newInvoice>;
-    act(() => { draft = store.newInvoice(); });
+    let draft!: NonNullable<ReturnType<typeof store.newInvoice>>;
+    act(() => {
+      const result = store.newInvoice();
+      if (!result) throw new Error("Invoice should be saved before it is returned.");
+      draft = result;
+    });
     await act(async () => { await store.issueInvoice(draft); });
 
     const issued = store.data.invoices.find(invoice => invoice.id === draft.id)!;
@@ -41,8 +45,12 @@ describe("existing issued invoice updates", () => {
     render(<StudioProvider><CaptureStore /></StudioProvider>);
     await waitFor(() => expect(store.ready).toBe(true));
 
-    let draft!: ReturnType<typeof store.newInvoice>;
-    act(() => { draft = store.newInvoice(); });
+    let draft!: NonNullable<ReturnType<typeof store.newInvoice>>;
+    act(() => {
+      const result = store.newInvoice();
+      if (!result) throw new Error("Invoice should be saved before it is returned.");
+      draft = result;
+    });
     const issuedAt = new Date().toISOString();
     const issued = { ...draft, status: "Sent" as const, issuedAt };
     act(() => {
