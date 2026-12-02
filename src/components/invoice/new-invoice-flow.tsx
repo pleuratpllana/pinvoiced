@@ -1,12 +1,15 @@
 import { useState } from "react";
-import { Check, FilePlus2, Files } from "lucide-react";
+import { AlertCircle, Check, FilePlus2, Files, LoaderCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { calculate, displayDate, formatMoney, type Invoice, type PaymentMethod, type StudioData } from "@/lib/invoice/model";
+import { isInvoiceDraftProposal, type InvoiceDraftProposal } from "@/lib/ai/assist-types";
+import { supabase } from "@/integrations/supabase/client";
 import { PaymentMethodDialog } from "./payment-method-dialog";
 import { InvoiceDocument } from "./document";
 
-type FlowStep = "payment" | "start" | "reuse";
+type FlowStep = "payment" | "start" | "reuse" | "ai-draft" | "ai-review";
 
 export function NewInvoiceFlow({
   open,
@@ -17,12 +20,17 @@ export function NewInvoiceFlow({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   data: StudioData;
-  onCreate: (method: PaymentMethod, source?: Invoice) => void;
+  onCreate: (method: PaymentMethod, source?: Invoice, proposal?: InvoiceDraftProposal) => void;
 }) {
   const [step, setStep] = useState<FlowStep>("payment");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("bank");
   const [sourceInvoiceId, setSourceInvoiceId] = useState("");
   const [showAllInvoices, setShowAllInvoices] = useState(false);
+  const [aiDescription, setAiDescription] = useState("");
+  const [aiProposal, setAiProposal] = useState<InvoiceDraftProposal | null>(null);
+  const [aiClientId, setAiClientId] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState("");
 
   const eligibleInvoices = data.invoices
     .filter(invoice => invoice.status !== "Draft" && invoice.status !== "Cancelled" && invoice.client)
@@ -38,6 +46,11 @@ export function NewInvoiceFlow({
     setPaymentMethod("bank");
     setSourceInvoiceId("");
     setShowAllInvoices(false);
+    setAiDescription("");
+    setAiProposal(null);
+    setAiClientId("");
+    setAiBusy(false);
+    setAiError("");
     onOpenChange(false);
   };
   const createFromScratch = () => {
@@ -47,6 +60,46 @@ export function NewInvoiceFlow({
   const reuseInvoice = () => {
     if (!selectedSource) return;
     onCreate(paymentMethod, selectedSource);
+    close();
+  };
+  const createAiProposal = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (aiBusy) return;
+    setAiBusy(true);
+    setAiError("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Sign in to use AI invoice drafting.");
+      const response = await fetch("/api/ai-assist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({
+          mode: "invoice-draft",
+          description: aiDescription,
+          clients: data.clients.map(client => ({ id: client.id, name: client.name, company: client.company, currency: client.currency })),
+        }),
+      });
+      const result: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = result && typeof result === "object" && "error" in result && typeof result.error === "string"
+          ? result.error : "The invoice proposal could not be created. Please try again.";
+        throw new Error(message);
+      }
+      if (!result || typeof result !== "object" || !("proposal" in result) || !isInvoiceDraftProposal(result.proposal)) {
+        throw new Error("The invoice proposal could not be validated. Please try again.");
+      }
+      setAiProposal(result.proposal);
+      setAiClientId(result.proposal.clientId ?? "");
+      setStep("ai-review");
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : "AI invoice drafting is temporarily unavailable.");
+    } finally {
+      setAiBusy(false);
+    }
+  };
+  const approveAiProposal = () => {
+    if (!aiProposal) return;
+    onCreate(paymentMethod, undefined, { ...aiProposal, clientId: aiClientId || null });
     close();
   };
   return <>
@@ -70,6 +123,10 @@ export function NewInvoiceFlow({
               <span className="payment-method-icon"><FilePlus2 size={19} /></span>
               <span><strong>Start from scratch</strong><small>Create a new invoice with your saved defaults.</small></span>
             </button>
+            <button type="button" className="payment-method-option" onClick={() => { setAiError(""); setStep("ai-draft"); }}>
+              <span className="payment-method-icon"><Sparkles size={19} /></span>
+              <span><strong>Describe with AI</strong><small>Prepare a draft from your notes, then review it before creating the invoice.</small></span>
+            </button>
             <button type="button" className="payment-method-option" disabled={!eligibleInvoices.length} onClick={() => {
               if (!eligibleInvoices.length) return;
               setSourceInvoiceId("");
@@ -81,7 +138,7 @@ export function NewInvoiceFlow({
             </button>
           </div>
           <DialogFooter><Button type="button" variant="ghost" onClick={close}>Cancel</Button></DialogFooter>
-        </> : <>
+        </> : step === "reuse" ? <>
           <DialogHeader>
             <DialogTitle>Choose an invoice to reuse</DialogTitle>
             <DialogDescription>The selected invoice becomes a new draft. Its number, dates, status, and payment records will be new.</DialogDescription>
@@ -105,6 +162,62 @@ export function NewInvoiceFlow({
             <Button type="button" variant="outline" onClick={() => setStep("start")}>Back</Button>
             <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
             <Button type="button" onClick={reuseInvoice} disabled={!selectedSource}>Use this invoice</Button>
+          </DialogFooter>
+        </> : step === "ai-draft" ? <>
+          <DialogHeader>
+            <DialogTitle>Describe the invoice</DialogTitle>
+            <DialogDescription>AI will prepare a proposal from your notes. Financial details and client matches are never filled in unless they are stated or selected.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={event => void createAiProposal(event)} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="ai-invoice-description" className="text-sm font-medium">Work and invoice details</label>
+              <Textarea id="ai-invoice-description" value={aiDescription} onChange={event => setAiDescription(event.target.value)} rows={5} maxLength={5000} required disabled={aiBusy} placeholder="Describe the client, services, any prices or quantities you know, and payment terms…" />
+              <p className="text-xs text-muted-foreground">Only details in your description are proposed. Missing amounts, quantities, dates, or client matches will be flagged.</p>
+            </div>
+            {aiError && <p role="alert" className="flex items-center gap-2 text-sm text-destructive"><AlertCircle size={15} />{aiError}</p>}
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={aiBusy} onClick={() => { setAiError(""); setStep("start"); }}>Back</Button>
+              <Button type="button" variant="ghost" disabled={aiBusy} onClick={close}>Cancel</Button>
+              <Button type="submit" disabled={aiBusy || !aiDescription.trim()}>{aiBusy && <LoaderCircle className="animate-spin" />}{aiBusy ? "Preparing…" : "Prepare proposal"}</Button>
+            </DialogFooter>
+          </form>
+        </> : <>
+          <DialogHeader>
+            <DialogTitle>Review invoice proposal</DialogTitle>
+            <DialogDescription>Check these suggestions. Nothing is added to an invoice until you approve this proposal.</DialogDescription>
+          </DialogHeader>
+          {aiProposal && <div className="max-h-[55vh] space-y-4 overflow-y-auto pr-1">
+            <div className="space-y-1.5">
+              <label htmlFor="ai-invoice-client" className="text-sm font-medium">Client</label>
+              <select id="ai-invoice-client" value={aiClientId} onChange={event => setAiClientId(event.target.value)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                <option value="">Choose a client in the invoice editor</option>
+                {data.clients.map(client => <option key={client.id} value={client.id}>{client.company || client.name}</option>)}
+              </select>
+              <p className="text-xs text-muted-foreground">{aiProposal.clientMatch === "matched" && aiProposal.clientId ? "Suggested match from your saved clients. Confirm or change it." : aiProposal.clientMatch === "ambiguous" ? "Several or no clear client matches. Choose one if appropriate." : "No saved client was identified. Choose one in the editor if needed."}</p>
+            </div>
+            <div className="space-y-2 rounded-md border p-3">
+              <p className="text-sm font-medium">Line items</p>
+              {aiProposal.items.map((item, index) => <div key={index} className="border-t pt-2 text-sm first:border-0 first:pt-0">
+                <strong>{item.description}</strong>{item.detail && <p className="text-muted-foreground">{item.detail}</p>}
+                <p className="text-xs text-muted-foreground">Quantity: {item.quantity ?? "Not specified"} · Unit price: {item.unitPrice === null ? "Not specified" : formatMoney(item.unitPrice, aiProposal.currency ?? data.business.currency)}</p>
+              </div>)}
+            </div>
+            {(aiProposal.requestedTotal !== null || aiProposal.issueDate || aiProposal.dueDate || aiProposal.paymentTermsDays !== null) && <div className="space-y-1 rounded-md border p-3 text-sm">
+              {aiProposal.requestedTotal !== null && <p>User-stated total: {formatMoney(aiProposal.requestedTotal, aiProposal.currency ?? data.business.currency)}</p>}
+              {aiProposal.issueDate && <p>Issue date: {displayDate(aiProposal.issueDate)}</p>}
+              {aiProposal.dueDate && <p>Due date: {displayDate(aiProposal.dueDate)}</p>}
+              {aiProposal.paymentTermsDays !== null && <p>Payment terms: {aiProposal.paymentTermsDays} days</p>}
+            </div>}
+            {!!aiProposal.missingDetails.length && <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+              <p className="font-medium">Needs your review</p>
+              <ul className="list-inside list-disc">{aiProposal.missingDetails.map((detail, index) => <li key={index}>{detail}</li>)}</ul>
+            </div>}
+            {aiProposal.items.some(item => item.quantity === null || item.unitPrice === null) && <p className="text-xs text-muted-foreground">Unspecified quantities and prices remain zero placeholders. A stated total is for reference only when item amounts are missing; enter the values in the draft before issuing.</p>}
+          </div>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setStep("ai-draft")}>Back</Button>
+            <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
+            <Button type="button" onClick={approveAiProposal} disabled={!aiProposal}>Approve and open draft</Button>
           </DialogFooter>
         </>}
       </DialogContent>

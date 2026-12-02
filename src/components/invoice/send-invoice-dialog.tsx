@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, FileText, LoaderCircle, Trash2, Upload } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileText, LoaderCircle, Sparkles, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Invoice } from "@/lib/invoice/model";
+import { calculate, formatMoney } from "@/lib/invoice/model";
+import { isEmailWritingSuggestion, type EmailWritingSuggestion } from "@/lib/ai/assist-types";
 import { supabase } from "@/integrations/supabase/client";
 
 type SendState = "idle" | "loading" | "success" | "error";
@@ -23,6 +25,9 @@ export function SendInvoiceDialog({ open, onOpenChange, invoice }: { open: boole
   const [attachmentError, setAttachmentError] = useState("");
   const [state, setState] = useState<SendState>("idle");
   const [error, setError] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [aiSuggestion, setAiSuggestion] = useState<EmailWritingSuggestion | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const submissionInProgress = useRef(false);
 
@@ -36,7 +41,51 @@ export function SendInvoiceDialog({ open, onOpenChange, invoice }: { open: boole
     if (fileInputRef.current) fileInputRef.current.value = "";
     setState("idle");
     setError("");
+    setAiLoading(false);
+    setAiError("");
+    setAiSuggestion(null);
   }, [open, invoice]);
+
+  const requestEmailSuggestion = async () => {
+    if (aiLoading || state === "loading" || state === "success") return;
+    setAiLoading(true);
+    setAiError("");
+    setAiSuggestion(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Sign in to use AI email writing.");
+      const totals = calculate(invoice);
+      const response = await fetch("/api/ai-assist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({
+          mode: "email-writing",
+          invoice: {
+            number: invoice.number,
+            clientName: invoice.client?.name || invoice.client?.company || "",
+            businessName: invoice.business.name || "",
+            currency: invoice.currency,
+            total: formatMoney(totals.total, invoice.currency),
+            dueDate: invoice.dueDate || "",
+          },
+        }),
+      });
+      const result: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = result && typeof result === "object" && "error" in result && typeof result.error === "string"
+          ? result.error : "The email suggestion could not be created. Please try again.";
+        throw new Error(message);
+      }
+      if (!result || typeof result !== "object" || !("suggestion" in result) || !isEmailWritingSuggestion(result.suggestion)) {
+        throw new Error("The email suggestion could not be validated. Please try again.");
+      }
+      setAiSuggestion(result.suggestion);
+    } catch (suggestionError) {
+      setAiError(suggestionError instanceof Error ? suggestionError.message : "AI email writing is temporarily unavailable.");
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const selectAttachment = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
@@ -135,7 +184,17 @@ export function SendInvoiceDialog({ open, onOpenChange, invoice }: { open: boole
     <form onSubmit={event => void submit(event)} className="space-y-4">
       <div className="space-y-1.5"><label htmlFor="send-invoice-recipient" className="text-sm font-medium">Recipient</label><Input id="send-invoice-recipient" type="email" required disabled={state === "loading"} value={recipient} onChange={event => { setRecipient(event.target.value); if (state === "error") setState("idle"); }} placeholder="client@example.com" /></div>
       <div className="space-y-1.5"><label htmlFor="send-invoice-subject" className="text-sm font-medium">Subject</label><Input id="send-invoice-subject" required disabled={state === "loading"} value={subject} onChange={event => setSubject(event.target.value)} /></div>
-      <div className="space-y-1.5"><label htmlFor="send-invoice-message" className="text-sm font-medium">Message</label><Textarea id="send-invoice-message" required disabled={state === "loading"} rows={6} className="resize-y" value={message} onChange={event => setMessage(event.target.value)} /></div>
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2"><label htmlFor="send-invoice-message" className="text-sm font-medium">Message</label><Button type="button" variant="ghost" size="sm" disabled={aiLoading || state === "loading" || state === "success"} onClick={() => void requestEmailSuggestion()}>{aiLoading ? <LoaderCircle className="animate-spin" /> : <Sparkles size={15} />}{aiLoading ? "Writing…" : "Suggest with AI"}</Button></div>
+        <Textarea id="send-invoice-message" required disabled={state === "loading"} rows={6} className="resize-y" value={message} onChange={event => setMessage(event.target.value)} />
+        {aiError && <p role="alert" className="flex items-center gap-2 text-sm text-destructive"><AlertCircle size={15} />{aiError}</p>}
+        {aiSuggestion && <div className="space-y-2 rounded-md border bg-muted/30 p-3">
+          <p className="text-sm font-medium">Suggested email</p>
+          <p className="text-sm"><strong>Subject:</strong> {aiSuggestion.subject}</p>
+          <p className="whitespace-pre-wrap text-sm text-muted-foreground">{aiSuggestion.message}</p>
+          <div className="flex justify-end gap-2"><Button type="button" variant="ghost" size="sm" onClick={() => setAiSuggestion(null)}>Dismiss</Button><Button type="button" size="sm" onClick={() => { setSubject(aiSuggestion.subject); setMessage(aiSuggestion.message); setAiSuggestion(null); }}>Apply suggestion</Button></div>
+        </div>}
+      </div>
       <div className="space-y-1.5">
         <span className="text-sm font-medium">Attachment</span>
         <input ref={fileInputRef} type="file" accept=".pdf,application/pdf" disabled={state === "loading"} className="sr-only" aria-label="Choose invoice PDF attachment" onChange={event => { void selectAttachment(event); }} />

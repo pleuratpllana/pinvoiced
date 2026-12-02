@@ -16,6 +16,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StudioRouteImport } from './routes/studio'
 import { Route as TemplatesRouteImport } from './routes/templates'
+import { Route as ApiAiAssistRouteImport } from './routes/api.ai-assist'
 import { Route as ApiSendInvoiceRouteImport } from './routes/api.send-invoice'
 import { Route as ClientsNewRouteImport } from './routes/clients.new'
 import { Route as ClientsClientIdEditRouteImport } from './routes/clients.$clientId.edit'
@@ -56,6 +57,11 @@ const TemplatesRoute = TemplatesRouteImport.update({
   path: '/templates',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAiAssistRoute = ApiAiAssistRouteImport.update({
+  id: '/api/ai-assist',
+  path: '/api/ai-assist',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSendInvoiceRoute = ApiSendInvoiceRouteImport.update({
   id: '/api/send-invoice',
   path: '/api/send-invoice',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/studio': typeof StudioRoute
   '/templates': typeof TemplatesRoute
+  '/api/ai-assist': typeof ApiAiAssistRoute
   '/api/send-invoice': typeof ApiSendInvoiceRoute
   '/clients/new': typeof ClientsNewRoute
   '/clients/$clientId/edit': typeof ClientsClientIdEditRoute
@@ -98,6 +105,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/studio': typeof StudioRoute
   '/templates': typeof TemplatesRoute
+  '/api/ai-assist': typeof ApiAiAssistRoute
   '/api/send-invoice': typeof ApiSendInvoiceRoute
   '/clients/new': typeof ClientsNewRoute
   '/clients/$clientId/edit': typeof ClientsClientIdEditRoute
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/studio': typeof StudioRoute
   '/templates': typeof TemplatesRoute
+  '/api/ai-assist': typeof ApiAiAssistRoute
   '/api/send-invoice': typeof ApiSendInvoiceRoute
   '/clients/new': typeof ClientsNewRoute
   '/clients/$clientId/edit': typeof ClientsClientIdEditRoute
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/studio'
     | '/templates'
+    | '/api/ai-assist'
     | '/api/send-invoice'
     | '/clients/new'
     | '/clients/$clientId/edit'
@@ -140,6 +150,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/studio'
     | '/templates'
+    | '/api/ai-assist'
     | '/api/send-invoice'
     | '/clients/new'
     | '/clients/$clientId/edit'
@@ -153,6 +164,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/studio'
     | '/templates'
+    | '/api/ai-assist'
     | '/api/send-invoice'
     | '/clients/new'
     | '/clients/$clientId/edit'
@@ -167,6 +179,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   StudioRoute: typeof StudioRoute
   TemplatesRoute: typeof TemplatesRoute
+  ApiAiAssistRoute: typeof ApiAiAssistRoute
   ApiSendInvoiceRoute: typeof ApiSendInvoiceRoute
 }
 
@@ -219,6 +232,13 @@ declare module '@tanstack/react-router' {
       path: '/templates'
       fullPath: '/templates'
       preLoaderRoute: typeof TemplatesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai-assist': {
+      id: '/api/ai-assist'
+      path: '/api/ai-assist'
+      fullPath: '/api/ai-assist'
+      preLoaderRoute: typeof ApiAiAssistRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/send-invoice': {
@@ -285,6 +305,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   StudioRoute: StudioRoute,
   TemplatesRoute: TemplatesRoute,
+  ApiAiAssistRoute: ApiAiAssistRoute,
   ApiSendInvoiceRoute: ApiSendInvoiceRoute,
 }
 export const routeTree = rootRouteImport
