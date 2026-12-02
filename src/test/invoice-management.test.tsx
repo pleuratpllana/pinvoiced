@@ -184,6 +184,13 @@ describe("invoice management links", () => {
 
     fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for invoice INV-DELETE-ONE" }), { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    expect(await screen.findByRole("heading", { name: "Delete this invoice?" })).toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices).toHaveLength(1);
+
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for invoice INV-DELETE-ONE" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete invoice" }));
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices).toHaveLength(0));
   });
@@ -367,6 +374,13 @@ describe("invoice management links", () => {
     data.clients = [{ ...emptyClient, id: "client-delete-single", name: "Ari", company: "Acme" }];
     window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
     render(<StudioProvider><ClientsPage /></StudioProvider>);
+
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for client Acme" }), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    expect(await screen.findByRole("heading", { name: "Delete this client?" })).toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").clients).toHaveLength(1);
 
     fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for client Acme" }), { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));

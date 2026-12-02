@@ -24,7 +24,7 @@ export function RecordActionsMenu({ label, actions }: { label: string; actions: 
           <MoreHorizontal size={16} />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={5} className="record-actions-menu">
+      <DropdownMenuContent align="end" sideOffset={5} className="record-actions-menu" onClick={event => event.stopPropagation()}>
         {actions.map((action) => (
           <DropdownMenuItem
             key={action.label}
