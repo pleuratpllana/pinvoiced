@@ -231,6 +231,34 @@ describe("invoice management links", () => {
     expect(screen.getByRole("link", { name: "Open Other Studio for editing" })).toBeInTheDocument();
   });
 
+  it("saves and reapplies invoice filter views without changing the current search", async () => {
+    const data = initialData();
+    const paidInvoice = createInvoice(data);
+    Object.assign(paidInvoice, { id: "saved-view-paid", number: "INV-SAVED-PAID", status: "Sent", statusOverride: "Paid" });
+    const draftInvoice = createInvoice(data);
+    Object.assign(draftInvoice, { id: "saved-view-draft", number: "INV-SAVED-DRAFT" });
+    data.invoices = [paidInvoice, draftInvoice];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    render(<StudioProvider><InvoicesPage /></StudioProvider>);
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search invoices" }), { target: { value: "INV-SAVED" } });
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(screen.getByLabelText("Paid"));
+    fireEvent.click(screen.getByRole("button", { name: "Save view" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "View name" }), { target: { value: "Paid invoices" } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save view" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Filters, 1 active/ }));
+    fireEvent.click(screen.getByLabelText("Paid"));
+    expect(screen.getByRole("link", { name: "Open invoice INV-SAVED-DRAFT for editing" })).toBeInTheDocument();
+    await chooseSelectOption("Saved invoice views", "Paid invoices");
+
+    expect(screen.getByRole("searchbox", { name: "Search invoices" })).toHaveValue("INV-SAVED");
+    expect(screen.getByRole("link", { name: "Open invoice INV-SAVED-PAID for editing" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open invoice INV-SAVED-DRAFT for editing" })).not.toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem("invoicely:saved-filter-views:local:invoices") ?? "[]")).toHaveLength(1);
+  });
+
   it("opens global search with Ctrl+K and navigates from an invoice result", async () => {
     vi.stubGlobal("ResizeObserver", class {
       observe() {}

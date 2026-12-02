@@ -669,6 +669,14 @@ body { background:var(--canvas); }
 /* Shared invoice and client search/filter controls. */
 .record-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:0 0 14px; }
 .record-toolbar-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.saved-filter-views { display:flex; align-items:center; gap:4px; }
+.saved-filter-select { width:135px; height:36px; padding:0 9px; font-size:11px; }
+.saved-filter-views > button { height:36px; }
+.saved-filter-views > button[aria-label^="Delete saved view"] { width:32px; }
+.saved-filter-save { gap:6px; padding:0 9px; font-size:11px; white-space:nowrap; }
+.saved-filter-name { display:grid; gap:7px; margin:18px 0; color:var(--muted-foreground); font-size:11px; }
+.saved-filter-name input { color:var(--foreground); }
+.saved-filter-name + div { display:flex; justify-content:flex-end; gap:8px; }
 .record-search-input { position:relative; display:flex; align-items:center; gap:9px; width:min(100%,340px); min-width:min(100%,240px); height:38px; padding:0 10px; border:1px solid var(--border); border-radius:6px; background:var(--background); color:var(--muted-foreground); }
 .record-search-input:focus-within { border-color:var(--foreground); box-shadow:0 0 0 1px var(--foreground); }
 .record-search-input input { width:100%; min-width:0; height:100%; padding:0; border:0; outline:0; box-shadow:none!important; background:transparent; color:var(--foreground); font:inherit; font-size:11px; }
@@ -717,6 +725,8 @@ body { background:var(--canvas); }
   .record-toolbar { align-items:stretch; }
   .record-search-input { width:100%; min-width:0; }
   .record-toolbar-controls { display:flex; justify-content:flex-start; }
+  .saved-filter-select { width:116px; }
+  .saved-filter-save { padding:0 7px; }
   .record-filter-popover { max-height:72vh; }
   .global-search-trigger { width:34px; padding:0; }
   .global-search-trigger > span,.global-search-trigger > kbd { display:none; }
