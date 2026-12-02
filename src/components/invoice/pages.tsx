@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Check, Copy, Download, FileText, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, Copy, Download, FileText, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { InvoiceDocument } from "./document";
@@ -13,6 +13,7 @@ import { useStudio } from "@/lib/invoice/store";
 import { prepareLogoImage } from "@/lib/invoice/logo-image";
 import {
   calculate,
+  displayDate,
   formatMoney,
   INVOICE_STATUS_OPTIONS,
   initialData,
@@ -29,7 +30,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { CreateInvoiceButton } from "./create-invoice-button";
 import { ActiveFilterChips, NoRecordResults, RecordFilterPopover, RecordSearchInput } from "./record-search";
-import { filterClients, filterInvoices, type ClientSearchFilters, type InvoiceSearchFilters } from "@/lib/invoice/search";
+import { filterClients, filterInvoices, invoiceEuroTotal, type ClientSearchFilters, type InvoiceSearchFilters } from "@/lib/invoice/search";
 
 const settingsSections = [
   { id: "settings-business", label: "Business" },
@@ -40,6 +41,8 @@ const settingsSections = [
 
 const initialInvoiceFilters = (): InvoiceSearchFilters => ({ query: "", statuses: [], clientId: "", dateField: "issueDate", dateFrom: "", dateTo: "", amountMin: "", amountMax: "" });
 const initialClientFilters = (): ClientSearchFilters => ({ query: "", type: "", country: "" });
+type InvoiceSortField = "name" | "client" | "issueDate" | "status" | "amount";
+type InvoiceSortState = { field: InvoiceSortField; direction: "asc" | "desc" };
 
 export function InvoicesPage() {
   const { data, newInvoice, duplicateInvoice, deleteInvoices } = useStudio();
@@ -47,8 +50,37 @@ export function InvoicesPage() {
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filters, setFilters] = useState<InvoiceSearchFilters>(initialInvoiceFilters);
+  const [invoiceSort, setInvoiceSort] = useState<InvoiceSortState | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ ids: string[]; label: string } | null>(null);
   const visibleInvoices = useMemo(() => filterInvoices(data.invoices, filters), [data.invoices, filters]);
+  const sortedInvoices = useMemo(() => {
+    if (!invoiceSort) return visibleInvoices;
+    const direction = invoiceSort.direction === "asc" ? 1 : -1;
+    return [...visibleInvoices].sort((left, right) => {
+      if (invoiceSort.field === "amount") {
+        const leftAmount = invoiceEuroTotal(left);
+        const rightAmount = invoiceEuroTotal(right);
+        if (leftAmount === null) return rightAmount === null ? 0 : 1;
+        if (rightAmount === null) return -1;
+        return (leftAmount - rightAmount) * direction;
+      }
+      const leftValue = invoiceSort.field === "name" ? left.name || left.number
+        : invoiceSort.field === "client" ? left.client?.company || left.client?.name || ""
+          : invoiceSort.field === "issueDate" ? left.issueDate
+            : invoiceStatus(left);
+      const rightValue = invoiceSort.field === "name" ? right.name || right.number
+        : invoiceSort.field === "client" ? right.client?.company || right.client?.name || ""
+          : invoiceSort.field === "issueDate" ? right.issueDate
+            : invoiceStatus(right);
+      return leftValue.localeCompare(rightValue, undefined, { numeric: true, sensitivity: "base" }) * direction;
+    });
+  }, [visibleInvoices, invoiceSort]);
+  const toggleInvoiceSort = (field: InvoiceSortField) => setInvoiceSort(current => ({ field, direction: current?.field === field && current.direction === "asc" ? "desc" : "asc" }));
+  const invoiceSortHeader = (field: InvoiceSortField, label: string) => {
+    const active = invoiceSort?.field === field;
+    const Icon = active ? invoiceSort.direction === "asc" ? ArrowUp : ArrowDown : ArrowUpDown;
+    return <button type="button" className="invoice-sort-button" onClick={() => toggleInvoiceSort(field)} aria-label={`Sort by ${label}${active ? `, ${invoiceSort.direction === "asc" ? "ascending" : "descending"}` : ""}`}><span>{label}</span><Icon size={13} aria-hidden="true" /></button>;
+  };
   const visibleInvoiceIds = visibleInvoices.map(invoice => invoice.id);
   const allVisibleSelected = visibleInvoiceIds.length > 0 && visibleInvoiceIds.every(id => selectedIds.includes(id));
   const someVisibleSelected = visibleInvoiceIds.some(id => selectedIds.includes(id));
@@ -106,6 +138,13 @@ export function InvoicesPage() {
           <div className="record-toolbar">
             <RecordSearchInput value={filters.query} onChange={query => setFilters(current => ({ ...current, query }))} placeholder="Search invoice, client, or service…" label="Search invoices" />
             <div className="record-toolbar-controls">
+              <div className="invoice-mobile-sort">
+                <label htmlFor="invoice-mobile-sort">Sort</label>
+                <select id="invoice-mobile-sort" aria-label="Sort invoices by" value={invoiceSort?.field ?? ""} onChange={event => event.target.value && setInvoiceSort(current => ({ field: event.target.value as InvoiceSortField, direction: current?.field === event.target.value ? current.direction : "asc" }))}>
+                  <option value="">Default order</option><option value="name">Invoice name</option><option value="issueDate">Date</option><option value="client">Client</option><option value="status">Status</option><option value="amount">Amount</option>
+                </select>
+                {invoiceSort && <Button type="button" variant="outline" size="icon" aria-label={`Sort ${invoiceSort.direction === "asc" ? "descending" : "ascending"}`} onClick={() => setInvoiceSort(current => current ? { ...current, direction: current.direction === "asc" ? "desc" : "asc" } : current)}>{invoiceSort.direction === "asc" ? <ArrowUp size={14} /> : <ArrowDown size={14} />}</Button>}
+              </div>
               <RecordFilterPopover activeCount={activeInvoiceFilterCount} title="Invoice filters" onClear={clearInvoiceFilters}>
                 <section className="record-filter-section"><strong>Status</strong><div className="record-filter-status-list">{INVOICE_STATUS_OPTIONS.map(status => <label className="record-filter-check" key={status}><input type="checkbox" checked={filters.statuses.includes(status)} onChange={event => setFilters(current => ({ ...current, statuses: event.target.checked ? [...current.statuses, status] : current.statuses.filter(item => item !== status) }))} />{status}</label>)}</div></section>
                 <section className="record-filter-section"><strong>Client</strong><select aria-label="Filter invoices by client" value={filters.clientId} onChange={event => setFilters(current => ({ ...current, clientId: event.target.value }))}><option value="">All clients</option>{data.clients.map(client => <option key={client.id} value={client.id}>{client.company || client.name || client.email || "Unnamed client"}</option>)}</select></section>
@@ -120,15 +159,16 @@ export function InvoicesPage() {
             <thead>
               <tr>
                 <th><Checkbox aria-label="Select all visible invoices" checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false} onCheckedChange={checked => setSelectedIds(current => checked ? [...new Set([...current, ...visibleInvoiceIds])] : current.filter(id => !visibleInvoiceIds.includes(id)))} /></th>
-                <th>INVOICE</th>
-                <th>CLIENT</th>
-                <th>STATUS</th>
-                <th className="amount-cell">AMOUNT</th>
+                <th aria-sort={invoiceSort?.field === "name" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("name", "INVOICE / NAME")}</th>
+                <th aria-sort={invoiceSort?.field === "issueDate" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("issueDate", "DATE")}</th>
+                <th aria-sort={invoiceSort?.field === "client" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("client", "CLIENT")}</th>
+                <th aria-sort={invoiceSort?.field === "status" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("status", "STATUS")}</th>
+                <th className="amount-cell" aria-sort={invoiceSort?.field === "amount" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("amount", "AMOUNT")}</th>
                 <th><span className="sr-only">ACTIONS</span></th>
               </tr>
             </thead>
             <tbody>
-              {visibleInvoices.map((i) => (
+              {sortedInvoices.map((i) => (
                 <tr key={i.id} className="invoice-record-row" onClick={(event) => {
                   if ((event.target as HTMLElement).closest("a, button, input, [role=checkbox]")) return;
                   void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } });
@@ -145,6 +185,7 @@ export function InvoicesPage() {
                       <span className="secondary">{i.name}</span>
                     </Link>
                   </td>
+                  <td data-label="Date" title={i.issueDate || undefined}>{i.issueDate ? displayDate(i.issueDate) : "—"}</td>
                   <td data-label="Client"><span className="client-table-identity">{i.client?.logo && <img src={i.client.logo} alt="" />}{i.client?.company || i.client?.name || "—"}</span></td>
                   <td data-label="Status"><InvoiceStatusSelect invoice={i} /></td>
                   <td className="amount-cell" data-label="Amount">{formatMoney(calculate(i).total, i.currency)}</td>
