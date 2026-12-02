@@ -2,8 +2,6 @@ import { useState } from "react";
 import { Check, FilePlus2, Files } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { calculate, displayDate, formatMoney, type Invoice, type PaymentMethod, type StudioData } from "@/lib/invoice/model";
 import { PaymentMethodDialog } from "./payment-method-dialog";
 import { InvoiceDocument } from "./document";
@@ -23,31 +21,23 @@ export function NewInvoiceFlow({
 }) {
   const [step, setStep] = useState<FlowStep>("payment");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("bank");
-  const [clientId, setClientId] = useState("");
   const [sourceInvoiceId, setSourceInvoiceId] = useState("");
-  const [clientPickerOpen, setClientPickerOpen] = useState(false);
   const [showAllInvoices, setShowAllInvoices] = useState(false);
 
-  const eligibleInvoices = data.invoices.filter(invoice => invoice.status !== "Draft" && invoice.status !== "Cancelled" && invoice.client);
-  const clientsWithIssuedInvoices = [...new Map(eligibleInvoices.map(invoice => [invoice.client!.id, invoice.client!])).values()]
-    .sort((left, right) => (left.company || left.name).localeCompare(right.company || right.name));
-  const selectedClient = clientsWithIssuedInvoices.find(client => client.id === clientId);
-  const invoicesForClient = eligibleInvoices
-    .filter(invoice => invoice.client?.id === selectedClient?.id)
+  const eligibleInvoices = data.invoices
+    .filter(invoice => invoice.status !== "Draft" && invoice.status !== "Cancelled" && invoice.client)
     .sort((left, right) => {
       const timestamp = (invoice: Invoice) => Date.parse(invoice.issuedAt || invoice.createdAt || invoice.issueDate) || 0;
       return timestamp(right) - timestamp(left);
     });
-  const selectedSource = invoicesForClient.find(invoice => invoice.id === sourceInvoiceId) ?? invoicesForClient[0];
-  const visibleInvoices = showAllInvoices ? invoicesForClient : invoicesForClient.slice(0, 3);
+  const selectedSource = eligibleInvoices.find(invoice => invoice.id === sourceInvoiceId) ?? eligibleInvoices[0];
+  const visibleInvoices = showAllInvoices ? eligibleInvoices : eligibleInvoices.slice(0, 3);
 
   const close = () => {
     setStep("payment");
     setPaymentMethod("bank");
-    setClientId("");
     setSourceInvoiceId("");
     setShowAllInvoices(false);
-    setClientPickerOpen(false);
     onOpenChange(false);
   };
   const createFromScratch = () => {
@@ -59,15 +49,6 @@ export function NewInvoiceFlow({
     onCreate(paymentMethod, selectedSource);
     close();
   };
-  const selectClient = (id: string) => {
-    setClientId(id);
-    setShowAllInvoices(false);
-    const latest = eligibleInvoices
-      .filter(invoice => invoice.client?.id === id)
-      .sort((left, right) => (Date.parse(right.issuedAt || right.createdAt || right.issueDate) || 0) - (Date.parse(left.issuedAt || left.createdAt || left.issueDate) || 0))[0];
-    setSourceInvoiceId(latest?.id ?? "");
-  };
-
   return <>
     <PaymentMethodDialog
       open={open && step === "payment"}
@@ -89,15 +70,14 @@ export function NewInvoiceFlow({
               <span className="payment-method-icon"><FilePlus2 size={19} /></span>
               <span><strong>Start from scratch</strong><small>Create a new invoice with your saved defaults.</small></span>
             </button>
-            <button type="button" className="payment-method-option" disabled={!clientsWithIssuedInvoices.length} onClick={() => {
-              if (!clientsWithIssuedInvoices.length) return;
-              setClientId("");
+            <button type="button" className="payment-method-option" disabled={!eligibleInvoices.length} onClick={() => {
+              if (!eligibleInvoices.length) return;
               setSourceInvoiceId("");
               setShowAllInvoices(false);
               setStep("reuse");
             }}>
               <span className="payment-method-icon"><Files size={19} /></span>
-              <span><strong>Reuse an issued invoice</strong><small>{clientsWithIssuedInvoices.length ? "Choose a client and an invoice to reuse." : "No issued invoices with a client are available yet."}</small></span>
+              <span><strong>Reuse an issued invoice</strong><small>{eligibleInvoices.length ? "Choose a recent invoice to reuse." : "No issued invoices with a client are available yet."}</small></span>
             </button>
           </div>
           <DialogFooter><Button type="button" variant="ghost" onClick={close}>Cancel</Button></DialogFooter>
@@ -106,15 +86,7 @@ export function NewInvoiceFlow({
             <DialogTitle>Choose an invoice to reuse</DialogTitle>
             <DialogDescription>The selected invoice becomes a new draft. Its number, dates, status, and payment records will be new.</DialogDescription>
           </DialogHeader>
-          <div className="new-invoice-source-fields">
-            <label className="reuse-client-label"><span>Client</span>
-              <Popover open={clientPickerOpen} onOpenChange={setClientPickerOpen}>
-                <PopoverTrigger asChild><Button type="button" variant="outline" role="combobox" aria-expanded={clientPickerOpen} aria-label="Choose client for invoice reuse" className="reuse-client-trigger"><span>{selectedClient ? selectedClient.company || selectedClient.name : "Choose a client"}</span></Button></PopoverTrigger>
-                <PopoverContent align="start" className="reuse-client-popover"><Command><CommandInput placeholder="Search clients…" /><CommandList><CommandEmpty>No clients found.</CommandEmpty><CommandGroup>{clientsWithIssuedInvoices.map(client => <CommandItem key={client.id} value={`${client.company} ${client.name}`} onSelect={() => { selectClient(client.id); setClientPickerOpen(false); }}><span className="reuse-client-option"><span>{client.company || client.name}{client.company && client.name !== client.company && <small>{client.name}</small>}</span>{selectedClient?.id === client.id && <Check size={15} />}</span></CommandItem>)}</CommandGroup></CommandList></Command></PopoverContent>
-              </Popover>
-            </label>
-          </div>
-          {selectedClient && <section className="reuse-invoice-section" aria-label="Previously issued invoices">
+          <section className="reuse-invoice-section" aria-label="Previously issued invoices">
             <div className="reuse-invoice-section-heading"><div><h3>Previously issued invoices</h3><p>Select a preview to use as your starting point.</p></div></div>
             <div className="reuse-invoice-grid" aria-label="Choose an invoice to reuse">
               {visibleInvoices.map(invoice => {
@@ -127,8 +99,8 @@ export function NewInvoiceFlow({
                 </button>;
               })}
             </div>
-            {invoicesForClient.length > 3 && <button type="button" className="reuse-show-all" aria-expanded={showAllInvoices} onClick={() => setShowAllInvoices(value => !value)}>{showAllInvoices ? "Show fewer invoices" : "Show all invoices"}</button>}
-          </section>}
+            {eligibleInvoices.length > 3 && <button type="button" className="reuse-show-all" aria-expanded={showAllInvoices} onClick={() => setShowAllInvoices(value => !value)}>{showAllInvoices ? "Show fewer invoices" : "Show all invoices"}</button>}
+          </section>
           <DialogFooter className="new-invoice-flow-footer">
             <Button type="button" variant="outline" onClick={() => setStep("start")}>Back</Button>
             <Button type="button" variant="ghost" onClick={close}>Cancel</Button>

@@ -375,17 +375,7 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .payment-method-option strong { font-size: .92rem; font-weight: 600; }
 .payment-method-option small { color: var(--muted-foreground); font-size: .78rem; overflow-wrap: anywhere; }
 .payment-method-icon { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; border: 1px solid var(--border); border-radius: 10px; background: var(--muted); color: var(--foreground); }
-.new-invoice-source-fields { display:grid; gap:15px; margin:18px 0; }
-.new-invoice-source-fields label { display:grid; gap:7px; color:var(--muted-foreground); font-size:11px; }
-.new-invoice-source-fields [role="combobox"] { height:40px; }
 .new-invoice-reuse-dialog { width:min(58rem,calc(100vw - 32px)); max-width:min(58rem,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow-y:auto; }
-.reuse-client-label { max-width:420px; }
-.reuse-client-trigger { display:flex; width:100%; height:40px; align-items:center; justify-content:space-between; gap:10px; color:var(--foreground); font-size:12px; font-weight:450; }
-.reuse-client-trigger > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.reuse-client-popover { z-index:80!important; width:min(420px,calc(100vw - 40px)); padding:0; border:1px solid var(--border-subtle); box-shadow:0 10px 32px oklch(.15 0 0 / .14); }
-.reuse-client-option { display:flex; width:100%; align-items:center; justify-content:space-between; gap:10px; }
-.reuse-client-option > span { display:grid; gap:2px; }
-.reuse-client-option small { color:var(--muted-foreground); font-size:10px; }
 .reuse-invoice-section { margin:18px 0 8px; }
 .reuse-invoice-section-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:12px; }
 .reuse-invoice-section-heading h3 { margin:0 0 3px; color:var(--foreground); font-size:13px; font-weight:550; }
