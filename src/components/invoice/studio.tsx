@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { AlignCenter, AlignLeft, AlignRight, ArrowLeft, Bold, Copy, Eye, Italic, Pencil, Plus, Printer, Save, Send, Trash2, Underline } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Bold, Copy, Eye, Italic, Pencil, Plus, Printer, Save, Send, Trash2, Underline } from "lucide-react";
 import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -428,7 +428,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           aria-label="Back to workspace"
           onClick={() => void navigate({ to: editMode ? "/invoices" : "/" })}
         >
-          <ArrowLeft />
+          <span className="studio-back-label">Back</span>
         </Button>
         <label className="studio-name">
           <input
@@ -794,7 +794,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
             <details className="studio-disclosure">
             <summary><span>Terms &amp; conditions</span><small>{draft.terms.length} terms</small></summary>
             <div className="section-heading"><h3>Terms & conditions</h3><Button size="sm" variant="outline" disabled={lock} onClick={() => update({ terms: [...draft.terms, { id: uid(), text: "" }] })}><Plus size={13} />Add term</Button></div>
-            {draft.terms.map((term, index) => <div className="invoice-term-form-row" key={term.id}><span>{index + 1}.</span><textarea aria-label={`Term ${index + 1}`} rows={2} value={term.text} onChange={event => update({ terms: draft.terms.map(item => item.id === term.id ? { ...item, text: event.target.value } : item) })} disabled={lock} /><div><Button size="icon" variant="ghost" aria-label={`Move term ${index + 1} up`} disabled={lock || index === 0} onClick={() => update({ terms: [...draft.terms.slice(0, index - 1), draft.terms[index]!, draft.terms[index - 1]!, ...draft.terms.slice(index + 1)] })}>↑</Button><Button size="icon" variant="ghost" aria-label={`Move term ${index + 1} down`} disabled={lock || index === draft.terms.length - 1} onClick={() => update({ terms: [...draft.terms.slice(0, index), draft.terms[index + 1]!, draft.terms[index]!, ...draft.terms.slice(index + 2)] })}>↓</Button><Button size="icon" variant="ghost" aria-label={`Remove term ${index + 1}`} disabled={lock} onClick={() => update({ terms: draft.terms.filter(item => item.id !== term.id) })}><Trash2 size={13} /></Button></div></div>)}
+            {draft.terms.map((term, index) => <div className="invoice-term-form-row" key={term.id}><span>{index + 1}.</span><textarea aria-label={`Term ${index + 1}`} rows={2} value={term.text} onChange={event => update({ terms: draft.terms.map(item => item.id === term.id ? { ...item, text: event.target.value } : item) })} disabled={lock} /><div><Button size="icon" variant="ghost" className="invoice-term-order-button" aria-label={`Move term ${index + 1} up`} disabled={lock || index === 0} onClick={() => update({ terms: [...draft.terms.slice(0, index - 1), draft.terms[index]!, draft.terms[index - 1]!, ...draft.terms.slice(index + 1)] })}>Up</Button><Button size="icon" variant="ghost" className="invoice-term-order-button" aria-label={`Move term ${index + 1} down`} disabled={lock || index === draft.terms.length - 1} onClick={() => update({ terms: [...draft.terms.slice(0, index), draft.terms[index + 1]!, draft.terms[index]!, ...draft.terms.slice(index + 2)] })}>Down</Button><Button size="icon" variant="ghost" aria-label={`Remove term ${index + 1}`} disabled={lock} onClick={() => update({ terms: draft.terms.filter(item => item.id !== term.id) })}><Trash2 size={13} /></Button></div></div>)}
             </details>
           </div>
           <h3 className="studio-panel-title">Line items</h3>

@@ -15,7 +15,7 @@ import {
 } from "@/lib/invoice/model";
 import { InlineField } from "./inline-field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChevronDown, ChevronUp, X } from "lucide-react";
+import { X } from "lucide-react";
 export const PAGE_WIDTH = 794;
 export const PAGE_HEIGHT = 1123;
 export function pageItems(items: LineItem[]): LineItem[][] {
@@ -149,8 +149,8 @@ export function ElementContent({
   };
   const fieldActions = <T extends string,>(fields: T[], key: T, index: number, change: (fields: T[]) => void) => editable ? (
     <span className="invoice-field-actions no-print">
-      <button type="button" aria-label={`Move ${key} field up`} title="Move up" disabled={index === 0} onPointerDown={event => event.stopPropagation()} onClick={() => change(reorderFields(fields, index, -1))}><ChevronUp size={11} /></button>
-      <button type="button" aria-label={`Move ${key} field down`} title="Move down" disabled={index === fields.length - 1} onPointerDown={event => event.stopPropagation()} onClick={() => change(reorderFields(fields, index, 1))}><ChevronDown size={11} /></button>
+      <button type="button" aria-label={`Move ${key} field up`} title="Move up" disabled={index === 0} onPointerDown={event => event.stopPropagation()} onClick={() => change(reorderFields(fields, index, -1))}>Up</button>
+      <button type="button" aria-label={`Move ${key} field down`} title="Move down" disabled={index === fields.length - 1} onPointerDown={event => event.stopPropagation()} onClick={() => change(reorderFields(fields, index, 1))}>Down</button>
       <button type="button" aria-label={`Remove ${key} field`} title="Remove field" onPointerDown={event => event.stopPropagation()} onClick={() => change(fields.filter(item => item !== key))}><X size={11} /></button>
     </span>
   ) : null;
@@ -348,8 +348,8 @@ export function ElementContent({
               <span data-typography-key={`totals.custom.${row.id}.label`} style={elementTextStyle(el, `totals.custom.${row.id}.label`)}>{field(`paymentSummary.${row.id}.label`, "Payment summary label", row.label, "text", "Label")}</span>
               <span data-typography-key={`totals.custom.${row.id}.value`} style={elementTextStyle(el, `totals.custom.${row.id}.value`)}>{field(`paymentSummary.${row.id}.value`, "Payment summary value", row.value, "text", "Value")}</span>
               {editable && <span className="invoice-field-actions">
-                <button type="button" aria-label="Move custom payment row up" disabled={index === 0} onClick={() => onCustomPaymentSummaryChange?.([...customRows.slice(0, index - 1), customRows[index]!, customRows[index - 1]!, ...customRows.slice(index + 1)])}><ChevronUp size={11} /></button>
-                <button type="button" aria-label="Move custom payment row down" disabled={index === customRows.length - 1} onClick={() => onCustomPaymentSummaryChange?.([...customRows.slice(0, index), customRows[index + 1]!, customRows[index]!, ...customRows.slice(index + 2)])}><ChevronDown size={11} /></button>
+                <button type="button" aria-label="Move custom payment row up" title="Move up" disabled={index === 0} onClick={() => onCustomPaymentSummaryChange?.([...customRows.slice(0, index - 1), customRows[index]!, customRows[index - 1]!, ...customRows.slice(index + 1)])}>Up</button>
+                <button type="button" aria-label="Move custom payment row down" title="Move down" disabled={index === customRows.length - 1} onClick={() => onCustomPaymentSummaryChange?.([...customRows.slice(0, index), customRows[index + 1]!, customRows[index]!, ...customRows.slice(index + 2)])}>Down</button>
                 <button type="button" aria-label="Remove custom payment row" onClick={() => onCustomPaymentSummaryChange?.(customRows.filter(item => item.id !== row.id))}><X size={11} /></button>
               </span>}
             </div>
@@ -399,7 +399,7 @@ export function ElementContent({
           {invoice.notes && <p className="document-invoice-note" data-typography-key="terms.notes" style={elementTextStyle(el, "terms.notes")}>{field("invoice.notes", "Invoice note", invoice.notes, "multiline", "Invoice note")}</p>}
           {invoice.taxBasis && <p className="document-invoice-note" data-typography-key="terms.taxBasis" style={elementTextStyle(el, "terms.taxBasis")}>{field("invoice.taxBasis", "Tax basis", invoice.taxBasis, "multiline", "Tax basis")}</p>}
           <ol className="invoice-terms-list">
-            {(invoice.terms ?? []).map((term, index) => <li key={term.id}><span className="invoice-term-number" /><div data-typography-key={`terms.${term.id}`} style={elementTextStyle(el, `terms.${term.id}`)}>{field(`invoiceTerm.${term.id}.text`, `Term ${index + 1}`, term.text, "multiline", "Click to add a term")}</div>{editable && <span className="invoice-field-actions invoice-term-actions no-print"><button type="button" aria-label={`Move term ${index + 1} up`} disabled={index === 0} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...invoice.terms.slice(0, index - 1), invoice.terms[index]!, invoice.terms[index - 1]!, ...invoice.terms.slice(index + 1)])}><ChevronUp size={11} /></button><button type="button" aria-label={`Move term ${index + 1} down`} disabled={index === invoice.terms.length - 1} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...invoice.terms.slice(0, index), invoice.terms[index + 1]!, invoice.terms[index]!, ...invoice.terms.slice(index + 2)])}><ChevronDown size={11} /></button><button type="button" aria-label={`Remove term ${index + 1}`} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.(invoice.terms.filter(item => item.id !== term.id))}><X size={11} /></button></span>}</li>)}
+            {(invoice.terms ?? []).map((term, index) => <li key={term.id}><span className="invoice-term-number" /><div data-typography-key={`terms.${term.id}`} style={elementTextStyle(el, `terms.${term.id}`)}>{field(`invoiceTerm.${term.id}.text`, `Term ${index + 1}`, term.text, "multiline", "Click to add a term")}</div>{editable && <span className="invoice-field-actions invoice-term-actions no-print"><button type="button" aria-label={`Move term ${index + 1} up`} title="Move up" disabled={index === 0} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...invoice.terms.slice(0, index - 1), invoice.terms[index]!, invoice.terms[index - 1]!, ...invoice.terms.slice(index + 1)])}>Up</button><button type="button" aria-label={`Move term ${index + 1} down`} title="Move down" disabled={index === invoice.terms.length - 1} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.([...invoice.terms.slice(0, index), invoice.terms[index + 1]!, invoice.terms[index]!, ...invoice.terms.slice(index + 2)])}>Down</button><button type="button" aria-label={`Remove term ${index + 1}`} onPointerDown={event => event.stopPropagation()} onClick={() => onTermsChange?.(invoice.terms.filter(item => item.id !== term.id))}><X size={11} /></button></span>}</li>)}
           </ol>
         </div>
       );

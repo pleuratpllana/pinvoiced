@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, FileUp, Save } from "lucide-react";
+import { FileUp, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
@@ -21,7 +21,7 @@ export function ClientEditPage({ clientId }: { clientId?: string }) {
     if (clientId) setDraft(client ? { ...client } : null);
   }, [clientId, client]);
   if (!ready) return <main className="page-content"><p>Loading client…</p></main>;
-  if ((clientId && !client) || !draft) return <main className="page-content"><h1>Client not found.</h1><Button asChild variant="outline"><Link to="/clients"><ArrowLeft />Back to clients</Link></Button></main>;
+  if ((clientId && !client) || !draft) return <main className="page-content"><h1>Client not found.</h1><Button asChild variant="outline"><Link to="/clients">Back to clients</Link></Button></main>;
   const isNew = !clientId;
   const set = <K extends keyof Client>(key: K, value: Client[K]) => setDraft(current => current ? { ...current, [key]: value } : current);
   const uploadLogo = async (file?: File) => {
@@ -61,7 +61,7 @@ export function ClientEditPage({ clientId }: { clientId?: string }) {
     else toast.error("Client profile could not be saved");
   };
   return <main className="page-content client-edit-page">
-    <header className="page-title-row"><div><div className="eyebrow">YOUR STUDIO / PEOPLE / {isNew ? "NEW" : "EDIT"}</div><h1>{isNew ? "New client" : "Edit client"}<span className="heading-period">.</span></h1><p className="page-subtitle">{isNew ? "Save billing details to use them again." : "Changes update the saved client profile. Existing invoices keep their own recipient details."}</p></div><Button asChild variant="outline"><Link to="/clients"><ArrowLeft />Back to clients</Link></Button></header>
+    <header className="page-title-row"><div><div className="eyebrow">YOUR STUDIO / PEOPLE / {isNew ? "NEW" : "EDIT"}</div><h1>{isNew ? "New client" : "Edit client"}<span className="heading-period">.</span></h1><p className="page-subtitle">{isNew ? "Save billing details to use them again." : "Changes update the saved client profile. Existing invoices keep their own recipient details."}</p></div><Button asChild variant="outline"><Link to="/clients">Back to clients</Link></Button></header>
     <form className="settings-form client-edit-form" onSubmit={save}>
       <div className="client-edit-core-grid"><section className="settings-section ds-card"><h2>Contact details</h2><p>Name and ways to reach this client.</p>
         {isNew && <div className="client-import-panel"><div className="client-import-copy"><span className="client-import-icon"><FileUp size={16} /></span><div><strong>Prefill from a file</strong><span>Upload client details to fill in what we can. You can review and edit everything before saving.</span></div></div><label className="client-import-button">{importingFile ? "Reading file…" : "Choose file"}<input aria-label="Import client details from file" type="file" accept=".json,.xlsx,.csv,.tsv,.pdf,.docx,application/json,text/csv,application/pdf" disabled={importingFile} onChange={event => { void importFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label><p className="client-import-hint">JSON, Excel (.xlsx), CSV, PDF, or Word (.docx) · up to 10 MB. Files are processed in your browser.</p>{importMessage && <p role={importMessage.error ? "alert" : "status"} className={importMessage.error ? "client-import-feedback is-error" : "client-import-feedback"}>{importMessage.text}</p>}</div>}

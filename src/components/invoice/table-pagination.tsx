@@ -1,4 +1,3 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -41,8 +40,8 @@ export function TablePagination({
         </Select>
       </div>
       <span className="table-pagination-current" aria-live="polite">Page {pageIndex + 1} of {Math.max(1, pageCount)}</span>
-      <Button type="button" variant="outline" size="icon" aria-label="Previous page" disabled={pageIndex === 0} onClick={() => onPageChange(pageIndex - 1)}><ChevronLeft size={15} /></Button>
-      <Button type="button" variant="outline" size="icon" aria-label="Next page" disabled={pageIndex >= pageCount - 1} onClick={() => onPageChange(pageIndex + 1)}><ChevronRight size={15} /></Button>
+      <Button type="button" variant="outline" size="icon" className="table-pagination-page-button" aria-label="Previous page" disabled={pageIndex === 0} onClick={() => onPageChange(pageIndex - 1)}>Prev</Button>
+      <Button type="button" variant="outline" size="icon" className="table-pagination-page-button" aria-label="Next page" disabled={pageIndex >= pageCount - 1} onClick={() => onPageChange(pageIndex + 1)}>Next</Button>
     </div>
   </nav>;
 }

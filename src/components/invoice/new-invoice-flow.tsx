@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Check, ChevronDown, FilePlus2, Files } from "lucide-react";
+import { Check, FilePlus2, Files } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -109,7 +109,7 @@ export function NewInvoiceFlow({
           <div className="new-invoice-source-fields">
             <label className="reuse-client-label"><span>Client</span>
               <Popover open={clientPickerOpen} onOpenChange={setClientPickerOpen}>
-                <PopoverTrigger asChild><Button type="button" variant="outline" role="combobox" aria-expanded={clientPickerOpen} aria-label="Choose client for invoice reuse" className="reuse-client-trigger"><span>{selectedClient ? selectedClient.company || selectedClient.name : "Choose a client"}</span><ChevronDown size={15} /></Button></PopoverTrigger>
+                <PopoverTrigger asChild><Button type="button" variant="outline" role="combobox" aria-expanded={clientPickerOpen} aria-label="Choose client for invoice reuse" className="reuse-client-trigger"><span>{selectedClient ? selectedClient.company || selectedClient.name : "Choose a client"}</span></Button></PopoverTrigger>
                 <PopoverContent align="start" className="reuse-client-popover"><Command><CommandInput placeholder="Search clients…" /><CommandList><CommandEmpty>No clients found.</CommandEmpty><CommandGroup>{clientsWithIssuedInvoices.map(client => <CommandItem key={client.id} value={`${client.company} ${client.name}`} onSelect={() => { selectClient(client.id); setClientPickerOpen(false); }}><span className="reuse-client-option"><span>{client.company || client.name}{client.company && client.name !== client.company && <small>{client.name}</small>}</span>{selectedClient?.id === client.id && <Check size={15} />}</span></CommandItem>)}</CommandGroup></CommandList></Command></PopoverContent>
               </Popover>
             </label>
@@ -127,10 +127,10 @@ export function NewInvoiceFlow({
                 </button>;
               })}
             </div>
-            {invoicesForClient.length > 3 && <button type="button" className="reuse-show-all" aria-expanded={showAllInvoices} onClick={() => setShowAllInvoices(value => !value)}>{showAllInvoices ? "Show fewer invoices" : "Show all invoices"}<ChevronDown size={14} className={showAllInvoices ? "is-expanded" : ""} /></button>}
+            {invoicesForClient.length > 3 && <button type="button" className="reuse-show-all" aria-expanded={showAllInvoices} onClick={() => setShowAllInvoices(value => !value)}>{showAllInvoices ? "Show fewer invoices" : "Show all invoices"}</button>}
           </section>}
           <DialogFooter className="new-invoice-flow-footer">
-            <Button type="button" variant="outline" onClick={() => setStep("start")}><ArrowLeft size={15} />Back</Button>
+            <Button type="button" variant="outline" onClick={() => setStep("start")}>Back</Button>
             <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
             <Button type="button" onClick={reuseInvoice} disabled={!selectedSource}>Use this invoice</Button>
           </DialogFooter>

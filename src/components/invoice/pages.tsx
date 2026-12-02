@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent, type SetStateAction } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, Copy, Download, FileText, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
+import { Check, Copy, Download, FileText, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { InvoiceDocument } from "./document";
@@ -103,8 +103,7 @@ export function InvoicesPage() {
   const toggleInvoiceSort = (field: InvoiceSortField) => updateInvoiceSort(current => ({ field, direction: current?.field === field && current.direction === "asc" ? "desc" : "asc" }));
   const invoiceSortHeader = (field: InvoiceSortField, label: string) => {
     const active = invoiceSort?.field === field;
-    const Icon = active ? invoiceSort.direction === "asc" ? ArrowUp : ArrowDown : ArrowUpDown;
-    return <button type="button" className="invoice-sort-button" onClick={() => toggleInvoiceSort(field)} aria-label={`Sort by ${label}${active ? `, ${invoiceSort.direction === "asc" ? "ascending" : "descending"}` : ""}`}><span>{label}</span><Icon size={13} aria-hidden="true" /></button>;
+    return <button type="button" className="invoice-sort-button" onClick={() => toggleInvoiceSort(field)} aria-label={`Sort by ${label}${active ? `, ${invoiceSort.direction === "asc" ? "ascending" : "descending"}` : ""}`}><span>{label}</span>{active && <span className="invoice-sort-direction" aria-hidden="true">{invoiceSort.direction === "asc" ? "ASC" : "DESC"}</span>}</button>;
   };
   const visibleInvoiceIds = visibleInvoices.map(invoice => invoice.id);
   const currentPageInvoiceIds = invoicePagination.pageItems.map(invoice => invoice.id);
@@ -165,7 +164,7 @@ export function InvoicesPage() {
                     <SelectItem value="default">Default order</SelectItem><SelectItem value="name">Invoice name</SelectItem><SelectItem value="issueDate">Date</SelectItem><SelectItem value="client">Client</SelectItem><SelectItem value="status">Status</SelectItem><SelectItem value="amount">Amount</SelectItem>
                   </SelectContent>
                 </Select>
-                {invoiceSort && <Button type="button" variant="outline" size="icon" aria-label={`Sort ${invoiceSort.direction === "asc" ? "descending" : "ascending"}`} onClick={() => updateInvoiceSort(current => current ? { ...current, direction: current.direction === "asc" ? "desc" : "asc" } : current)}>{invoiceSort.direction === "asc" ? <ArrowUp size={14} /> : <ArrowDown size={14} />}</Button>}
+                {invoiceSort && <Button type="button" variant="outline" size="icon" className="invoice-sort-direction-button" aria-label={`Sort ${invoiceSort.direction === "asc" ? "descending" : "ascending"}`} onClick={() => updateInvoiceSort(current => current ? { ...current, direction: current.direction === "asc" ? "desc" : "asc" } : current)}>{invoiceSort.direction === "asc" ? "Asc" : "Desc"}</Button>}
               </div>
               <RecordFilterPopover activeCount={activeInvoiceFilterCount} title="Invoice filters" onClear={clearInvoiceFilters}>
                 <section className="record-filter-section"><strong>Status</strong><div className="record-filter-status-list">{INVOICE_STATUS_OPTIONS.map(status => <label className="record-filter-check" key={status}><input type="checkbox" checked={filters.statuses.includes(status)} onChange={event => updateInvoiceFilters(current => ({ ...current, statuses: event.target.checked ? [...current.statuses, status] : current.statuses.filter(item => item !== status) }))} />{status}</label>)}</div></section>

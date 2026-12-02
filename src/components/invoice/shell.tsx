@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { LayoutGrid, PenTool, FileText, Users, PanelsTopLeft, Settings2, PanelLeftClose, PanelLeftOpen, ShieldCheck, LogOut, UserRound, ChevronUp, ChevronDown } from 'lucide-react';
+import { LayoutGrid, PenTool, FileText, Users, PanelsTopLeft, Settings2, PanelLeft, ShieldCheck, LogOut, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useStudio } from '@/lib/invoice/store';
@@ -22,7 +22,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button type="button" className={`nav-profile-trigger ${pathname === '/profile' ? 'nav-profile-active' : ''}`} title={collapsed ? displayName : undefined} aria-label={`Account menu for ${displayName}`}>
             <span className="owner-avatar">{initials}</span>
             <span className="nav-profile-copy"><strong>{displayName}</strong><small>Administrator</small></span>
-            <span className="nav-profile-chevrons" aria-hidden="true"><ChevronUp /><ChevronDown /></span>
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="nav-profile-menu" side={collapsed ? 'right' : 'top'} align={collapsed ? 'end' : 'start'} sideOffset={8}>
@@ -31,5 +30,5 @@ export function AppShell({ children }: { children: ReactNode }) {
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
-  </aside><div className="app-main"><header className="app-header no-print"><div className="header-leading"><Button size="icon" variant="ghost" className="nav-collapse-button" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} aria-controls="primary-navigation" aria-expanded={!collapsed} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={() => setCollapsed(value => !value)}>{collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button><div className="breadcrumb"><span>Personal workspace</span><span>/</span><strong>{active?.label || (pathname === '/profile' ? 'Profile' : 'Workspace')}</strong></div></div><div className="header-right"><GlobalRecordSearch /><span className="private-header"><ShieldCheck size={14} /> Workspace</span><Button asChild variant="ghost" size="icon"><Link to="/settings" aria-label="Open business settings"><Settings2 /></Link></Button></div></header>{storageError && <div role="alert" className="storage-warning no-print">{storageError}</div>}{children}</div></div>;
+    </aside><div className="app-main"><header className="app-header no-print"><div className="header-leading"><Button size="icon" variant="ghost" className="nav-collapse-button" aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'} aria-controls="primary-navigation" aria-expanded={!collapsed} title={collapsed ? 'Expand navigation' : 'Collapse navigation'} onClick={() => setCollapsed(value => !value)}><PanelLeft /></Button><div className="breadcrumb"><span>Personal workspace</span><span>/</span><strong>{active?.label || (pathname === '/profile' ? 'Profile' : 'Workspace')}</strong></div></div><div className="header-right"><GlobalRecordSearch /><span className="private-header"><ShieldCheck size={14} /> Workspace</span><Button asChild variant="ghost" size="icon"><Link to="/settings" aria-label="Open business settings"><Settings2 /></Link></Button></div></header>{storageError && <div role="alert" className="storage-warning no-print">{storageError}</div>}{children}</div></div>;
 }

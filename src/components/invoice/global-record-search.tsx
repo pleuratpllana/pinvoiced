@@ -61,7 +61,7 @@ export function GlobalRecordSearch() {
             </CommandItem>)}
           </CommandGroup>}
         </CommandList>
-        <div className="global-search-hint"><span>↑↓ to navigate</span><span>Enter to open</span><kbd>Esc</kbd></div>
+        <div className="global-search-hint"><span>Up/down to navigate</span><span>Enter to open</span><kbd>Esc</kbd></div>
       </Command>
     </CommandDialog>
   </>;
