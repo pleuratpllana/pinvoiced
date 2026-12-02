@@ -1,4 +1,5 @@
 import type { SyntheticEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { availableInvoiceStatuses, invoiceStatus, type Invoice, type Status } from "@/lib/invoice/model";
@@ -18,6 +19,7 @@ export function InvoiceStatusSelect({ invoice }: { invoice: Invoice }) {
     <Select value={status} onValueChange={changeStatus}>
       <SelectTrigger aria-label={`Change status for invoice ${invoice.number}`} className={`invoice-status-select status status-${status.replaceAll(" ", "-").toLowerCase()}`}>
         <SelectValue />
+        <ChevronDown aria-hidden="true" />
       </SelectTrigger>
       <SelectContent>{availableInvoiceStatuses(invoice).map(value => <SelectItem value={value} key={value}>{value}</SelectItem>)}</SelectContent>
     </Select>
