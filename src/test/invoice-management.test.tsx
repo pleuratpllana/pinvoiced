@@ -42,7 +42,7 @@ function SeedInvoice() {
 async function chooseSelectOption(label: string, optionLabel: string) {
   fireEvent.keyDown(screen.getByRole("combobox", { name: label }), { key: "Enter" });
   const option = await screen.findByRole("option", { name: optionLabel });
-  expect(option.closest("[role='listbox']")).toHaveClass("z-[70]");
+  expect(option.closest("[role='listbox']")).toHaveStyle({ zIndex: "1000" });
   fireEvent.click(option);
 }
 
@@ -204,6 +204,30 @@ describe("invoice management links", () => {
     render(<StudioProvider><InvoicesPage /></StudioProvider>);
     expect(await screen.findByRole("combobox", { name: "Change status for invoice INV-DRAFT-STATUS" })).toHaveTextContent("Paid");
     expect(screen.getByRole("combobox", { name: "Change status for invoice INV-ISSUED-STATUS" })).toHaveTextContent("Partially Paid");
+  });
+
+  it("compacts old invoice revisions before saving a status change", async () => {
+    const data = initialData();
+    const invoice = createInvoice(data);
+    Object.assign(invoice, { id: "invoice-status-history", number: "INV-HISTORY", status: "Sent", statusOverride: "Unpaid" });
+    invoice.revisions = Array.from({ length: 8 }, (_, index) => ({ recordedAt: `2026-01-${String(index + 1).padStart(2, "0")}`, snapshot: JSON.stringify({ status: "Sent", statusOverride: "Unpaid", index }) }));
+    data.invoices = [invoice];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+
+    render(<StudioProvider><InvoicesPage /></StudioProvider>);
+    const status = await screen.findByRole("combobox", { name: "Change status for invoice INV-HISTORY" });
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices[0];
+      expect(saved.revisions).toHaveLength(5);
+    });
+
+    fireEvent.click(status);
+    fireEvent.click(await screen.findByRole("option", { name: "Paid" }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices[0];
+      expect(saved.statusOverride).toBe("Paid");
+      expect(saved.revisions).toHaveLength(5);
+    });
   });
 
   it("keeps the invoice status selector synchronized between the invoice list and Workspace", async () => {

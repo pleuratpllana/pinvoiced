@@ -7,6 +7,7 @@ import { fetchRemoteState, saveRemoteState, readSyncedBase, writeSyncedBase, cle
 
 const STORAGE_KEY = 'personal-invoice-studio.v1';
 const SYNC_CHANNEL = 'personal-invoice-studio.sync.v1';
+const MAX_INVOICE_REVISIONS = 5;
 function normalizeStudioData(saved: StudioData): StudioData {
   type LegacyImage = { id: string; name?: string };
   type LegacyAsset = { dataUrl: string; width: number; height: number };
@@ -33,6 +34,7 @@ function normalizeStudioData(saved: StudioData): StudioData {
       items: invoice.items.map((item: LegacyLineItem) => { const { images: _legacyImages, ...currentItem } = item; return currentItem; }),
       elements: normalizeIssuerLogoPosition(invoice.elements),
       terms: invoice.terms ?? (invoice.legalTerms ? [{ id: 'legacy-legal-term', text: invoice.legalTerms }] : []),
+      revisions: invoice.revisions?.slice(-MAX_INVOICE_REVISIONS),
       paymentSummaryFields: invoice.paymentSummaryFields ?? ['subtotal', 'taxes', 'total'] as Invoice['paymentSummaryFields'],
       paymentMethod: invoice.paymentMethod ?? 'bank',
       business: { ...emptyBusiness, ...invoice.business },
@@ -298,7 +300,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       channel.current?.postMessage({ type: 'snapshot', data: candidate });
       schedulePush();
     }
-    catch { saved = false; setStorageError('Changes could not be saved. Check available storage before continuing.'); }
+    catch (error) {
+      saved = false;
+      console.error('Invoice workspace local storage write failed', error);
+      const quotaExceeded = error instanceof DOMException && (error.name === 'QuotaExceededError' || error.code === 22 || error.code === 1014);
+      setStorageError(quotaExceeded
+        ? 'Browser storage is full. Older invoice revisions are limited to the latest 5 to help preserve your data.'
+        : 'Changes could not be saved because browser storage is unavailable.');
+    }
     return saved;
   }
   const store: Store = {
