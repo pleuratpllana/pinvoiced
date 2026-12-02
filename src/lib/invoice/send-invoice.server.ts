@@ -30,6 +30,29 @@ function escapeHtml(value: string) {
   );
 }
 
+async function logBrevoSenderResponseFailure(response: Response): Promise<string | undefined> {
+  let safeBody: { code: string } | undefined;
+  try {
+    const body: unknown = await response.clone().json();
+    if (
+      body &&
+      typeof body === "object" &&
+      "code" in body &&
+      typeof body.code === "string" &&
+      /^[a-zA-Z0-9_-]{1,64}$/.test(body.code)
+    ) {
+      safeBody = { code: body.code };
+    }
+  } catch {
+    // Omit unparseable provider content; it may contain personal or sensitive data.
+  }
+  console.error("[Brevo] Sender verification response failed", {
+    status: response.status,
+    ...(safeBody ? { body: safeBody } : {}),
+  });
+  return safeBody?.code;
+}
+
 export async function sendInvoiceRequest(request: Request) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) {
@@ -128,8 +151,9 @@ export async function sendInvoiceRequest(request: Request) {
     return jsonResponse(502, { error: "The email service is temporarily unavailable." });
   }
   if (!sendersResponse.ok) {
+    const providerCode = await logBrevoSenderResponseFailure(sendersResponse);
     return jsonResponse(502, {
-      error: "The configured sender could not be verified with the email service.",
+      error: `The configured sender could not be verified with the email service (Brevo HTTP ${sendersResponse.status}${providerCode ? `, ${providerCode}` : ""}).`,
     });
   }
 
@@ -154,8 +178,11 @@ export async function sendInvoiceRequest(request: Request) {
       );
     }
   } catch {
+    console.error("[Brevo] Sender verification response was not valid JSON", {
+      status: sendersResponse.status,
+    });
     return jsonResponse(502, {
-      error: "The configured sender could not be verified with the email service.",
+      error: `The configured sender could not be verified with the email service (Brevo HTTP ${sendersResponse.status}; invalid response format).`,
     });
   }
   if (!senderIsActive) {
