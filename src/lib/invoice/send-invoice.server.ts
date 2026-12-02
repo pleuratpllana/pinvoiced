@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { authorizeInvoiceOwner } from "./owner-auth.server";
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -54,25 +54,8 @@ export async function sendInvoiceRequest(request: Request) {
     return jsonResponse(403, { error: "This request is not allowed." });
   }
 
-  const authorization = request.headers.get("authorization");
-  const token = authorization?.startsWith("Bearer ") ? authorization.slice(7) : "";
-  const supabaseUrl = process.env["SUPABASE_URL"];
-  const supabaseKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
-  if (!token || token.split(".").length !== 3 || !supabaseUrl || !supabaseKey) {
-    return jsonResponse(401, { error: "Sign in to send this invoice." });
-  }
-
-  const authClient = createClient(supabaseUrl, supabaseKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const claimsResult = await authClient.auth.getClaims(token).catch(() => null);
-  if (!claimsResult) {
-    return jsonResponse(503, { error: "Authentication is temporarily unavailable." });
-  }
-  const { data: claimsData, error: claimsError } = claimsResult;
-  if (claimsError || !claimsData?.claims?.sub) {
-    return jsonResponse(401, { error: "Your session has expired. Sign in and try again." });
-  }
+  const owner = await authorizeInvoiceOwner(request);
+  if (!owner.authorized) return owner.response;
 
   const brevoApiKey = process.env["BREVO_API_KEY"];
   const senderEmail = process.env["BREVO_SENDER_EMAIL"]?.trim().toLowerCase();

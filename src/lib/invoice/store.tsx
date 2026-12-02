@@ -1,12 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, createInvoiceFromIssued, normalizeIssuerLogoPosition, type Client, type Business, type PaymentMethod, type Status, applyInvoiceStatus, today, dueDate } from './model';
 
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { fetchRemoteState, saveRemoteState, readSyncedBase, writeSyncedBase, clearSyncedBase, sameCloudData, type RemoteState } from './cloud-sync';
+import { fetchRemoteState, saveRemoteState, readSyncedBase, writeSyncedBase, sameCloudData, type RemoteState } from './cloud-sync';
 
-const STORAGE_KEY = 'personal-invoice-studio.v1';
-const SYNC_CHANNEL = 'personal-invoice-studio.sync.v1';
+const storageKey = (userId: string) => `personal-invoice-studio.v1.${userId}`;
+const syncChannelName = (userId: string) => `personal-invoice-studio.sync.v1.${userId}`;
 const MAX_INVOICE_REVISIONS = 5;
 function normalizeStudioData(saved: StudioData): StudioData {
   type LegacyImage = { id: string; name?: string };
@@ -113,13 +113,29 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [cloudStatus, setCloudStatus] = useState<Store['cloudStatus']>('offline');
+  const activeUserId = useRef<string | null | undefined>(undefined);
   const cloud = useRef<{ userId: string; base: RemoteState; loaded: boolean; busy: boolean; again: boolean } | null>(null);
   const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const transitionIdentity = useCallback((nextUserId: string | null) => {
+    if (activeUserId.current === nextUserId) return;
+    activeUserId.current = nextUserId;
+    if (pushTimer.current) clearTimeout(pushTimer.current);
+    pushTimer.current = null;
+    cloud.current = null;
+    channel.current?.close();
+    channel.current = null;
+    latestData.current = initialData();
+    setData(latestData.current);
+    setStorageError('');
+    setCloudStatus('offline');
+    setReady(nextUserId === null);
+  }, []);
   /** Writes a snapshot locally (cache + other tabs) without merging. */
-  function applyLocal(next: StudioData) {
+  function applyLocal(next: StudioData, ownerId = user?.id) {
+    if (!ownerId) return;
     const normalized = normalizeStudioData(next);
     const candidate = { ...normalized, syncVersion: { counter: (latestData.current.syncVersion?.counter ?? 0) + 1, writer: writer.current } };
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate)); } catch { /* cache only */ }
+    try { localStorage.setItem(storageKey(ownerId), JSON.stringify(candidate)); } catch { /* cache only */ }
     latestData.current = candidate;
     setData(candidate);
     channel.current?.postMessage({ type: 'snapshot', data: candidate });
@@ -144,7 +160,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         const merged = mergeConcurrentState(c.base.data ?? initialData(), latestData.current, remote);
         c.base = { revision: result.revision, data: remote };
         writeSyncedBase(c.userId, c.base);
-        applyLocal(merged);
+        applyLocal(merged, c.userId);
       }
       synced = synced || Boolean(c.base.data && sameCloudData(latestData.current, c.base.data));
       setCloudStatus(synced ? 'synced' : 'error');
@@ -187,7 +203,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         c.base = { revision: remote.revision, data: remote.data ? remoteData : null };
         c.loaded = true;
         if (remote.data) writeSyncedBase(c.userId, c.base);
-        applyLocal(merged);
+        applyLocal(merged, c.userId);
         await syncNow();
         return;
       }
@@ -196,18 +212,31 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const merged = mergeConcurrentState(c.base.data ?? initialData(), latestData.current, remoteData);
       c.base = { ...remote, data: remoteData };
       writeSyncedBase(c.userId, c.base);
-      if (!sameCloudData(merged, latestData.current)) applyLocal(merged);
+      if (!sameCloudData(merged, latestData.current)) applyLocal(merged, c.userId);
       if (!sameCloudData(merged, remoteData)) await syncNow(); else setCloudStatus('synced');
     } catch { setCloudStatus('error'); }
   }
   useEffect(() => {
+    let authEventHandled = false;
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      authEventHandled = true;
+      transitionIdentity(session?.user?.id ?? null);
       setUser(session?.user ?? null);
       setAuthReady(true);
     });
-    supabase.auth.getSession().then(({ data: { session } }) => { setUser(session?.user ?? null); setAuthReady(true); }).catch(() => setAuthReady(true));
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (authEventHandled) return;
+      transitionIdentity(session?.user?.id ?? null);
+      setUser(session?.user ?? null);
+      setAuthReady(true);
+    }).catch(() => {
+      if (authEventHandled) return;
+      transitionIdentity(null);
+      setUser(null);
+      setAuthReady(true);
+    });
     return () => sub.subscription.unsubscribe();
-  }, []);
+  }, [transitionIdentity]);
   const userId = user?.id;
   useEffect(() => {
     if (!ready || !userId) { cloud.current = null; setCloudStatus('offline'); return; }
@@ -238,23 +267,38 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     pushTimer.current = setTimeout(() => { void syncNow(); }, 300);
   }
   useEffect(() => {
+    if (!authReady) return;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!userId) {
+        latestData.current = initialData();
+        setData(latestData.current);
+        setReady(true);
+        return;
+      }
+      const key = storageKey(userId);
+      const raw = localStorage.getItem(key);
       if (raw) {
         const parsed = readStoredData(raw);
         if (!parsed) throw new Error('Saved data is invalid.');
         if (JSON.stringify(parsed) !== raw) {
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed)); } catch { /* The in-memory migration remains available. */ }
+          try { localStorage.setItem(key, JSON.stringify(parsed)); } catch { /* The in-memory migration remains available. */ }
         }
         latestData.current = parsed;
         setData(parsed);
+      } else {
+        // The legacy unpartitioned key has no reliable owner metadata. Keep it intact
+        // for manual recovery, but never load or merge it into an authenticated account.
+        latestData.current = initialData();
+        setData(latestData.current);
       }
     } catch { setStorageError('Saved records could not be loaded. Avoid making changes until storage is available.'); }
     setReady(true);
-  }, []);
+  }, [authReady, userId]);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !userId) return;
+    const key = storageKey(userId);
     const acceptRemote = (incoming: StudioData | null) => {
+      if (activeUserId.current !== userId) return;
       if (!incoming || compareVersions(incoming.syncVersion, latestData.current.syncVersion) <= 0) return;
       latestData.current = incoming;
       setData(incoming);
@@ -262,11 +306,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       schedulePush();
     };
     const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY && event.newValue) acceptRemote(readStoredData(event.newValue));
+      if (event.key === key && event.newValue) acceptRemote(readStoredData(event.newValue));
     };
     window.addEventListener('storage', onStorage);
     if (typeof BroadcastChannel !== 'undefined') {
-      channel.current = new BroadcastChannel(SYNC_CHANNEL);
+      channel.current = new BroadcastChannel(syncChannelName(userId));
       channel.current.onmessage = event => {
         const payload = event.data as { type?: string; data?: unknown } | null;
         if (payload?.type === 'snapshot' && validBackup(payload.data)) {
@@ -279,9 +323,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       channel.current?.close();
       channel.current = null;
     };
-  }, [ready]);
+  }, [ready, userId]);
   function createCandidate(next: StudioData): StudioData {
-    const stored = readStoredData(localStorage.getItem(STORAGE_KEY));
+    const key = user?.id ? storageKey(user.id) : null;
+    const stored = key ? readStoredData(localStorage.getItem(key)) : null;
     const remote = stored && compareVersions(stored.syncVersion, latestData.current.syncVersion) > 0
       ? stored
       : latestData.current;
@@ -300,9 +345,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     schedulePush();
   }
   function persist(next: StudioData): boolean {
+    if (!user?.id || !ready) return false;
     try {
       const candidate = createCandidate(next);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate));
+      localStorage.setItem(storageKey(user.id), JSON.stringify(candidate));
       commitCandidate(candidate);
     }
     catch (error) {
@@ -316,11 +362,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     return true;
   }
   async function persistStatus(next: StudioData): Promise<boolean> {
+    if (!user?.id || !ready) return false;
     const previous = latestData.current;
     let candidate: StudioData | null = null;
     try {
       candidate = createCandidate(next);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate));
+      localStorage.setItem(storageKey(user.id), JSON.stringify(candidate));
       commitCandidate(candidate);
       return true;
     } catch (error) {
@@ -403,15 +450,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return flushCloud();
     },
     async signOut() {
-      const id = user?.id;
       if (pushTimer.current) clearTimeout(pushTimer.current);
       await syncNow();
       await supabase.auth.signOut();
-      cloud.current = null;
-      if (id) clearSyncedBase(id);
-      try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
-      latestData.current = initialData();
-      setData(latestData.current);
+      transitionIdentity(null);
+      setUser(null);
+      setAuthReady(true);
     },
     newInvoice(base, paymentMethod = 'bank') {
       const invoice = createInvoice(data, base, paymentMethod);

@@ -6,6 +6,8 @@ import { InvoiceStudio } from "@/components/invoice/studio";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
 import { createInvoice, emptyClient, initialData, today } from "@/lib/invoice/model";
 import { InvoiceDocument } from "@/components/invoice/document";
+
+vi.mock("@/integrations/supabase/client", async () => import("./mock-supabase"));
 import { GlobalRecordSearch } from "@/components/invoice/global-record-search";
 import { Workspace } from "@/components/invoice/workspace";
 
@@ -66,7 +68,7 @@ describe("invoice management links", () => {
       });
       return invoice;
     });
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(invoiceData));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(invoiceData));
 
     const invoiceView = render(<StudioProvider><InvoicesPage /></StudioProvider>);
     expect(await screen.findAllByRole("link", { name: /Open invoice .* for editing/ })).toHaveLength(10);
@@ -89,7 +91,7 @@ describe("invoice management links", () => {
       name: `Contact ${index + 1}`,
       email: `client${index + 1}@example.com`,
     }));
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(clientData));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(clientData));
     render(<StudioProvider><ClientsPage /></StudioProvider>);
     expect(await screen.findAllByRole("link", { name: /Open Table client .* for editing/ })).toHaveLength(10);
 
@@ -111,7 +113,7 @@ describe("invoice management links", () => {
       Object.assign(invoice, { id: `select-invoice-${index + 1}`, number: `INV-SELECT-${index + 1}` });
       return invoice;
     });
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><InvoicesPage /></StudioProvider>);
 
     const pageCheckbox = await screen.findByRole("checkbox", { name: "Select all invoices on this page" });
@@ -145,7 +147,7 @@ describe("invoice management links", () => {
       makeInvoice("summary-partial", "Sent", 100, "Partially Paid", 40),
       makeInvoice("summary-unpaid", "Sent", 75),
     ];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
 
     render(<StudioProvider><Workspace /></StudioProvider>);
 
@@ -179,7 +181,7 @@ describe("invoice management links", () => {
     const invoice = createInvoice(data);
     Object.assign(invoice, { id: "invoice-delete-single", number: "INV-DELETE-ONE", name: "Single delete" });
     data.invoices = [invoice];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><InvoicesPage /></StudioProvider>);
 
     fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for invoice INV-DELETE-ONE" }), { key: "ArrowDown" });
@@ -187,12 +189,12 @@ describe("invoice management links", () => {
     expect(await screen.findByRole("heading", { name: "Delete this invoice?" })).toBeInTheDocument();
     expect(navigateMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices).toHaveLength(1);
+    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices).toHaveLength(1);
 
     fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for invoice INV-DELETE-ONE" }), { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete invoice" }));
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices).toHaveLength(0));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices).toHaveLength(0));
   });
 
   it("confirms bulk invoice deletion independently of row actions", async () => {
@@ -202,14 +204,14 @@ describe("invoice management links", () => {
       Object.assign(invoice, { id: `invoice-delete-bulk-${index + 1}`, number, name: `Bulk delete ${index + 1}` });
       return invoice;
     });
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><InvoicesPage /></StudioProvider>);
 
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select all invoices on this page" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete selected · 2" }));
     expect(await screen.findByRole("heading", { name: "Delete selected invoices?" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Delete 2 invoices" }));
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices).toHaveLength(0));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices).toHaveLength(0));
   });
 
   it("combines invoice search and filters while selecting only visible rows", async () => {
@@ -222,7 +224,7 @@ describe("invoice management links", () => {
     const draftInvoice = createInvoice(data);
     Object.assign(draftInvoice, { id: "invoice-draft", number: "INV-BETA", name: "Tracking setup", issueDate: "2026-01-18", dueDate: "2026-01-25", currency: "USD", exchangeRate: 0.9, client: beta, items: [{ id: "beta-line", description: "Tracking implementation", detail: "", quantity: 1, price: 120 }] });
     data.invoices = [paidInvoice, draftInvoice];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
 
     render(<StudioProvider><InvoicesPage /></StudioProvider>);
     await screen.findByRole("link", { name: "Open invoice INV-ACME for editing" });
@@ -256,7 +258,7 @@ describe("invoice management links", () => {
       { ...emptyClient, id: "client-zoe", name: "Zoë Smith", company: "Acme Studio", type: "Business", country: "Kosovo" },
       { ...emptyClient, id: "client-other", name: "Morgan Lee", company: "Other Studio", type: "Individual", country: "Germany" },
     ];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><ClientsPage /></StudioProvider>);
     await screen.findByRole("link", { name: "Open Acme Studio for editing" });
     fireEvent.change(screen.getByRole("searchbox", { name: "Search clients" }), { target: { value: "zoe" } });
@@ -278,10 +280,10 @@ describe("invoice management links", () => {
     const draftInvoice = createInvoice(data);
     Object.assign(draftInvoice, { id: "saved-view-draft", number: "INV-SAVED-DRAFT" });
     data.invoices = [paidInvoice, draftInvoice];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><InvoicesPage /></StudioProvider>);
 
-    expect(screen.getByRole("combobox", { name: "Saved invoice views" })).toBeDisabled();
+    expect(await screen.findByRole("combobox", { name: "Saved invoice views" })).toBeDisabled();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search invoices" }), { target: { value: "INV-SAVED" } });
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.click(screen.getByLabelText("Paid"));
@@ -298,7 +300,7 @@ describe("invoice management links", () => {
     expect(screen.getByRole("searchbox", { name: "Search invoices" })).toHaveValue("INV-SAVED");
     expect(screen.getByRole("link", { name: "Open invoice INV-SAVED-PAID for editing" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Open invoice INV-SAVED-DRAFT for editing" })).not.toBeInTheDocument();
-    expect(JSON.parse(window.localStorage.getItem("invoicely:saved-filter-views:local:invoices") ?? "[]")).toHaveLength(1);
+    expect(JSON.parse(window.localStorage.getItem("invoicely:saved-filter-views:test-user:invoices") ?? "[]")).toHaveLength(1);
   });
 
   it("opens global search with Ctrl+K and navigates from an invoice result", async () => {
@@ -313,7 +315,7 @@ describe("invoice management links", () => {
     const invoice = createInvoice(data);
     Object.assign(invoice, { id: "invoice-global", number: "INV-GLOBAL", client, items: [{ id: "line-global", description: "Acme tracking", detail: "", quantity: 1, price: 75 }] });
     data.invoices = [invoice];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><GlobalRecordSearch /></StudioProvider>);
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
@@ -333,7 +335,7 @@ describe("invoice management links", () => {
   it("opens an existing client from its list row for editing", async () => {
     const data = initialData();
     data.clients = [{ ...emptyClient, id: "client-row", name: "Ari", company: "Acme" }];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><ClientsPage /></StudioProvider>);
 
     const openLink = await screen.findByRole("link", { name: "Open Acme for editing" });
@@ -353,7 +355,7 @@ describe("invoice management links", () => {
     const invoice = createInvoice(data);
     Object.assign(invoice, { id: "invoice-recipient-snapshot", number: "INV-KEEP", client });
     data.invoices = [invoice];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><ClientsPage /></StudioProvider>);
 
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select all clients on this page" }));
@@ -362,7 +364,7 @@ describe("invoice management links", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete 2 clients" }));
 
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}");
       expect(saved.clients).toHaveLength(0);
       expect(saved.invoices).toHaveLength(1);
       expect(saved.invoices[0].client).toMatchObject({ id: client.id, company: client.company });
@@ -372,7 +374,7 @@ describe("invoice management links", () => {
   it("confirms individual client deletion from the shared row action", async () => {
     const data = initialData();
     data.clients = [{ ...emptyClient, id: "client-delete-single", name: "Ari", company: "Acme" }];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><ClientsPage /></StudioProvider>);
 
     fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for client Acme" }), { key: "ArrowDown" });
@@ -380,12 +382,12 @@ describe("invoice management links", () => {
     expect(await screen.findByRole("heading", { name: "Delete this client?" })).toBeInTheDocument();
     expect(navigateMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").clients).toHaveLength(1);
+    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").clients).toHaveLength(1);
 
     fireEvent.keyDown(await screen.findByRole("button", { name: "Actions for client Acme" }), { key: "ArrowDown" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete client" }));
-    await waitFor(() => expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").clients).toHaveLength(0));
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").clients).toHaveLength(0));
   });
 
   it("changes draft and issued invoice status directly in the invoice list and keeps revisions", async () => {
@@ -395,7 +397,7 @@ describe("invoice management links", () => {
     const issued = createInvoice(data);
     Object.assign(issued, { id: "invoice-status-issued", number: "INV-ISSUED-STATUS", status: "Sent", issuedAt: "2026-01-10T12:00:00.000Z" });
     data.invoices = [draft, issued];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
 
     const view = render(<StudioProvider><InvoicesPage /></StudioProvider>);
     const draftStatus = await screen.findByRole("combobox", { name: "Change status for invoice INV-DRAFT-STATUS" });
@@ -403,7 +405,7 @@ describe("invoice management links", () => {
     fireEvent.click(await screen.findByRole("option", { name: "Paid" }));
     expect(navigateMock).not.toHaveBeenCalled();
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices;
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices;
       expect(saved).toHaveLength(2);
       expect(saved.find((invoice: { id: string }) => invoice.id === draft.id)).toMatchObject({ id: draft.id, number: draft.number, status: "Sent", statusOverride: "Paid", payments: [] });
     });
@@ -412,7 +414,7 @@ describe("invoice management links", () => {
     fireEvent.click(await screen.findByRole("option", { name: "Partially Paid" }));
     expect(navigateMock).not.toHaveBeenCalled();
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices.find((invoice: { id: string }) => invoice.id === issued.id);
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices.find((invoice: { id: string }) => invoice.id === issued.id);
       expect(saved).toMatchObject({ id: issued.id, number: issued.number, status: "Sent", statusOverride: "Partially Paid", issuedAt: issued.issuedAt });
       expect(saved.revisions ?? []).toHaveLength(0);
     });
@@ -429,19 +431,19 @@ describe("invoice management links", () => {
     Object.assign(invoice, { id: "invoice-status-history", number: "INV-HISTORY", status: "Sent", statusOverride: "Unpaid" });
     invoice.revisions = Array.from({ length: 8 }, (_, index) => ({ recordedAt: `2026-01-${String(index + 1).padStart(2, "0")}`, snapshot: JSON.stringify({ status: "Sent", statusOverride: "Unpaid", index }) }));
     data.invoices = [invoice];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
 
     render(<StudioProvider><InvoicesPage /></StudioProvider>);
     const status = await screen.findByRole("combobox", { name: "Change status for invoice INV-HISTORY" });
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices[0];
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices[0];
       expect(saved.revisions).toHaveLength(5);
     });
 
     fireEvent.click(status);
     fireEvent.click(await screen.findByRole("option", { name: "Paid" }));
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices[0];
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices[0];
       expect(saved.statusOverride).toBe("Paid");
       expect(saved.revisions).toHaveLength(5);
     });
@@ -452,7 +454,7 @@ describe("invoice management links", () => {
     const invoice = createInvoice(data);
     Object.assign(invoice, { id: "invoice-shared-status", number: "INV-SHARED-STATUS", status: "Sent", issuedAt: "2026-01-10T12:00:00.000Z" });
     data.invoices = [invoice];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
 
     render(<StudioProvider><InvoicesPage /><Workspace /></StudioProvider>);
     const controls = await screen.findAllByRole("combobox", { name: "Change status for invoice INV-SHARED-STATUS" });
@@ -467,20 +469,20 @@ describe("invoice management links", () => {
       expect(controls[1]).toHaveTextContent("Paid");
     });
     expect(navigateMock).not.toHaveBeenCalled();
-    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices).toHaveLength(1);
+    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices).toHaveLength(1);
   });
 
   it("saves a draft status change from the Invoice Editor", async () => {
     const data = initialData();
     const invoice = createInvoice(data);
     data.invoices = [invoice];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} editMode /></StudioProvider>);
     await screen.findByLabelText("Invoice name");
     fireEvent.click(screen.getByRole("combobox", { name: "Invoice status" }));
     fireEvent.click(await screen.findByRole("option", { name: "Paid" }));
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices[0];
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices[0];
       expect(saved).toMatchObject({ id: invoice.id, number: invoice.number, status: "Sent", statusOverride: "Paid" });
     }, { timeout: 4000 });
   });
@@ -494,14 +496,14 @@ describe("invoice management links", () => {
     invoice.items = [{ id: "item-existing", description: "Existing service", detail: "Existing scope", quantity: 2, price: 125 }];
     invoice.notes = "Keep this note";
     data.invoices = [invoice];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
 
     render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} editMode /></StudioProvider>);
     const name = await screen.findByLabelText("Invoice name");
     fireEvent.change(name, { target: { value: "Updated existing invoice" } });
 
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}");
       expect(saved.invoices).toHaveLength(1);
       expect(saved.invoices[0]).toMatchObject({
         id: invoice.id,
@@ -523,13 +525,13 @@ describe("invoice management links", () => {
     const invoice = createInvoice(data);
     invoice.status = "Sent";
     data.invoices = [invoice];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} editMode /></StudioProvider>);
 
     fireEvent.click(await screen.findByRole("combobox", { name: "Invoice status" }));
     fireEvent.click(await screen.findByRole("option", { name: "Paid" }));
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices[0];
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices[0];
       expect(saved.statusOverride).toBe("Paid");
       expect(saved.payments).toEqual([]);
     });
@@ -558,7 +560,7 @@ describe("invoice management links", () => {
     const data = initialData();
     const invoice = createInvoice(data);
     data.invoices = [invoice];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} /></StudioProvider>);
     await screen.findByLabelText("Invoice name");
 
@@ -585,7 +587,7 @@ describe("invoice management links", () => {
 
   it("shows only the selected settings tab and preserves unsaved values while switching", async () => {
     render(<StudioProvider><SettingsPage /></StudioProvider>);
-    expect(screen.getByRole("heading", { name: /Business Settings/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Business Settings/ })).toBeInTheDocument();
     expect(screen.queryByText("Account email")).not.toBeInTheDocument();
     expect(screen.getByRole("tablist", { name: "Business settings sections" })).toBeInTheDocument();
     const businessName = await screen.findByLabelText("Business name");
@@ -609,7 +611,7 @@ describe("invoice management links", () => {
     expect(screen.getByRole("textbox", { name: "Business name" })).toHaveValue("My studio");
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}");
       expect(saved.business.name).toBe("My studio");
     });
   });

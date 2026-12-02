@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InvoiceStudio } from "@/components/invoice/studio";
 import { createInvoice, emptyClient, initialData, mergeConcurrentState } from "@/lib/invoice/model";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
+import { supabase } from "@/integrations/supabase/client";
+
+vi.mock("@/integrations/supabase/client", async () => import("./mock-supabase"));
 
 const peers = new Map<string, Set<FakeBroadcastChannel>>();
 class FakeBroadcastChannel {
@@ -68,13 +71,13 @@ describe("cross-tab invoice synchronization", () => {
 
     const fresh = { ...initialData(), syncVersion: { counter: 4, writer: "other-tab" }, business: { ...initialData().business, name: "Latest business" } };
     const freshJson = JSON.stringify(fresh);
-    window.localStorage.setItem("personal-invoice-studio.v1", freshJson);
-    act(() => window.dispatchEvent(new StorageEvent("storage", { key: "personal-invoice-studio.v1", newValue: freshJson })));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", freshJson);
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key: "personal-invoice-studio.v1.test-user", newValue: freshJson })));
     await waitFor(() => expect(store.data.business.name).toBe("Latest business"));
 
     const stale = { ...initialData(), syncVersion: { counter: 3, writer: "old-tab" }, business: { ...initialData().business, name: "Stale business" } };
     const staleJson = JSON.stringify(stale);
-    act(() => window.dispatchEvent(new StorageEvent("storage", { key: "personal-invoice-studio.v1", newValue: staleJson })));
+    act(() => window.dispatchEvent(new StorageEvent("storage", { key: "personal-invoice-studio.v1.test-user", newValue: staleJson })));
     expect(store.data.business.name).toBe("Latest business");
   });
 
@@ -85,7 +88,7 @@ describe("cross-tab invoice synchronization", () => {
     invoice.client = { ...emptyClient, id: "client-1", name: "Client", address: "Pristina" };
     invoice.items = [{ id: "item-1", description: "Design", detail: "", quantity: 1, price: 100 }];
     data.invoices = [invoice];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     const view = render(<LiveStudio invoiceId={invoice.id} />);
 
     await waitFor(() => expect(screen.getAllByLabelText("Invoice name")).toHaveLength(2));
@@ -117,5 +120,45 @@ describe("cross-tab invoice synchronization", () => {
     await waitFor(() => expect(stores[1]!.data.invoices.some(item => item.id === invoice.id)).toBe(false));
     await waitFor(() => expect(screen.queryAllByLabelText("Invoice name")).toHaveLength(0));
     view.unmount();
+  });
+
+  it("keeps legacy records untouched and switches only to the active account's local workspace", async () => {
+    const legacy = { ...initialData(), clients: [{ ...emptyClient, id: "legacy-client", name: "Unassigned legacy record" }] };
+    const ownerAccount = { ...initialData(), clients: [{ ...emptyClient, id: "owner-client", name: "Owner account" }] };
+    const otherAccount = { ...initialData(), clients: [{ ...emptyClient, id: "other-client", name: "Other account" }] };
+    const legacyJson = JSON.stringify(legacy);
+    window.localStorage.setItem("personal-invoice-studio.v1", legacyJson);
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(ownerAccount));
+    window.localStorage.setItem("personal-invoice-studio.v1.other-user", JSON.stringify(otherAccount));
+
+    let store!: ReturnType<typeof useStudio>;
+    function Capture() { store = useStudio(); return null; }
+    render(<StudioProvider><Capture /></StudioProvider>);
+    await waitFor(() => expect(store.ready).toBe(true));
+    await waitFor(() => expect(peers.has("personal-invoice-studio.sync.v1.test-user")).toBe(true));
+    await waitFor(() => expect(store.data.clients[0]?.name).toBe("Owner account"));
+    expect(window.localStorage.getItem("personal-invoice-studio.v1")).toBe(legacyJson);
+
+    act(() => {
+      (supabase as unknown as { setUser: (userId: string | null) => void }).setUser("other-user");
+    });
+    await waitFor(() => expect(store.user?.id).toBe("other-user"));
+    await waitFor(() => expect(store.data.clients[0]?.name).toBe("Other account"));
+    expect(peers.has("personal-invoice-studio.sync.v1.other-user")).toBe(true);
+    expect(store.data.clients.some(client => client.id === "owner-client")).toBe(false);
+    expect(store.data.clients.some(client => client.id === "legacy-client")).toBe(false);
+
+    act(() => {
+      (supabase as unknown as { setUser: (userId: string | null) => void }).setUser(null);
+    });
+    expect(store.data.clients).toEqual([]);
+
+    act(() => {
+      (supabase as unknown as { setUser: (userId: string | null) => void }).setUser("test-user");
+    });
+    await waitFor(() => expect(store.user?.id).toBe("test-user"));
+    await waitFor(() => expect(store.data.clients[0]?.name).toBe("Owner account"));
+    expect(store.data.clients.some(client => client.id === "other-client")).toBe(false);
+    expect(window.localStorage.getItem("personal-invoice-studio.v1")).toBe(legacyJson);
   });
 });

@@ -5,6 +5,8 @@ import { ClientEditPage } from "@/components/invoice/client-edit-page";
 import { StudioProvider } from "@/lib/invoice/store";
 import { createInvoice, initialData } from "@/lib/invoice/model";
 
+vi.mock("@/integrations/supabase/client", async () => import("./mock-supabase"));
+
 const { navigate, prepareLogoImage } = vi.hoisted(() => ({ navigate: vi.fn(), prepareLogoImage: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
@@ -25,14 +27,14 @@ describe("ClientEditPage", () => {
   it("saves edited client details and returns to the client list", async () => {
     const data = initialData();
     data.clients = [{ id: "client-1", name: "Ari", company: "Acme", website: "", email: "ari@example.test", phone: "", address: "Pristina", country: "Kosovo", type: "Business", taxId: "", currency: "EUR", paymentTerms: 14, notes: "" }];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     const { unmount } = render(<StudioProvider><ClientEditPage clientId="client-1" /></StudioProvider>);
     const company = await screen.findByDisplayValue("Acme");
     fireEvent.change(company, { target: { value: "Acme Design" } });
     fireEvent.click(screen.getByRole("button", { name: "Save client" }));
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/clients" }));
-    const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "null") as typeof data;
+    const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "null") as typeof data;
     expect(saved.clients[0]?.company).toBe("Acme Design");
     unmount();
     render(<StudioProvider><ClientEditPage clientId="client-1" /></StudioProvider>);
@@ -41,7 +43,7 @@ describe("ClientEditPage", () => {
 
   it("creates a client with the same full-page form and persists it", async () => {
     const data = initialData();
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><ClientEditPage /></StudioProvider>);
 
     expect(await screen.findByRole("heading", { name: /New client/ })).toBeInTheDocument();
@@ -51,14 +53,14 @@ describe("ClientEditPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create client" }));
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/clients" }));
-    const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "null") as typeof data;
+    const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "null") as typeof data;
     expect(saved.clients).toHaveLength(1);
     expect(saved.clients[0]).toMatchObject({ name: "Rina Example", address: "1 Main Street", country: "Kosovo" });
   });
 
   it("prefills a new client from a file and keeps the existing review and save flow", async () => {
     const data = initialData();
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><ClientEditPage /></StudioProvider>);
     await screen.findByRole("heading", { name: /New client/ });
 
@@ -74,13 +76,13 @@ describe("ClientEditPage", () => {
     fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "+1 555 0100" } });
     fireEvent.click(screen.getByRole("button", { name: "Create client" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/clients" }));
-    const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "null") as typeof data;
+    const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "null") as typeof data;
     expect(saved.clients[0]).toMatchObject({ name: "Rina Example", company: "Acme", email: "rina@example.test", address: "1 Main Street", phone: "+1 555 0100" });
   });
 
   it("uploads one client logo and stores it only when the client is saved", async () => {
     const data = initialData();
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     prepareLogoImage.mockResolvedValue("data:image/webp;base64,AA==");
     render(<StudioProvider><ClientEditPage /></StudioProvider>);
     await screen.findByRole("heading", { name: /New client/ });
@@ -88,13 +90,13 @@ describe("ClientEditPage", () => {
     const file = new File(["image"], "company.png", { type: "image/png" });
     fireEvent.change(screen.getByLabelText("Upload client logo"), { target: { files: [file] } });
     expect(await screen.findByRole("img", { name: "Client logo preview" })).toHaveAttribute("src", "data:image/webp;base64,AA==");
-    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "null").clients).toHaveLength(0);
+    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "null").clients).toHaveLength(0);
 
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Rina Example" } });
     fireEvent.change(screen.getByLabelText("Billing address"), { target: { value: "1 Main Street" } });
     fireEvent.click(screen.getByRole("button", { name: "Create client" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/clients" }));
-    const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "null");
+    const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "null");
     expect(saved.clients[0].logo).toBe("data:image/webp;base64,AA==");
     expect(saved.imageAssets).toBeUndefined();
   });
@@ -109,14 +111,14 @@ describe("ClientEditPage", () => {
     data.clients = [client as (typeof data.clients)[number]];
     data.invoices = [invoice];
     (data as typeof data & { imageAssets: Record<string, typeof asset> }).imageAssets = { [image.id]: asset };
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><ClientEditPage clientId="client-1" /></StudioProvider>);
 
     expect(await screen.findByRole("img", { name: "Client logo preview" })).toHaveAttribute("src", asset.dataUrl);
     fireEvent.click(screen.getByRole("button", { name: "Save client" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/clients" }));
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "null");
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "null");
       expect(saved.clients[0]?.logo).toBe(asset.dataUrl);
       expect(saved.clients[0]?.images).toBeUndefined();
       expect(saved.imageAssets).toBeUndefined();

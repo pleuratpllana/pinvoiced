@@ -4,6 +4,8 @@ import { NewInvoiceFlow } from "@/components/invoice/new-invoice-flow";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
 import { createInvoice, dueDate, emptyClient, initialData, today, type Invoice, type PaymentMethod, type StudioData } from "@/lib/invoice/model";
 
+vi.mock("@/integrations/supabase/client", async () => import("./mock-supabase"));
+
 function invoiceData(): StudioData {
   const data = initialData();
   const client = { ...emptyClient, id: "client-flow", company: "Flow Client", name: "Ari Flow" };
@@ -184,7 +186,7 @@ describe("new invoice creation flow", () => {
     expect(created?.elements).toEqual(source.elements);
     expect(created?.number).not.toBe(source.number);
     expect(store.data.invoices[1]).toMatchObject({ id: source.id, status: "Sent", payments: source.payments });
-    const persisted = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+    const persisted = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}");
     expect(persisted.invoices[0]).toMatchObject({ status: "Draft", payments: [], paymentMethod: "payoneer" });
     expect(persisted.invoices[1]).toMatchObject({ id: source.id, status: "Sent", payments: source.payments });
   });

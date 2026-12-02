@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { authorizeInvoiceOwner } from "@/lib/invoice/owner-auth.server";
 import type { EmailWritingSuggestion, InvoiceDraftProposal } from "./assist-types";
 
 const OPENAI_ENDPOINT = "https://api.openai.com/v1/responses";
@@ -126,16 +126,8 @@ export async function runInvoiceAiAssist(request: Request) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return jsonResponse(403, { error: "This request is not allowed." });
 
-  const authorization = request.headers.get("authorization");
-  const token = authorization?.startsWith("Bearer ") ? authorization.slice(7) : "";
-  const supabaseUrl = process.env["SUPABASE_URL"];
-  const supabaseKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
-  if (!token || token.split(".").length !== 3 || !supabaseUrl || !supabaseKey) return jsonResponse(401, { error: "Sign in to use AI assistance." });
-  const authClient = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const claimsResult = await authClient.auth.getClaims(token).catch(() => null);
-  if (!claimsResult) return jsonResponse(503, { error: "Authentication is temporarily unavailable." });
-  const { data: claimsData, error: claimsError } = claimsResult;
-  if (claimsError || !claimsData?.claims?.sub) return jsonResponse(401, { error: "Your session has expired. Sign in and try again." });
+  const owner = await authorizeInvoiceOwner(request);
+  if (!owner.authorized) return owner.response;
 
   const apiKey = process.env["OPENAI_API_KEY"];
   if (!apiKey) return jsonResponse(503, { error: "AI assistance is not configured for the app server." });

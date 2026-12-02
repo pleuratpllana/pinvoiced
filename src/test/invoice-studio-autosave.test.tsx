@@ -6,6 +6,8 @@ import { StudioProvider, useStudio } from "@/lib/invoice/store";
 import { invoicePdfFilename } from "@/components/invoice/document";
 import { createInvoice, initialData } from "@/lib/invoice/model";
 
+vi.mock("@/integrations/supabase/client", async () => import("./mock-supabase"));
+
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
@@ -52,7 +54,7 @@ describe("invoice studio autosave", () => {
     fireEvent.change(screen.getByLabelText("Invoice name"), { target: { value: "Quietly autosaved" } });
 
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}");
       expect(saved.invoices?.find((invoice: { id: string }) => invoice.id === invoiceId)?.name).toBe("Quietly autosaved");
     }, { timeout: 3000 });
     expect(toast.success).not.toHaveBeenCalled();
@@ -74,7 +76,7 @@ describe("invoice studio autosave", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save PDF" }));
     await waitFor(() => expect(print).toHaveBeenCalledOnce());
     expect(document.querySelector(".print-document .invoice-document")).toBeInTheDocument();
-    const invoice = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices
+    const invoice = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices
       ?.find((item: { id: string }) => item.id === invoiceId);
     expect(titleAtPrint).toBe(invoicePdfFilename(invoice).replace(/\.pdf$/i, ""));
     window.dispatchEvent(new Event("afterprint"));
@@ -90,7 +92,7 @@ describe("invoice studio autosave", () => {
     const invoice = createInvoice(data);
     invoice.client = { ...client };
     data.invoices = [invoice];
-    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
 
     const first = render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} /></StudioProvider>);
     await waitFor(() => expect(document.querySelectorAll(".document-client-logo").length).toBeGreaterThan(0));
@@ -111,7 +113,7 @@ describe("invoice studio autosave", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
 
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}");
       expect(saved.invoices?.find((invoice: { id: string }) => invoice.id === invoiceId)?.name).toBe("Explicitly saved draft");
     });
   });
@@ -123,7 +125,7 @@ describe("invoice studio autosave", () => {
     fireEvent.click(screen.getByRole("button", { name: "Issue Invoice" }));
 
     await waitFor(() => {
-      const issued = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices
+      const issued = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices
         ?.find((invoice: { id: string }) => invoice.id === invoiceId);
       expect(issued).toMatchObject({ status: "Sent", issueDate: expect.any(String), dueDate: expect.any(String) });
       expect(issued.issuedAt).toBeTruthy();
@@ -169,7 +171,7 @@ describe("invoice studio autosave", () => {
     expect(screen.getByRole("button", { name: "Bold" })).toHaveAttribute("aria-pressed", "true");
 
     await waitFor(() => {
-      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}");
       const savedHeading = saved.invoices?.find((invoice: { id: string }) => invoice.id === invoiceId)
         ?.elements.find((element: { kind: string }) => element.kind === "heading");
       expect(savedHeading.textStyles.content).toMatchObject({ fontSize: 48, fontWeight: 700, italic: true, underline: true, lineHeight: 1.2, letterSpacing: 0.5, color: "#a12345" });

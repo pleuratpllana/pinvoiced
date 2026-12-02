@@ -1,7 +1,9 @@
 import { act, render, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
 import { today, dueDate } from "@/lib/invoice/model";
+
+vi.mock("@/integrations/supabase/client", async () => import("./mock-supabase"));
 
 describe("existing issued invoice updates", () => {
   it("issues a draft with a durable status and issue dates", async () => {
@@ -21,7 +23,7 @@ describe("existing issued invoice updates", () => {
     expect(issued.issueDate).toBe(today());
     expect(issued.dueDate).toBe(dueDate(today(), draft.paymentTerms));
     expect(issued.issuedAt).toBeTruthy();
-    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices[0]).toMatchObject({
+    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices[0]).toMatchObject({
       id: draft.id,
       status: "Sent",
       statusOverride: "Unpaid",
@@ -60,7 +62,7 @@ describe("existing issued invoice updates", () => {
     expect(saved).toMatchObject({ status: "Sent", id: draft.id, number: "INV-UPDATED-01", issueDate: "2025-03-10", dueDate: "2025-04-10", issuedAt });
     expect(saved.items[0]?.description).toBe("Revised design");
     expect(JSON.parse(saved.revisions?.[0]?.snapshot ?? "{}")).toMatchObject({ items: draft.items, status: "Sent" });
-    const reloaded = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}");
+    const reloaded = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}");
     expect(reloaded.invoices).toHaveLength(1);
     expect(reloaded.invoices[0]).toMatchObject({ id: draft.id, number: "INV-UPDATED-01", issueDate: "2025-03-10", dueDate: "2025-04-10" });
 
