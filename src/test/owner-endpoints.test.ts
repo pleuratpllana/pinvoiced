@@ -84,6 +84,44 @@ describe("owner authorization for service endpoints", () => {
     expect(providerFetch).toHaveBeenCalledOnce();
   });
 
+  it("accepts a Treehill Partners invoice proposal when the model's client label disagrees with its safe client ID", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "test-openai-key");
+    const proposal = {
+      clientId: "treehill-client",
+      clientMatch: "not_found",
+      currency: null,
+      issueDate: null,
+      dueDate: null,
+      paymentTermsDays: null,
+      requestedTotal: null,
+      items: [{ description: "Services for Treehill Partners", detail: "", quantity: 1, unitPrice: 45 }],
+      missingDetails: [],
+    };
+    const providerFetch = vi.fn(async () => Response.json({
+      output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(proposal) }] }],
+    }));
+    vi.stubGlobal("fetch", providerFetch);
+    const request = new Request("https://invoicely.example/api/ai-assist", {
+      method: "POST",
+      headers: {
+        Origin: "https://invoicely.example",
+        Authorization: "Bearer header.payload.signature",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        mode: "invoice-draft",
+        description: "Create an invoice for Treehill Partners. Price 45",
+        clients: [{ id: "treehill-client", name: "Treehill Partners", company: "", currency: "EUR" }],
+      }),
+    });
+
+    const response = await runInvoiceAiAssist(request);
+    const result = await response.json() as { proposal: { clientId: string | null; clientMatch: string; items: { unitPrice: number | null }[] } };
+    expect(response.status).toBe(200);
+    expect(result.proposal).toMatchObject({ clientId: null, clientMatch: "not_found", items: [{ unitPrice: 45 }] });
+    expect(providerFetch).toHaveBeenCalledOnce();
+  });
+
   it("allows the owner to continue through Brevo email sending", async () => {
     vi.stubEnv("BREVO_API_KEY", "test-brevo-key");
     vi.stubEnv("BREVO_SENDER_EMAIL", "sender@example.test");

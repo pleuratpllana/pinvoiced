@@ -86,6 +86,23 @@ function validateInvoiceProposal(value: unknown, clients: ClientCandidate[]): va
     validNonNegative(item["unitPrice"]));
 }
 
+function normalizeClientMatch(value: unknown, clients: ClientCandidate[]): unknown {
+  if (!isRecord(value)) return value;
+  const clientId = value["clientId"];
+  const clientMatch = value["clientMatch"];
+  const isSuppliedClient = typeof clientId === "string" && clients.some(client => client.id === clientId);
+  if (isSuppliedClient && clientMatch === "matched") return value;
+  if (clientId === null && (clientMatch === "ambiguous" || clientMatch === "not_found")) return value;
+
+  // Model classifications can disagree with the selected ID. Never guess a client:
+  // clear the selection and keep only a safe, reviewable match state.
+  return {
+    ...value,
+    clientId: null,
+    clientMatch: clientMatch === "ambiguous" ? "ambiguous" : "not_found",
+  };
+}
+
 function responseText(payload: unknown): string | null {
   if (!isRecord(payload) || !Array.isArray(payload["output"])) return null;
   for (const item of payload["output"]) {
@@ -158,9 +175,10 @@ export async function runInvoiceAiAssist(request: Request) {
         }
         clients.push({ id: value["id"], name: value["name"], company: value["company"], currency: value["currency"] });
       }
-      const proposal = await requestOpenAi(apiKey,
+      const generatedProposal = await requestOpenAi(apiKey,
         "Prepare an invoice proposal using only facts stated in the user's description. Never invent client identity, prices, quantities, tax, dates, or payment terms. Select a client only by an exact unambiguous match to a supplied candidate ID; otherwise return null and label the match ambiguous or not_found. Return only explicit currency/date/terms values. For a due-in-N-days instruction, return paymentTermsDays=N and leave dueDate null. For an overall total without an explicit item allocation, keep requestedTotal and leave unsupported item unitPrice/quantity null; do not divide or assign it. Do not calculate tax or discounts. Rewrite service descriptions professionally without adding scope. List missing financial or client details for review.",
         JSON.stringify({ description: body["description"].trim(), clientCandidates: clients }), "invoice_draft", invoiceSchema(clients));
+      const proposal = normalizeClientMatch(generatedProposal, clients);
       if (!validateInvoiceProposal(proposal, clients)) return jsonResponse(502, { error: "The invoice proposal failed validation. Please try again or enter it manually." });
       return jsonResponse(200, { proposal });
     }
