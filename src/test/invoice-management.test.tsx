@@ -39,6 +39,11 @@ function SeedInvoice() {
   return null;
 }
 
+async function chooseSelectOption(label: string, optionLabel: string) {
+  fireEvent.keyDown(screen.getByRole("combobox", { name: label }), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: optionLabel }));
+}
+
 describe("invoice management links", () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -77,7 +82,9 @@ describe("invoice management links", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Search invoices" }), { target: { value: "Acme" } });
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.click(screen.getByLabelText("Paid"));
-    fireEvent.change(screen.getByLabelText("Filter invoices by client"), { target: { value: "client-acme" } });
+    await chooseSelectOption("Filter invoices by client", "Acme Studio");
+    await chooseSelectOption("Invoice date to filter", "Due date");
+    await chooseSelectOption("Invoice date to filter", "Issue date");
     fireEvent.change(screen.getByLabelText("Invoice date from"), { target: { value: "2026-01-01" } });
     fireEvent.change(screen.getByLabelText("Invoice date to"), { target: { value: "2026-01-31" } });
     fireEvent.change(screen.getByLabelText("Minimum invoice amount in EUR"), { target: { value: "100" } });
@@ -107,11 +114,11 @@ describe("invoice management links", () => {
     await screen.findByRole("link", { name: "Open Acme Studio for editing" });
     fireEvent.change(screen.getByRole("searchbox", { name: "Search clients" }), { target: { value: "zoe" } });
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    fireEvent.change(screen.getByLabelText("Filter clients by type"), { target: { value: "Business" } });
-    fireEvent.change(screen.getByLabelText("Filter clients by country"), { target: { value: "Kosovo" } });
+    await chooseSelectOption("Filter clients by type", "Business");
+    await chooseSelectOption("Filter clients by country", "Kosovo");
     expect(screen.getByRole("link", { name: "Open Acme Studio for editing" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Open Other Studio for editing" })).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Filter clients by country"), { target: { value: "Germany" } });
+    await chooseSelectOption("Filter clients by country", "Germany");
     expect(screen.getByText("No matching records")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear search and filters" }));
     expect(screen.getByRole("link", { name: "Open Other Studio for editing" })).toBeInTheDocument();

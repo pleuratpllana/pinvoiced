@@ -13,7 +13,7 @@
   --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent); --color-accent-foreground: var(--foreground);
   --color-destructive: var(--destructive); --color-destructive-foreground: var(--primary-foreground);
-  --color-border: var(--border); --color-input: var(--border); --color-ring: var(--foreground);
+  --color-border: var(--border); --color-input: var(--border); --color-ring: var(--foreground); --color-sidebar-ring: var(--foreground);
   --color-ink: var(--ink); --color-paper: var(--paper); --color-canvas: var(--canvas);
   --radius-sm: 4px; --radius-md: 6px; --radius-lg: 8px; --radius-xl: 8px;
 }
@@ -27,7 +27,7 @@
   --status-bg: oklch(0.94 0 0); --status-paid: oklch(0.37 0.04 152); --status-paid-bg: oklch(0.954 0.014 150);
   --status-overdue: oklch(0.48 0.10 32); --status-overdue-bg: oklch(0.96 0.015 32);
   --warning-bg: oklch(0.97 0.018 90); --warning-ink: oklch(0.4 0.045 75);
-  --selection: oklch(0.51 0.12 248); --overlay: oklch(0.1 0 0 / .5);
+  --selection: var(--foreground); --overlay: oklch(0.1 0 0 / .5);
   --paper-shadow: 0 4px 20px oklch(0.2 0 0 / .06);
 }
 @layer base {
@@ -558,7 +558,7 @@ body { background:var(--canvas); }
   .invoices-data-table .invoice-table-link { min-width:0; overflow-wrap:anywhere; }
   .invoice-mobile-sort { display:flex; align-items:center; gap:7px; width:100%; }
   .invoice-mobile-sort label { color:var(--muted-foreground); font-size:10px; }
-  .invoice-mobile-sort select { flex:1; height:36px; padding:6px 9px; font-size:11px; }
+  .invoice-mobile-sort [role="combobox"] { flex:1; height:36px; padding:6px 9px; font-size:11px; }
   .invoice-mobile-sort button { flex:none; width:36px; height:36px; }
 
   .clients-data-table thead { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
@@ -661,7 +661,7 @@ body { background:var(--canvas); }
 .record-filter-section > strong { font-size:10px; font-weight:600; letter-spacing:.01em; }
 .record-filter-section > label,.record-filter-check { display:flex; align-items:center; gap:8px; color:var(--foreground); font-size:11px; }
 .record-filter-status-list { display:grid; grid-template-columns:1fr 1fr; gap:9px 12px; }
-.record-filter-popover select,.record-filter-popover input[type="date"],.record-filter-popover input[type="number"] { height:34px; padding:6px 8px; font-size:11px; }
+.record-filter-popover [role="combobox"],.record-filter-popover input[type="date"],.record-filter-popover input[type="number"] { height:34px; padding:6px 8px; font-size:11px; }
 .record-filter-range { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 .active-filter-chips { display:flex; flex-wrap:wrap; align-items:center; gap:6px; width:100%; }
 .active-filter-label { margin-right:2px; color:var(--muted-foreground); font-size:9px; font-weight:550; }
