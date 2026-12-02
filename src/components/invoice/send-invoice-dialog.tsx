@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Invoice } from "@/lib/invoice/model";
+import { supabase } from "@/integrations/supabase/client";
 
 type SendState = "idle" | "loading" | "success" | "error";
 
@@ -23,6 +24,7 @@ export function SendInvoiceDialog({ open, onOpenChange, invoice }: { open: boole
   const [state, setState] = useState<SendState>("idle");
   const [error, setError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const submissionInProgress = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -51,6 +53,10 @@ export function SendInvoiceDialog({ open, onOpenChange, invoice }: { open: boole
       setAttachmentError("Choose a PDF file.");
       return;
     }
+    if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+      setAttachmentError("Choose a PDF file no larger than 10 MB.");
+      return;
+    }
     if (!header.includes("%PDF-")) {
       setAttachmentError("This file does not appear to be a valid PDF.");
       return;
@@ -60,6 +66,7 @@ export function SendInvoiceDialog({ open, onOpenChange, invoice }: { open: boole
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submissionInProgress.current || state === "loading" || state === "success") return;
     setError("");
     if (!recipient.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient.trim())) {
       setState("error");
@@ -71,10 +78,47 @@ export function SendInvoiceDialog({ open, onOpenChange, invoice }: { open: boole
       setError("Choose a valid PDF attachment before continuing.");
       return;
     }
+    submissionInProgress.current = true;
     setState("loading");
-    await new Promise(resolve => window.setTimeout(resolve, 650));
-    // UI preview only: no email is sent until a delivery service is connected.
-    setState("success");
+    try {
+      let session: Awaited<ReturnType<typeof supabase.auth.getSession>>["data"]["session"];
+      try {
+        ({ data: { session } } = await supabase.auth.getSession());
+      } catch {
+        throw new Error("Your session could not be verified. Sign in and try again.");
+      }
+      if (!session?.access_token) throw new Error("Sign in to send this invoice.");
+
+      const formData = new FormData();
+      formData.append("recipient", recipient.trim());
+      formData.append("subject", subject.trim());
+      formData.append("message", message);
+      formData.append("attachment", attachment, attachment.name);
+
+      let response: Response;
+      try {
+        response = await fetch("/api/send-invoice", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          body: formData,
+        });
+      } catch {
+        throw new Error("The invoice could not be sent. Check your connection and try again.");
+      }
+      const result: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = result && typeof result === "object" && "error" in result && typeof result.error === "string"
+          ? result.error
+          : "The invoice could not be sent. Please try again.";
+        throw new Error(message);
+      }
+      setState("success");
+    } catch (sendError) {
+      setState("error");
+      setError(sendError instanceof Error ? sendError.message : "The invoice could not be sent. Please try again.");
+    } finally {
+      submissionInProgress.current = false;
+    }
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -89,30 +133,30 @@ export function SendInvoiceDialog({ open, onOpenChange, invoice }: { open: boole
   return <Dialog open={open} onOpenChange={handleOpenChange}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[540px]">
     <DialogHeader><DialogTitle>Send invoice</DialogTitle><DialogDescription>Review the email details and invoice attachment before sending.</DialogDescription></DialogHeader>
     <form onSubmit={event => void submit(event)} className="space-y-4">
-      <div className="space-y-1.5"><label htmlFor="send-invoice-recipient" className="text-sm font-medium">Recipient</label><Input id="send-invoice-recipient" type="email" required value={recipient} onChange={event => { setRecipient(event.target.value); if (state === "error") setState("idle"); }} placeholder="client@example.com" /></div>
-      <div className="space-y-1.5"><label htmlFor="send-invoice-subject" className="text-sm font-medium">Subject</label><Input id="send-invoice-subject" required value={subject} onChange={event => setSubject(event.target.value)} /></div>
-      <div className="space-y-1.5"><label htmlFor="send-invoice-message" className="text-sm font-medium">Message</label><Textarea id="send-invoice-message" required rows={6} className="resize-y" value={message} onChange={event => setMessage(event.target.value)} /></div>
+      <div className="space-y-1.5"><label htmlFor="send-invoice-recipient" className="text-sm font-medium">Recipient</label><Input id="send-invoice-recipient" type="email" required disabled={state === "loading"} value={recipient} onChange={event => { setRecipient(event.target.value); if (state === "error") setState("idle"); }} placeholder="client@example.com" /></div>
+      <div className="space-y-1.5"><label htmlFor="send-invoice-subject" className="text-sm font-medium">Subject</label><Input id="send-invoice-subject" required disabled={state === "loading"} value={subject} onChange={event => setSubject(event.target.value)} /></div>
+      <div className="space-y-1.5"><label htmlFor="send-invoice-message" className="text-sm font-medium">Message</label><Textarea id="send-invoice-message" required disabled={state === "loading"} rows={6} className="resize-y" value={message} onChange={event => setMessage(event.target.value)} /></div>
       <div className="space-y-1.5">
         <span className="text-sm font-medium">Attachment</span>
-        <input ref={fileInputRef} type="file" accept=".pdf,application/pdf" className="sr-only" aria-label="Choose invoice PDF attachment" onChange={event => { void selectAttachment(event); }} />
+        <input ref={fileInputRef} type="file" accept=".pdf,application/pdf" disabled={state === "loading"} className="sr-only" aria-label="Choose invoice PDF attachment" onChange={event => { void selectAttachment(event); }} />
         {attachment ? <>
           <div className="flex items-center gap-3 rounded-md border bg-muted/30 p-3">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-background text-muted-foreground"><FileText size={18} /></span>
             <span className="min-w-0 flex-1"><strong className="block truncate text-sm">{attachment.name}</strong><small className="text-muted-foreground">PDF · {formatFileSize(attachment.size)}</small></span>
-            <Button type="button" variant="ghost" size="icon" aria-label="Remove PDF attachment" onClick={() => { setAttachment(null); setAttachmentError(""); setState("idle"); }}><Trash2 size={16} /></Button>
+            <Button type="button" variant="ghost" size="icon" disabled={state === "loading"} aria-label="Remove PDF attachment" onClick={() => { setAttachment(null); setAttachmentError(""); setState("idle"); }}><Trash2 size={16} /></Button>
           </div>
-          <div className="flex justify-end"><Button type="button" variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()}>Replace PDF</Button></div>
+          <div className="flex justify-end"><Button type="button" variant="ghost" size="sm" disabled={state === "loading"} onClick={() => fileInputRef.current?.click()}>Replace PDF</Button></div>
         </> : <div className="rounded-md border border-dashed p-3">
           <div className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground"><FileText size={17} className="shrink-0" /><span>Choose the invoice PDF you saved</span></span>
-            <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}><Upload size={15} />Choose PDF</Button>
+            <Button type="button" variant="outline" size="sm" disabled={state === "loading"} onClick={() => fileInputRef.current?.click()}><Upload size={15} />Choose PDF</Button>
           </div>
         </div>}
         {attachmentError ? <p role="alert" className="flex items-center gap-2 text-sm text-destructive"><AlertCircle size={15} />{attachmentError}</p> : !attachment && <p className="text-xs text-muted-foreground">PDF files only · Select the PDF saved from the print dialog.</p>}
       </div>
       {state === "error" && <p role="alert" className="flex items-center gap-2 text-sm text-destructive"><AlertCircle size={16} />{error}</p>}
-      {state === "success" && <p role="status" className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><CheckCircle2 size={16} className="mt-0.5 shrink-0" /><span><strong className="block">Ready to send</strong>Email delivery isn’t connected yet. Your message and selected PDF are prepared.</span></p>}
-      <DialogFooter className="gap-2 sm:gap-2"><Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>Cancel</Button><Button type="submit" disabled={!attachment || state === "loading" || state === "success"}>{state === "loading" && <LoaderCircle className="animate-spin" />}{state === "loading" ? "Preparing…" : "Send Invoice"}</Button></DialogFooter>
+      {state === "success" && <p role="status" className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><CheckCircle2 size={16} className="mt-0.5 shrink-0" /><span><strong className="block">Invoice sent</strong>The invoice email was accepted by the email service.</span></p>}
+      <DialogFooter className="gap-2 sm:gap-2"><Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>Cancel</Button><Button type="submit" disabled={!attachment || state === "loading" || state === "success"}>{state === "loading" && <LoaderCircle className="animate-spin" />}{state === "loading" ? "Sending…" : "Send Invoice"}</Button></DialogFooter>
     </form>
   </DialogContent></Dialog>;
 }
