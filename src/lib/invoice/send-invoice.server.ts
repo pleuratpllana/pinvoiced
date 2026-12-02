@@ -30,8 +30,7 @@ function escapeHtml(value: string) {
   );
 }
 
-async function logBrevoSenderResponseFailure(response: Response): Promise<string | undefined> {
-  let safeBody: { code: string } | undefined;
+async function getSafeBrevoErrorCode(response: Response): Promise<string | undefined> {
   try {
     const body: unknown = await response.clone().json();
     if (
@@ -41,16 +40,12 @@ async function logBrevoSenderResponseFailure(response: Response): Promise<string
       typeof body.code === "string" &&
       /^[a-zA-Z0-9_-]{1,64}$/.test(body.code)
     ) {
-      safeBody = { code: body.code };
+      return body.code;
     }
   } catch {
     // Omit unparseable provider content; it may contain personal or sensitive data.
   }
-  console.error("[Brevo] Sender verification response failed", {
-    status: response.status,
-    ...(safeBody ? { body: safeBody } : {}),
-  });
-  return safeBody?.code;
+  return undefined;
 }
 
 export async function sendInvoiceRequest(request: Request) {
@@ -142,55 +137,6 @@ export async function sendInvoiceRequest(request: Request) {
   }
 
   const brevoHeaders = { "api-key": brevoApiKey, accept: "application/json" };
-  let sendersResponse: Response;
-  try {
-    sendersResponse = await fetch("https://api.brevo.com/v3/senders", {
-      headers: brevoHeaders,
-    });
-  } catch {
-    return jsonResponse(502, { error: "The email service is temporarily unavailable." });
-  }
-  if (!sendersResponse.ok) {
-    const providerCode = await logBrevoSenderResponseFailure(sendersResponse);
-    return jsonResponse(502, {
-      error: `The configured sender could not be verified with the email service (Brevo HTTP ${sendersResponse.status}${providerCode ? `, ${providerCode}` : ""}).`,
-    });
-  }
-
-  let senderIsActive = false;
-  try {
-    const senderData: unknown = await sendersResponse.json();
-    if (
-      senderData &&
-      typeof senderData === "object" &&
-      "senders" in senderData &&
-      Array.isArray(senderData.senders)
-    ) {
-      senderIsActive = senderData.senders.some(
-        (sender: unknown) =>
-          sender &&
-          typeof sender === "object" &&
-          "email" in sender &&
-          typeof sender.email === "string" &&
-          sender.email.toLowerCase() === senderEmail &&
-          "active" in sender &&
-          sender.active === true,
-      );
-    }
-  } catch {
-    console.error("[Brevo] Sender verification response was not valid JSON", {
-      status: sendersResponse.status,
-    });
-    return jsonResponse(502, {
-      error: `The configured sender could not be verified with the email service (Brevo HTTP ${sendersResponse.status}; invalid response format).`,
-    });
-  }
-  if (!senderIsActive) {
-    return jsonResponse(503, {
-      error: "Verify and activate the configured sender address in Brevo before sending.",
-    });
-  }
-
   const filename =
     attachment.name
       .split("")
@@ -223,8 +169,9 @@ export async function sendInvoiceRequest(request: Request) {
     return jsonResponse(502, { error: "The invoice could not be sent. Please try again." });
   }
   if (brevoResponse.status !== 201) {
+    const providerCode = await getSafeBrevoErrorCode(brevoResponse);
     return jsonResponse(502, {
-      error: "The email service did not accept the invoice. Please try again.",
+      error: `The email service did not accept the invoice (Brevo HTTP ${brevoResponse.status}${providerCode ? `, ${providerCode}` : ""}). Please try again.`,
     });
   }
 
