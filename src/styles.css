@@ -56,8 +56,6 @@
   :where(a,button,[role="button"],[role="combobox"]) { transition:color .16s ease,background-color .16s ease,border-color .16s ease,opacity .16s ease; }
   :where(a):hover { color:var(--muted-foreground); }
   a:not(.nav-active):hover { background-color:transparent!important; }
-  a svg { transition:transform .18s ease; }
-  a:hover svg { transform:translateX(2px); }
   :where(button:not(:disabled)):hover { background-color:color-mix(in oklab,var(--muted) 65%,transparent); }
   :where(button,[role="combobox"])[aria-expanded="true"] { background-color:var(--muted); border-color:var(--foreground); }
   input,select,textarea { font: inherit; border: 1px solid var(--border); background: var(--background); color: var(--foreground); border-radius: 4px; padding: 9px 11px; width: 100%; min-width: 0; outline: none; }
@@ -529,6 +527,10 @@ body { background:var(--canvas); }
 .invoice-detail-total strong { font-size:11px; font-variant-numeric:tabular-nums; }
 .invoice-detail-open { display:flex; align-items:center; justify-content:flex-end; gap:5px; color:var(--muted-foreground); font-size:var(--type-caption); }
 .invoice-detail-open:hover { color:var(--foreground); }
+.text-link { display:inline-flex; align-items:center; gap:5px; color:var(--muted-foreground); font-size:var(--type-caption); text-decoration:none; background:transparent; }
+.text-link:hover { color:var(--foreground); background:transparent!important; }
+.text-link svg { flex:none; transition:transform .18s ease; }
+.text-link:hover svg { transform:translateX(3px); }
 .workspace-right .template-preview { border-radius:9px; }
 .recent-invoice { padding:15px 0; }
 .invoice-table-header { padding:10px 0; }
