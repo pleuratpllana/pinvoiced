@@ -485,6 +485,15 @@ body { background:var(--canvas); }
 .invoice-record-row:hover { background:color-mix(in oklab,var(--muted) 62%,white); }
 .table-scroll { overflow-x:auto; padding:12px; border:1px solid var(--border-subtle); border-radius:var(--radius-surface); background:var(--surface-raised); box-shadow:var(--shadow-surface); }
 .table-scroll .data-table { min-width:640px; }
+.table-pagination { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-top:8px; padding:13px 2px 1px; border-top:1px solid var(--border); }
+.table-pagination-range { color:var(--muted-foreground); font-size:var(--type-caption); }
+.table-pagination-range strong { color:var(--foreground); font-weight:550; font-variant-numeric:tabular-nums; }
+.table-pagination-controls { display:flex; align-items:center; gap:8px; }
+.table-page-size { display:flex; align-items:center; gap:8px; margin-right:8px; color:var(--muted-foreground); font-size:var(--type-caption); }
+.table-page-size-trigger { width:68px!important; height:32px!important; min-height:32px; padding:0 8px!important; font-size:var(--type-caption)!important; }
+.table-pagination-current { min-width:75px; color:var(--muted-foreground); font-size:var(--type-caption); text-align:center; font-variant-numeric:tabular-nums; }
+.invoice-select-matching { display:flex; align-items:center; justify-content:center; gap:6px; margin:10px 0; padding:9px 12px; border:1px solid var(--border); border-radius:var(--radius-control); background:var(--surface-raised); color:var(--muted-foreground); font-size:var(--type-caption); }
+.invoice-select-matching button { height:auto; padding:0 4px; color:var(--foreground); font-size:var(--type-caption); font-weight:550; }
 .settings-section { padding:22px; margin-bottom:16px; border:1px solid var(--border-subtle); border-radius:var(--radius-surface); background:var(--surface-raised); box-shadow:var(--shadow-surface); }
 .settings-section.settings-form { padding:20px 22px; }
 .settings-tabs { padding:0 2px; }
@@ -547,6 +556,11 @@ body { background:var(--canvas); }
 
 @media(max-width:680px) {
   .table-scroll { overflow:visible; padding:8px; }
+  .table-pagination { align-items:flex-start; flex-direction:column; gap:10px; }
+  .table-pagination-controls { width:100%; justify-content:space-between; gap:6px; }
+  .table-page-size { gap:5px; margin-right:0; }
+  .table-pagination-current { min-width:65px; }
+  .invoice-select-matching { align-items:flex-start; flex-direction:column; }
   .table-scroll .data-table { display:block; width:100%; min-width:0; border-spacing:0; }
   .table-scroll .data-table thead,.table-scroll .data-table tbody { display:block; width:100%; }
   .table-scroll .data-table th,.table-scroll .data-table td { min-width:0; }
@@ -562,7 +576,7 @@ body { background:var(--canvas); }
   .invoices-data-table thead tr { display:block; }
   .invoices-data-table thead th { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
   .invoices-data-table thead th:first-child { position:static; display:flex; align-items:center; gap:8px; width:max-content; height:auto; padding:0 0 8px; overflow:visible; clip:auto; border:0; border-radius:0; background:transparent; }
-  .invoices-data-table thead th:first-child::after { color:var(--muted-foreground); font-size:10px; content:"Select all invoices"; }
+  .invoices-data-table thead th:first-child::after { color:var(--muted-foreground); font-size:10px; content:"Select this page"; }
   .invoices-data-table tbody tr { grid-template-areas:"invoice invoice" "client status" "date date" "amount actions"; }
   .invoices-data-table tbody td:nth-child(1) { position:absolute; z-index:1; top:12px; left:10px; padding:0; }
   .invoices-data-table tbody td:nth-child(2) { grid-area:invoice; min-width:0; padding:12px 10px 10px 42px; border-bottom:1px solid var(--border); }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent, type SetStateAction } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, Copy, Download, FileText, Pencil, Plus, Save, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,9 @@ import {
 } from "@/lib/invoice/model";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useTablePagination } from "@/hooks/use-table-pagination";
 import { CreateInvoiceButton } from "./create-invoice-button";
+import { TablePagination } from "./table-pagination";
 import { ActiveFilterChips, NoRecordResults, RecordFilterPopover, RecordSearchInput } from "./record-search";
 import { filterClients, filterInvoices, invoiceEuroTotal, type ClientSearchFilters, type InvoiceSearchFilters } from "@/lib/invoice/search";
 
@@ -75,15 +77,26 @@ export function InvoicesPage() {
       return leftValue.localeCompare(rightValue, undefined, { numeric: true, sensitivity: "base" }) * direction;
     });
   }, [visibleInvoices, invoiceSort]);
-  const toggleInvoiceSort = (field: InvoiceSortField) => setInvoiceSort(current => ({ field, direction: current?.field === field && current.direction === "asc" ? "desc" : "asc" }));
+  const invoicePagination = useTablePagination(sortedInvoices);
+  const updateInvoiceFilters = (next: SetStateAction<InvoiceSearchFilters>) => {
+    setFilters(next);
+    invoicePagination.resetPage();
+  };
+  const updateInvoiceSort = (next: SetStateAction<InvoiceSortState | null>) => {
+    setInvoiceSort(next);
+    invoicePagination.resetPage();
+  };
+  const toggleInvoiceSort = (field: InvoiceSortField) => updateInvoiceSort(current => ({ field, direction: current?.field === field && current.direction === "asc" ? "desc" : "asc" }));
   const invoiceSortHeader = (field: InvoiceSortField, label: string) => {
     const active = invoiceSort?.field === field;
     const Icon = active ? invoiceSort.direction === "asc" ? ArrowUp : ArrowDown : ArrowUpDown;
     return <button type="button" className="invoice-sort-button" onClick={() => toggleInvoiceSort(field)} aria-label={`Sort by ${label}${active ? `, ${invoiceSort.direction === "asc" ? "ascending" : "descending"}` : ""}`}><span>{label}</span><Icon size={13} aria-hidden="true" /></button>;
   };
   const visibleInvoiceIds = visibleInvoices.map(invoice => invoice.id);
-  const allVisibleSelected = visibleInvoiceIds.length > 0 && visibleInvoiceIds.every(id => selectedIds.includes(id));
-  const someVisibleSelected = visibleInvoiceIds.some(id => selectedIds.includes(id));
+  const currentPageInvoiceIds = invoicePagination.pageItems.map(invoice => invoice.id);
+  const allCurrentPageSelected = currentPageInvoiceIds.length > 0 && currentPageInvoiceIds.every(id => selectedIds.includes(id));
+  const someCurrentPageSelected = currentPageInvoiceIds.some(id => selectedIds.includes(id));
+  const selectedMatchingCount = visibleInvoiceIds.filter(id => selectedIds.includes(id)).length;
   const selectedOutsideFilterCount = selectedIds.filter(id => !visibleInvoiceIds.includes(id)).length;
   const invoiceFilterChips = [
     ...(filters.statuses.length ? [{ key: "statuses", label: `Status: ${filters.statuses.join(", ")}` }] : []),
@@ -91,8 +104,8 @@ export function InvoicesPage() {
     ...(filters.dateFrom || filters.dateTo ? [{ key: "date", label: `${filters.dateField === "issueDate" ? "Issue" : "Due"}: ${filters.dateFrom || "…"} – ${filters.dateTo || "…"}` }] : []),
     ...(filters.amountMin || filters.amountMax ? [{ key: "amount", label: `Amount: €${filters.amountMin || "0"} – €${filters.amountMax || "∞"}` }] : []),
   ];
-  const clearInvoiceFilters = () => setFilters(initialInvoiceFilters());
-  const clearInvoiceFilter = (key: string) => setFilters(current => {
+  const clearInvoiceFilters = () => updateInvoiceFilters(initialInvoiceFilters());
+  const clearInvoiceFilter = (key: string) => updateInvoiceFilters(current => {
     if (key === "statuses") return { ...current, statuses: [] };
     if (key === "clientId") return { ...current, clientId: "" };
     if (key === "date") return { ...current, dateFrom: "", dateTo: "" };
@@ -136,31 +149,36 @@ export function InvoicesPage() {
       {data.invoices.length ? (
         <>
           <div className="record-toolbar">
-            <RecordSearchInput value={filters.query} onChange={query => setFilters(current => ({ ...current, query }))} placeholder="Search invoice, client, or service…" label="Search invoices" />
+            <RecordSearchInput value={filters.query} onChange={query => updateInvoiceFilters(current => ({ ...current, query }))} placeholder="Search invoice, client, or service…" label="Search invoices" />
             <div className="record-toolbar-controls">
               <div className="invoice-mobile-sort">
                 <label htmlFor="invoice-mobile-sort">Sort</label>
-                <Select value={invoiceSort?.field ?? "default"} onValueChange={value => setInvoiceSort(current => value === "default" ? null : { field: value as InvoiceSortField, direction: current?.field === value ? current.direction : "asc" })}>
+                <Select value={invoiceSort?.field ?? "default"} onValueChange={value => updateInvoiceSort(current => value === "default" ? null : { field: value as InvoiceSortField, direction: current?.field === value ? current.direction : "asc" })}>
                   <SelectTrigger id="invoice-mobile-sort" aria-label="Sort invoices by"><SelectValue /></SelectTrigger><SelectContent>
                     <SelectItem value="default">Default order</SelectItem><SelectItem value="name">Invoice name</SelectItem><SelectItem value="issueDate">Date</SelectItem><SelectItem value="client">Client</SelectItem><SelectItem value="status">Status</SelectItem><SelectItem value="amount">Amount</SelectItem>
                   </SelectContent>
                 </Select>
-                {invoiceSort && <Button type="button" variant="outline" size="icon" aria-label={`Sort ${invoiceSort.direction === "asc" ? "descending" : "ascending"}`} onClick={() => setInvoiceSort(current => current ? { ...current, direction: current.direction === "asc" ? "desc" : "asc" } : current)}>{invoiceSort.direction === "asc" ? <ArrowUp size={14} /> : <ArrowDown size={14} />}</Button>}
+                {invoiceSort && <Button type="button" variant="outline" size="icon" aria-label={`Sort ${invoiceSort.direction === "asc" ? "descending" : "ascending"}`} onClick={() => updateInvoiceSort(current => current ? { ...current, direction: current.direction === "asc" ? "desc" : "asc" } : current)}>{invoiceSort.direction === "asc" ? <ArrowUp size={14} /> : <ArrowDown size={14} />}</Button>}
               </div>
               <RecordFilterPopover activeCount={activeInvoiceFilterCount} title="Invoice filters" onClear={clearInvoiceFilters}>
-                <section className="record-filter-section"><strong>Status</strong><div className="record-filter-status-list">{INVOICE_STATUS_OPTIONS.map(status => <label className="record-filter-check" key={status}><input type="checkbox" checked={filters.statuses.includes(status)} onChange={event => setFilters(current => ({ ...current, statuses: event.target.checked ? [...current.statuses, status] : current.statuses.filter(item => item !== status) }))} />{status}</label>)}</div></section>
-                <section className="record-filter-section"><strong>Client</strong><Select value={filters.clientId || "__all_clients__"} onValueChange={value => setFilters(current => ({ ...current, clientId: value === "__all_clients__" ? "" : value }))}><SelectTrigger aria-label="Filter invoices by client"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__all_clients__">All clients</SelectItem>{data.clients.map(client => <SelectItem key={client.id} value={client.id}>{client.company || client.name || client.email || "Unnamed client"}</SelectItem>)}</SelectContent></Select></section>
-                <section className="record-filter-section"><strong>Date range</strong><Select value={filters.dateField} onValueChange={value => setFilters(current => ({ ...current, dateField: value as InvoiceSearchFilters["dateField"] }))}><SelectTrigger aria-label="Invoice date to filter"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="issueDate">Issue date</SelectItem><SelectItem value="dueDate">Due date</SelectItem></SelectContent></Select><div className="record-filter-range"><label className="record-filter-field"><span>From</span><input type="date" aria-label="Invoice date from" value={filters.dateFrom} onChange={event => setFilters(current => ({ ...current, dateFrom: event.target.value }))} /></label><label className="record-filter-field"><span>To</span><input type="date" aria-label="Invoice date to" value={filters.dateTo} onChange={event => setFilters(current => ({ ...current, dateTo: event.target.value }))} /></label></div></section>
-                <section className="record-filter-section"><strong>Amount (EUR equivalent)</strong><div className="record-filter-range"><label className="record-filter-field"><span>Minimum</span><input type="number" min="0" step="0.01" aria-label="Minimum invoice amount in EUR" placeholder="0.00" value={filters.amountMin} onChange={event => setFilters(current => ({ ...current, amountMin: event.target.value }))} /></label><label className="record-filter-field"><span>Maximum</span><input type="number" min="0" step="0.01" aria-label="Maximum invoice amount in EUR" placeholder="Any" value={filters.amountMax} onChange={event => setFilters(current => ({ ...current, amountMax: event.target.value }))} /></label></div></section>
+                <section className="record-filter-section"><strong>Status</strong><div className="record-filter-status-list">{INVOICE_STATUS_OPTIONS.map(status => <label className="record-filter-check" key={status}><input type="checkbox" checked={filters.statuses.includes(status)} onChange={event => updateInvoiceFilters(current => ({ ...current, statuses: event.target.checked ? [...current.statuses, status] : current.statuses.filter(item => item !== status) }))} />{status}</label>)}</div></section>
+                <section className="record-filter-section"><strong>Client</strong><Select value={filters.clientId || "__all_clients__"} onValueChange={value => updateInvoiceFilters(current => ({ ...current, clientId: value === "__all_clients__" ? "" : value }))}><SelectTrigger aria-label="Filter invoices by client"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__all_clients__">All clients</SelectItem>{data.clients.map(client => <SelectItem key={client.id} value={client.id}>{client.company || client.name || client.email || "Unnamed client"}</SelectItem>)}</SelectContent></Select></section>
+                <section className="record-filter-section"><strong>Date range</strong><Select value={filters.dateField} onValueChange={value => updateInvoiceFilters(current => ({ ...current, dateField: value as InvoiceSearchFilters["dateField"] }))}><SelectTrigger aria-label="Invoice date to filter"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="issueDate">Issue date</SelectItem><SelectItem value="dueDate">Due date</SelectItem></SelectContent></Select><div className="record-filter-range"><label className="record-filter-field"><span>From</span><input type="date" aria-label="Invoice date from" value={filters.dateFrom} onChange={event => updateInvoiceFilters(current => ({ ...current, dateFrom: event.target.value }))} /></label><label className="record-filter-field"><span>To</span><input type="date" aria-label="Invoice date to" value={filters.dateTo} onChange={event => updateInvoiceFilters(current => ({ ...current, dateTo: event.target.value }))} /></label></div></section>
+                <section className="record-filter-section"><strong>Amount (EUR equivalent)</strong><div className="record-filter-range"><label className="record-filter-field"><span>Minimum</span><input type="number" min="0" step="0.01" aria-label="Minimum invoice amount in EUR" placeholder="0.00" value={filters.amountMin} onChange={event => updateInvoiceFilters(current => ({ ...current, amountMin: event.target.value }))} /></label><label className="record-filter-field"><span>Maximum</span><input type="number" min="0" step="0.01" aria-label="Maximum invoice amount in EUR" placeholder="Any" value={filters.amountMax} onChange={event => updateInvoiceFilters(current => ({ ...current, amountMax: event.target.value }))} /></label></div></section>
               </RecordFilterPopover>
             </div>
             <ActiveFilterChips filters={invoiceFilterChips} onClear={clearInvoiceFilter} />
           </div>
+          {selectedMatchingCount > 0 && visibleInvoiceIds.length > invoicePagination.pageSize && <div className="invoice-select-matching" role="status">
+            {selectedMatchingCount === visibleInvoiceIds.length
+              ? `All ${visibleInvoiceIds.length} matching invoices are selected.`
+              : <><span>{selectedMatchingCount} matching invoice{selectedMatchingCount === 1 ? " is" : "s are"} selected.</span><Button type="button" variant="link" onClick={() => setSelectedIds(current => [...new Set([...current, ...visibleInvoiceIds])])}>Select all {visibleInvoiceIds.length} matching invoices</Button></>}
+          </div>}
           {visibleInvoices.length ? <div className="table-scroll ds-card">
           <table className="data-table invoices-data-table">
             <thead>
               <tr>
-                <th><Checkbox aria-label="Select all visible invoices" checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false} onCheckedChange={checked => setSelectedIds(current => checked ? [...new Set([...current, ...visibleInvoiceIds])] : current.filter(id => !visibleInvoiceIds.includes(id)))} /></th>
+                <th><Checkbox aria-label="Select all invoices on this page" checked={allCurrentPageSelected ? true : someCurrentPageSelected ? "indeterminate" : false} onCheckedChange={checked => setSelectedIds(current => checked ? [...new Set([...current, ...currentPageInvoiceIds])] : current.filter(id => !currentPageInvoiceIds.includes(id)))} /></th>
                 <th aria-sort={invoiceSort?.field === "name" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("name", "INVOICE / NAME")}</th>
                 <th aria-sort={invoiceSort?.field === "issueDate" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("issueDate", "DATE")}</th>
                 <th aria-sort={invoiceSort?.field === "client" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("client", "CLIENT")}</th>
@@ -170,7 +188,7 @@ export function InvoicesPage() {
               </tr>
             </thead>
             <tbody>
-              {sortedInvoices.map((i) => (
+              {invoicePagination.pageItems.map((i) => (
                 <tr key={i.id} className="invoice-record-row" onClick={(event) => {
                   if ((event.target as HTMLElement).closest("a, button, input, [role=checkbox]")) return;
                   void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } });
@@ -200,6 +218,17 @@ export function InvoicesPage() {
               ))}
             </tbody>
           </table>
+          <TablePagination
+            label="Invoice table"
+            totalItems={invoicePagination.totalItems}
+            pageIndex={invoicePagination.pageIndex}
+            pageSize={invoicePagination.pageSize}
+            pageCount={invoicePagination.pageCount}
+            startItem={invoicePagination.startItem}
+            endItem={invoicePagination.endItem}
+            onPageChange={invoicePagination.setPage}
+            onPageSizeChange={invoicePagination.setPageSize}
+          />
           </div> : <NoRecordResults onClear={() => { clearInvoiceFilters(); setSelectedIds([]); }} />}
         </>
       ) : (
@@ -216,14 +245,19 @@ export function ClientsPage() {
   const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
   const [filters, setFilters] = useState<ClientSearchFilters>(initialClientFilters);
   const visibleClients = useMemo(() => filterClients(data.clients, filters), [data.clients, filters]);
+  const clientPagination = useTablePagination(visibleClients);
+  const updateClientFilters = (next: SetStateAction<ClientSearchFilters>) => {
+    setFilters(next);
+    clientPagination.resetPage();
+  };
   const countries = useMemo(() => [...new Set(data.clients.map(client => client.country.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [data.clients]);
   const clientFilterChips = [
     ...(filters.type ? [{ key: "type", label: `Type: ${filters.type}` }] : []),
     ...(filters.country ? [{ key: "country", label: `Country: ${filters.country}` }] : []),
   ];
   const activeClientFilterCount = Number(Boolean(filters.type)) + Number(Boolean(filters.country));
-  const clearClientFilters = () => setFilters(initialClientFilters());
-  const clearClientFilter = (key: string) => setFilters(current => key === "type" ? { ...current, type: "" } : key === "country" ? { ...current, country: "" } : current);
+  const clearClientFilters = () => updateClientFilters(initialClientFilters());
+  const clearClientFilter = (key: string) => updateClientFilters(current => key === "type" ? { ...current, type: "" } : key === "country" ? { ...current, country: "" } : current);
   const removeClient = () => {
     if (!deleteTarget) return false;
     const removed = deleteClient(deleteTarget.id);
@@ -251,11 +285,11 @@ export function ClientsPage() {
       {data.clients.length ? (
         <>
         <div className="record-toolbar">
-          <RecordSearchInput value={filters.query} onChange={query => setFilters(current => ({ ...current, query }))} placeholder="Search clients by name, email, or country…" label="Search clients" />
+          <RecordSearchInput value={filters.query} onChange={query => updateClientFilters(current => ({ ...current, query }))} placeholder="Search clients by name, email, or country…" label="Search clients" />
           <div className="record-toolbar-controls">
             <RecordFilterPopover activeCount={activeClientFilterCount} title="Client filters" onClear={clearClientFilters}>
-              <section className="record-filter-section"><strong>Client type</strong><Select value={filters.type || "__all_types__"} onValueChange={value => setFilters(current => ({ ...current, type: value === "__all_types__" ? "" : value as ClientSearchFilters["type"] }))}><SelectTrigger aria-label="Filter clients by type"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__all_types__">All types</SelectItem><SelectItem value="Business">Business</SelectItem><SelectItem value="Individual">Individual</SelectItem></SelectContent></Select></section>
-              <section className="record-filter-section"><strong>Country</strong><Select value={filters.country || "__all_countries__"} onValueChange={value => setFilters(current => ({ ...current, country: value === "__all_countries__" ? "" : value }))}><SelectTrigger aria-label="Filter clients by country"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__all_countries__">All countries</SelectItem>{countries.map(country => <SelectItem key={country} value={country}>{country}</SelectItem>)}</SelectContent></Select></section>
+              <section className="record-filter-section"><strong>Client type</strong><Select value={filters.type || "__all_types__"} onValueChange={value => updateClientFilters(current => ({ ...current, type: value === "__all_types__" ? "" : value as ClientSearchFilters["type"] }))}><SelectTrigger aria-label="Filter clients by type"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__all_types__">All types</SelectItem><SelectItem value="Business">Business</SelectItem><SelectItem value="Individual">Individual</SelectItem></SelectContent></Select></section>
+              <section className="record-filter-section"><strong>Country</strong><Select value={filters.country || "__all_countries__"} onValueChange={value => updateClientFilters(current => ({ ...current, country: value === "__all_countries__" ? "" : value }))}><SelectTrigger aria-label="Filter clients by country"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__all_countries__">All countries</SelectItem>{countries.map(country => <SelectItem key={country} value={country}>{country}</SelectItem>)}</SelectContent></Select></section>
             </RecordFilterPopover>
           </div>
           <ActiveFilterChips filters={clientFilterChips} onClear={clearClientFilter} />
@@ -271,7 +305,7 @@ export function ClientsPage() {
               </tr>
             </thead>
             <tbody>
-              {visibleClients.map((c) => (
+              {clientPagination.pageItems.map((c) => (
                 <tr key={c.id} className="invoice-record-row" onClick={(event) => {
                   if ((event.target as HTMLElement).closest("a, button, input, [role=checkbox]")) return;
                   void navigate({ to: "/clients/$clientId/edit", params: { clientId: c.id } });
@@ -294,6 +328,17 @@ export function ClientsPage() {
               ))}
             </tbody>
           </table>
+          <TablePagination
+            label="Client table"
+            totalItems={clientPagination.totalItems}
+            pageIndex={clientPagination.pageIndex}
+            pageSize={clientPagination.pageSize}
+            pageCount={clientPagination.pageCount}
+            startItem={clientPagination.startItem}
+            endItem={clientPagination.endItem}
+            onPageChange={clientPagination.setPage}
+            onPageSizeChange={clientPagination.setPageSize}
+          />
         </div> : <NoRecordResults onClear={clearClientFilters} />}
         </>
       ) : (

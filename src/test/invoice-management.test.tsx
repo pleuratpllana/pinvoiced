@@ -53,6 +53,76 @@ describe("invoice management links", () => {
     Element.prototype.scrollIntoView = vi.fn();
   });
 
+  it("paginates invoice and client tables while applying search before slicing the current page", async () => {
+    const invoiceData = initialData();
+    invoiceData.invoices = Array.from({ length: 23 }, (_, index) => {
+      const invoice = createInvoice(invoiceData);
+      Object.assign(invoice, {
+        id: `table-invoice-${index + 1}`,
+        number: `INV-TABLE-${String(index + 1).padStart(2, "0")}`,
+        name: `Table invoice ${index + 1}`,
+      });
+      return invoice;
+    });
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(invoiceData));
+
+    const invoiceView = render(<StudioProvider><InvoicesPage /></StudioProvider>);
+    expect(await screen.findAllByRole("link", { name: /Open invoice .* for editing/ })).toHaveLength(10);
+    const invoicePagination = screen.getByRole("navigation", { name: "Invoice table pagination" });
+    expect(invoicePagination).toHaveTextContent("Showing 1–10 of 23");
+    fireEvent.click(within(invoicePagination).getByRole("button", { name: "Next page" }));
+    expect(await screen.findByRole("link", { name: "Open invoice INV-TABLE-11 for editing" })).toBeInTheDocument();
+    expect(invoicePagination).toHaveTextContent("Showing 11–20 of 23");
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search invoices" }), { target: { value: "Table invoice 23" } });
+    expect(await screen.findByRole("link", { name: "Open invoice INV-TABLE-23 for editing" })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Invoice table pagination" })).toHaveTextContent("Page 1 of 1");
+    invoiceView.unmount();
+
+    const clientData = initialData();
+    clientData.clients = Array.from({ length: 13 }, (_, index) => ({
+      ...emptyClient,
+      id: `table-client-${index + 1}`,
+      company: `Table client ${index + 1}`,
+      name: `Contact ${index + 1}`,
+      email: `client${index + 1}@example.com`,
+    }));
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(clientData));
+    render(<StudioProvider><ClientsPage /></StudioProvider>);
+    expect(await screen.findAllByRole("link", { name: /Open Table client .* for editing/ })).toHaveLength(10);
+
+    const clientPagination = screen.getByRole("navigation", { name: "Client table pagination" });
+    fireEvent.click(within(clientPagination).getByRole("button", { name: "Next page" }));
+    expect(await screen.findByRole("link", { name: "Open Table client 11 for editing" })).toBeInTheDocument();
+    expect(clientPagination).toHaveTextContent("Showing 11–13 of 13");
+
+    fireEvent.click(within(clientPagination).getByRole("combobox", { name: "Rows per page" }));
+    fireEvent.click(await screen.findByRole("option", { name: "25" }));
+    expect(clientPagination).toHaveTextContent("Showing 1–13 of 13");
+    expect(clientPagination).toHaveTextContent("Page 1 of 1");
+  });
+
+  it("selects invoices on the current page and offers a separate all-matching action", async () => {
+    const data = initialData();
+    data.invoices = Array.from({ length: 23 }, (_, index) => {
+      const invoice = createInvoice(data);
+      Object.assign(invoice, { id: `select-invoice-${index + 1}`, number: `INV-SELECT-${index + 1}` });
+      return invoice;
+    });
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    render(<StudioProvider><InvoicesPage /></StudioProvider>);
+
+    const pageCheckbox = await screen.findByRole("checkbox", { name: "Select all invoices on this page" });
+    fireEvent.click(pageCheckbox);
+    expect(await screen.findByRole("button", { name: "Select all 23 matching invoices" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Select all 23 matching invoices" }));
+    expect(screen.getByRole("button", { name: "Delete selected · 23" })).toBeInTheDocument();
+
+    const pagination = screen.getByRole("navigation", { name: "Invoice table pagination" });
+    fireEvent.click(within(pagination).getByRole("button", { name: "Next page" }));
+    expect(await screen.findByRole("checkbox", { name: "Select all invoices on this page" })).toBeChecked();
+  });
+
   it("summarizes invoice value, collections, and remaining balances from current invoice data", async () => {
     const data = initialData();
     const makeInvoice = (id: string, status: "Draft" | "Sent", price: number, statusOverride?: "Paid" | "Partially Paid", paid = 0) => {
@@ -129,13 +199,13 @@ describe("invoice management links", () => {
 
     expect(screen.getByRole("link", { name: "Open invoice INV-ACME for editing" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Open invoice INV-BETA for editing" })).not.toBeInTheDocument();
-    const selectVisible = screen.getByRole("checkbox", { name: "Select all visible invoices" });
+    const selectVisible = screen.getByRole("checkbox", { name: "Select all invoices on this page" });
     fireEvent.click(selectVisible);
     expect(selectVisible).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("button", { name: "Delete selected · 1" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
     fireEvent.change(screen.getByRole("searchbox", { name: "Search invoices" }), { target: { value: "Beta" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select all visible invoices" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all invoices on this page" }));
     expect(screen.getByRole("button", { name: "Delete selected · 2" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("1 selected outside current filters");
   });
