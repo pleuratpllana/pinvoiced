@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowUpRight, ArrowRight, FileText, Check, Sparkles, CircleArrowUp, CircleArrowDown, Clock3, Copy, Pencil, Trash2 } from 'lucide-react';
+import { ArrowUpRight, FileText, Check, Clock3, Copy, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useStudio } from '@/lib/invoice/store';
-import { calculate, createInvoice, displayDate, formatMoney, invoiceStatus, previewInvoice, turnover } from '@/lib/invoice/model';
+import { calculate, createInvoice, displayDate, formatMoney, invoiceStatus, previewInvoice, turnover, type Business } from '@/lib/invoice/model';
 import { InvoiceDocument } from './document';
 import { PaymentMethodDialog } from './payment-method-dialog';
 import { ConfirmDeleteDialog } from './confirm-delete-dialog';
@@ -12,6 +12,35 @@ import { InvoiceStatusSelect } from './invoice-status-select';
 import { CreateInvoiceButton } from './create-invoice-button';
 import { toast } from 'sonner';
 import type { Invoice } from '@/lib/invoice/model';
+
+function InvoiceDetailCard({ invoice, business }: { invoice: Invoice | null; business: Business }) {
+  const client = invoice?.client;
+  const clientName = client?.company || client?.name || '';
+  const total = invoice ? calculate(invoice).total : 0;
+  return <section className="invoice-detail-card" aria-label="Invoice detail preview">
+    <div className="invoice-detail-heading"><div><span className="eyebrow">LIVE PREVIEW</span><h2>INVOICE DETAIL</h2></div>{invoice ? <span className="invoice-detail-number">{invoice.number}</span> : <span className="invoice-detail-number">DRAFT</span>}</div>
+    <div className="invoice-detail-parties">
+      <div className="invoice-detail-party"><span className="invoice-detail-label">FROM</span><div className="invoice-detail-identity">{business.logo ? <img src={business.logo} alt={`${business.name || 'Business'} logo`} /> : <span className="invoice-detail-avatar">{business.name?.trim().charAt(0).toUpperCase() || 'B'}</span>}<div><strong>{business.name || 'Your business'}</strong><span>{business.email || business.address || 'Business details not added'}</span></div></div></div>
+      <div className="invoice-detail-party"><span className="invoice-detail-label">TO</span><div className="invoice-detail-identity">{client?.logo ? <img src={client.logo} alt={`${clientName || 'Client'} logo`} /> : <span className="invoice-detail-avatar">{clientName.trim().charAt(0).toUpperCase() || 'C'}</span>}<div><strong>{clientName || 'No client selected'}</strong><span>{client?.email || client?.address || 'Client details will appear here'}</span></div></div></div>
+    </div>
+    <div className="invoice-detail-meta">
+      <div><span>Date</span><strong>{invoice ? displayDate(invoice.issueDate) : '—'}</strong></div>
+      <div><span>Subject</span><strong>{invoice?.name || 'No invoice created yet'}</strong></div>
+      <div><span>Bill to</span><strong>{clientName || '—'}</strong></div>
+      <div><span>Currency</span><strong>{invoice?.currency || business.currency}</strong></div>
+      <div><span>Due date</span><strong>{invoice ? displayDate(invoice.dueDate) : '—'}</strong></div>
+      <div><span>Invoice number</span><strong>{invoice?.number || '—'}</strong></div>
+    </div>
+    <div className="invoice-detail-items">
+      <div className="invoice-detail-items-head"><span>Description</span><span>Qty</span><span>Amount</span></div>
+      {invoice?.items.length ? invoice.items.slice(0, 4).map(item => <div className="invoice-detail-item" key={item.id}><div><strong>{item.description || 'Untitled item'}</strong>{item.detail && <span>{item.detail}</span>}</div><span>{item.quantity}</span><strong>{formatMoney(item.price * item.quantity, invoice.currency)}</strong></div>) : <div className="invoice-detail-empty">{invoice ? 'No line items added yet.' : 'Create an invoice to see its details here.'}</div>}
+      {invoice && invoice.items.length > 4 && <span className="invoice-detail-more">+{invoice.items.length - 4} more items</span>}
+      <div className="invoice-detail-total"><span>Total</span><strong>{invoice ? formatMoney(total, invoice.currency) : '—'}</strong></div>
+    </div>
+    {invoice && <Link className="invoice-detail-open" to="/studio" search={{ invoice: invoice.id }}>Open invoice<ArrowUpRight size={14} /></Link>}
+  </section>;
+}
+
 export function Workspace() {
   const { data, ready, newInvoice, duplicateInvoice, deleteInvoice } = useStudio(); const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
@@ -19,16 +48,19 @@ export function Workspace() {
   const create = (method: import('@/lib/invoice/model').PaymentMethod) => { const i = newInvoice(undefined, method); setPaymentDialogOpen(false); void navigate({ to: '/studio', search: { invoice: i.id } }); };
   const duplicate = (id: string) => { const copy = duplicateInvoice(id); if (!copy) { toast.error('Invoice could not be duplicated. Check available storage.'); return; } toast.success(`Draft ${copy.number} created`); void navigate({ to: '/studio', search: { invoice: copy.id } }); };
   const removeInvoice = () => { if (!deleteTarget) return false; const deleted = deleteInvoice(deleteTarget.id); if (!deleted) { toast.error('Invoice could not be deleted. Check available storage.'); return false; } toast.success('Invoice deleted'); setDeleteTarget(null); return true; };
-  const issued = data.invoices.filter(i => i.status === 'Sent');
-  const paid = issued.reduce((s,i) => s + calculate(i).paid * (i.currency === 'EUR' ? 1 : i.exchangeRate), 0);
-  const outstanding = issued.reduce((s,i) => s + calculate(i).balance * (i.currency === 'EUR' ? 1 : i.exchangeRate), 0);
-  const overdue = issued.filter(i => invoiceStatus(i) === 'Overdue').reduce((s,i) => s + calculate(i).balance * (i.currency === 'EUR' ? 1 : i.exchangeRate),0);
+  const paidInvoices = data.invoices.filter(invoice => invoiceStatus(invoice) === 'Paid').length;
+  const unpaidInvoices = data.invoices.filter(invoice => !['Draft', 'Cancelled', 'Paid'].includes(invoiceStatus(invoice))).length;
+  const detailInvoice = [...data.invoices].sort((left, right) => {
+    const leftUpdated = Date.parse(left.updatedAt || left.createdAt) || 0;
+    const rightUpdated = Date.parse(right.updatedAt || right.createdAt) || 0;
+    return rightUpdated - leftUpdated;
+  })[0] ?? null;
   const annual = turnover(data.invoices, new Date().getFullYear(), data.business.vatRegistrationThreshold); const preview = previewInvoice(data);
   preview.items = [{ id: 'preview', description: 'Website design & development', detail: 'Design, build, and the details in between.', quantity: 1, price: 0 }];
   return <main className="workspace page-content"><div className="page-title-row"><div><p className="eyebrow">{ready ? new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'YOUR PERSONAL STUDIO'}</p><h1>Your workspace<span className="heading-period">.</span></h1><p className="page-subtitle">Good work. Beautifully invoiced.</p></div><CreateInvoiceButton onClick={() => setPaymentDialogOpen(true)} /></div>
-    <section className="workspace-metrics" aria-label="Invoice overview">{[{ label: 'Total received', amount: paid, icon: CircleArrowDown, detail: `${issued.filter(i => invoiceStatus(i) === 'Paid').length} paid invoices` }, { label: 'Outstanding', amount: outstanding, icon: CircleArrowUp, detail: `${issued.filter(i => calculate(i).balance > 0).length} awaiting payment` }, { label: 'Overdue', amount: overdue, icon: Clock3, detail: `${issued.filter(i => invoiceStatus(i) === 'Overdue').length} past their due date` }].map(m => <div className="metric" key={m.label}><div className="metric-label">{m.label}<m.icon size={17} /></div><strong>{formatMoney(m.amount)}</strong><span>{m.detail}</span></div>)}</section>
+    <section className="workspace-metrics" aria-label="Invoice overview">{[{ label: 'Total invoices', value: data.invoices.length, icon: FileText, detail: 'All invoices in your workspace' }, { label: 'Paid invoices', value: paidInvoices, icon: Check, detail: 'Marked as paid' }, { label: 'Unpaid invoices', value: unpaidInvoices, icon: Clock3, detail: 'Awaiting or partially paid' }].map(metric => <div className="metric" key={metric.label}><div className="metric-label">{metric.label}<metric.icon size={17} /></div><strong>{metric.value}</strong><span>{metric.detail}</span></div>)}</section>
     <div className="workspace-columns"><div className="workspace-left"><section className="recent-section"><div className="section-heading"><h2>Recent invoices<span className="count-label">{data.invoices.length}</span></h2><Button asChild variant="link"><Link to="/invoices">View all<ArrowUpRight /></Link></Button></div><div className="invoice-table-header"><span>INVOICE / CLIENT</span><span>STATUS</span><span>AMOUNT</span></div>{data.invoices.length ? <div className="recent-list">{data.invoices.slice(0,5).map(i => <div className="recent-invoice" key={i.id}><div className="recent-invoice-link"><Link to="/studio" search={{ invoice: i.id }} className="recent-invoice-open"><span className="file-avatar"><FileText size={18} /></span><div className="recent-invoice-info"><strong>{i.client?.company || i.client?.name || i.name}</strong><span>{i.number} · {displayDate(i.issueDate)}</span></div></Link><InvoiceStatusSelect invoice={i} /><Link to="/studio" search={{ invoice: i.id }} className="recent-invoice-amount"><strong className="tabular">{formatMoney(calculate(i).total, i.currency)}</strong></Link></div><RecordActionsMenu label={`invoice ${i.number}`} actions={[{ label: 'Edit', icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: '/invoices/$invoiceId/edit', params: { invoiceId: i.id } }); } }, { label: 'Duplicate', icon: <Copy size={15} />, onSelect: () => duplicate(i.id) }, { label: 'Delete', icon: <Trash2 size={15} />, destructive: true, onSelect: () => setDeleteTarget(i) }]} /></div>)}</div> : <div className="invoice-empty"><div className="empty-paper-icon"><FileText size={26} /><span>01</span></div><h3>A fresh start.</h3><p>Your first invoice belongs here.</p><CreateInvoiceButton onClick={() => setPaymentDialogOpen(true)} /></div>}</section>
-    <section className="quick-section"><div className="section-heading"><h2>Make it yours</h2><span className="eyebrow">THE ESSENTIALS</span></div><Link to="/settings" className="quick-row"><span className="quick-number">01</span><div><h3>Your business details</h3><p>Name, identity & payment information</p></div>{data.business.name ? <Check size={18} /> : <ArrowUpRight size={20} />}</Link><Link to="/clients" className="quick-row"><span className="quick-number">02</span><div><h3>Your people</h3><p>{data.clients.length ? `${data.clients.length} saved clients` : 'Clients, ready for the next project'}</p></div><ArrowUpRight size={20} /></Link><Link to="/templates" className="quick-row"><span className="quick-number">03</span><div><h3>Your signature style</h3><p>A considered starting point for every invoice</p></div><ArrowUpRight size={20} /></Link></section></div>
+    <InvoiceDetailCard invoice={detailInvoice} business={data.business} /></div>
     <aside className="workspace-right"><div className="section-heading"><h2>Made for your work</h2><span className="small-tag">A4</span></div><Link to="/templates" className="template-feature"><div className="template-preview"><div className="template-preview-inner"><InvoiceDocument invoice={preview} /></div><span className="preview-corner"><ArrowUpRight size={18} /></span></div><div className="template-feature-meta"><div><h3>The Editorial</h3><p>Less noise. More intention.</p></div><span className="small-tag">DEFAULT</span></div></Link><div className="turnover-block"><div className="turnover-title"><span>VAT registration threshold</span><ArrowUpRight size={16} /></div><div className="turnover-amount">{formatMoney(annual.amount)}<span> / {formatMoney(data.business.vatRegistrationThreshold)}</span></div><progress value={Math.min(annual.percent,100)} max={100} /><div className="turnover-caption"><span>{annual.percent.toFixed(1)}% reached</span><span>{formatMoney(annual.remaining)} remaining</span></div><p>{annual.exceeded ? 'Threshold exceeded. Review VAT registration and its effective date.' : annual.approaching ? 'Approaching the threshold. Review your VAT registration obligations.' : `${new Date().getFullYear()} qualifying turnover · Informational only`}</p></div></aside></div>
     <footer className="workspace-footer"><span><span className="footer-mark">p.</span> A little structure for your independent work.</span><span>KOSOVO / PERSONAL INVOICE STUDIO</span></footer>
     <PaymentMethodDialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} onSelect={create} bankName={data.business.bankName} iban={data.business.iban} payoneerEmail={data.business.payoneerEmail} />
