@@ -56,6 +56,28 @@ describe("ClientEditPage", () => {
     expect(saved.clients[0]).toMatchObject({ name: "Rina Example", address: "1 Main Street", country: "Kosovo" });
   });
 
+  it("prefills a new client from a file and keeps the existing review and save flow", async () => {
+    const data = initialData();
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+    render(<StudioProvider><ClientEditPage /></StudioProvider>);
+    await screen.findByRole("heading", { name: /New client/ });
+
+    const file = new File(["Name,Company,Email,Address\nRina Example,Acme,rina@example.test,1 Main Street"], "client.csv", { type: "text/csv" });
+    fireEvent.change(screen.getByLabelText("Import client details from file"), { target: { files: [file] } });
+    expect(await screen.findByDisplayValue("Rina Example")).toBeInTheDocument();
+    expect(screen.getByLabelText("Company name")).toHaveValue("Acme");
+    expect(screen.getByLabelText("Email")).toHaveValue("rina@example.test");
+    expect(screen.getByLabelText("Billing address")).toHaveValue("1 Main Street");
+    expect(screen.getByLabelText("Phone")).toHaveValue("");
+    expect(screen.getByRole("status")).toHaveTextContent(/4 fields filled/i);
+
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "+1 555 0100" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create client" }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/clients" }));
+    const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "null") as typeof data;
+    expect(saved.clients[0]).toMatchObject({ name: "Rina Example", company: "Acme", email: "rina@example.test", address: "1 Main Street", phone: "+1 555 0100" });
+  });
+
   it("uploads one client logo and stores it only when the client is saved", async () => {
     const data = initialData();
     window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));

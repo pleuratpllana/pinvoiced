@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Save } from "lucide-react";
+import { ArrowLeft, FileUp, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
 import { emptyClient, uid, type Client, type Currency } from "@/lib/invoice/model";
 import { toast } from "sonner";
 import { prepareLogoImage } from "@/lib/invoice/logo-image";
+import { importClientFile } from "@/lib/invoice/client-import";
 
 export function ClientEditPage({ clientId }: { clientId?: string }) {
   const { data, ready, saveClient, storageError } = useStudio();
@@ -14,6 +15,8 @@ export function ClientEditPage({ clientId }: { clientId?: string }) {
   const client = data.clients.find(item => item.id === clientId);
   const [draft, setDraft] = useState<Client | null>(() => client ? { ...client } : clientId ? null : { ...emptyClient, id: uid() });
   const [processingLogo, setProcessingLogo] = useState(false);
+  const [importingFile, setImportingFile] = useState(false);
+  const [importMessage, setImportMessage] = useState<{ text: string; error?: boolean } | null>(null);
   useEffect(() => {
     if (clientId) setDraft(client ? { ...client } : null);
   }, [clientId, client]);
@@ -33,6 +36,20 @@ export function ClientEditPage({ clientId }: { clientId?: string }) {
       setProcessingLogo(false);
     }
   };
+  const importFile = async (file?: File) => {
+    if (!file || importingFile) return;
+    setImportingFile(true);
+    setImportMessage(null);
+    try {
+      const result = await importClientFile(file);
+      setDraft(current => current ? { ...current, ...result.values, id: current.id } : current);
+      setImportMessage({ text: `${result.fieldsFound} ${result.fieldsFound === 1 ? "field" : "fields"} filled. Review the details below${result.multipleRecords ? "; only the first record was imported" : ""}.` });
+    } catch (error) {
+      setImportMessage({ text: error instanceof Error ? error.message : "This file could not be read. Enter the details manually.", error: true });
+    } finally {
+      setImportingFile(false);
+    }
+  };
   const save = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (processingLogo) { toast.error("Wait for logo processing to finish before saving."); return; }
@@ -47,6 +64,7 @@ export function ClientEditPage({ clientId }: { clientId?: string }) {
     <header className="page-title-row"><div><div className="eyebrow">YOUR STUDIO / PEOPLE / {isNew ? "NEW" : "EDIT"}</div><h1>{isNew ? "New client" : "Edit client"}<span className="heading-period">.</span></h1><p className="page-subtitle">{isNew ? "Save billing details to use them again." : "Changes update the saved client profile. Existing invoices keep their own recipient details."}</p></div><Button asChild variant="outline"><Link to="/clients"><ArrowLeft />Back to clients</Link></Button></header>
     <form className="settings-form client-edit-form" onSubmit={save}>
       <div className="client-edit-core-grid"><section className="settings-section ds-card"><h2>Contact details</h2><p>Name and ways to reach this client.</p>
+        {isNew && <div className="client-import-panel"><div className="client-import-copy"><span className="client-import-icon"><FileUp size={16} /></span><div><strong>Prefill from a file</strong><span>Upload client details to fill in what we can. You can review and edit everything before saving.</span></div></div><label className="client-import-button">{importingFile ? "Reading file…" : "Choose file"}<input aria-label="Import client details from file" type="file" accept=".json,.xlsx,.csv,.tsv,.pdf,.docx,application/json,text/csv,application/pdf" disabled={importingFile} onChange={event => { void importFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label><p className="client-import-hint">JSON, Excel (.xlsx), CSV, PDF, or Word (.docx) · up to 10 MB. Files are processed in your browser.</p>{importMessage && <p role={importMessage.error ? "alert" : "status"} className={importMessage.error ? "client-import-feedback is-error" : "client-import-feedback"}>{importMessage.text}</p>}</div>}
         <div className="form-grid"><Field label="Full name"><input required autoFocus value={draft.name} onChange={event => set("name", event.target.value)} /></Field><Field label="Company name"><input value={draft.company} onChange={event => set("company", event.target.value)} /></Field></div>
         <div className="form-grid"><Field label="Website"><input type="url" value={draft.website} onChange={event => set("website", event.target.value)} placeholder="https://example.com" /></Field><Field label="Email"><input type="email" value={draft.email} onChange={event => set("email", event.target.value)} /></Field></div>
         <Field label="Phone"><input type="tel" value={draft.phone} onChange={event => set("phone", event.target.value)} /></Field>
@@ -67,7 +85,7 @@ export function ClientEditPage({ clientId }: { clientId?: string }) {
       </section>
       <section className="settings-section ds-card"><h2>Invoice defaults</h2><div className="form-grid"><ChoiceField label="Default currency" value={draft.currency} onChange={value => set("currency", value as Currency)} options={["EUR", "USD", "GBP", "CHF"].map(value => ({ value, label: value }))} /><NumberField label="Payment terms (days)" value={draft.paymentTerms} onChange={value => set("paymentTerms", value)} step={1} max={365} /></div><Field label="Notes"><textarea rows={3} value={draft.notes} onChange={event => set("notes", event.target.value)} /></Field></section>
       {storageError && <p role="alert" className="notice">{storageError}</p>}
-      <div className="settings-save-row"><Button type="submit" disabled={processingLogo}><Save />{isNew ? "Create client" : "Save client"}</Button><span>{isNew ? "Client details will be available for future invoices." : "Changes apply to future invoices; existing invoice snapshots remain unchanged."}</span></div>
+      <div className="settings-save-row"><Button type="submit" disabled={processingLogo || importingFile}><Save />{isNew ? "Create client" : "Save client"}</Button><span>{isNew ? "Client details will be available for future invoices." : "Changes apply to future invoices; existing invoice snapshots remain unchanged."}</span></div>
     </form>
   </main>;
 }
