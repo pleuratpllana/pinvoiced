@@ -41,7 +41,9 @@ function SeedInvoice() {
 
 async function chooseSelectOption(label: string, optionLabel: string) {
   fireEvent.keyDown(screen.getByRole("combobox", { name: label }), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("option", { name: optionLabel }));
+  const option = await screen.findByRole("option", { name: optionLabel });
+  expect(option.closest("[role='listbox']")).toHaveClass("z-[70]");
+  fireEvent.click(option);
 }
 
 describe("invoice management links", () => {
