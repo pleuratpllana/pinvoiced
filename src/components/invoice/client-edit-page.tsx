@@ -63,26 +63,28 @@ export function ClientEditPage({ clientId }: { clientId?: string }) {
   return <main className="page-content client-edit-page">
     <header className="page-title-row"><div><div className="eyebrow">YOUR STUDIO / PEOPLE / {isNew ? "NEW" : "EDIT"}</div><h1>{isNew ? "New client" : "Edit client"}<span className="heading-period">.</span></h1><p className="page-subtitle">{isNew ? "Save billing details to use them again." : "Changes update the saved client profile. Existing invoices keep their own recipient details."}</p></div><Button asChild variant="outline"><Link to="/clients">Back to clients</Link></Button></header>
     <form className="settings-form client-edit-form" onSubmit={save}>
-      <div className="client-edit-core-grid"><section className="settings-section ds-card"><h2>Contact details</h2><p>Name and ways to reach this client.</p>
-        {isNew && <div className="client-import-panel"><div className="client-import-copy"><span className="client-import-icon"><FileUp size={16} /></span><div><strong>Prefill from a file</strong><span>Upload client details to fill in what we can. You can review and edit everything before saving.</span></div></div><label className="client-import-button">{importingFile ? "Reading file…" : "Choose file"}<input aria-label="Import client details from file" type="file" accept=".json,.xlsx,.csv,.tsv,.pdf,.docx,application/json,text/csv,application/pdf" disabled={importingFile} onChange={event => { void importFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label><p className="client-import-hint">JSON, Excel (.xlsx), CSV, PDF, or Word (.docx) · up to 10 MB. Files are processed in your browser.</p>{importMessage && <p role={importMessage.error ? "alert" : "status"} className={importMessage.error ? "client-import-feedback is-error" : "client-import-feedback"}>{importMessage.text}</p>}</div>}
-        <div className="form-grid"><Field label="Full name"><input required autoFocus value={draft.name} onChange={event => set("name", event.target.value)} /></Field><Field label="Company name"><input value={draft.company} onChange={event => set("company", event.target.value)} /></Field></div>
-        <div className="form-grid"><Field label="Website"><input type="url" value={draft.website} onChange={event => set("website", event.target.value)} placeholder="https://example.com" /></Field><Field label="Email"><input type="email" value={draft.email} onChange={event => set("email", event.target.value)} /></Field></div>
-        <Field label="Phone"><input type="tel" value={draft.phone} onChange={event => set("phone", event.target.value)} /></Field>
-      </section>
-      <section className="settings-section ds-card"><h2>Billing information</h2><p>Address and tax identification details.</p>
-        <Field label="Billing address"><textarea required rows={3} value={draft.address} onChange={event => set("address", event.target.value)} /></Field>
-        <div className="form-grid"><Field label="Country"><input required value={draft.country} onChange={event => set("country", event.target.value)} /></Field><ChoiceField label="Client type" value={draft.type} onChange={value => set("type", value as Client["type"])} options={[{ value: "Business", label: "Business" }, { value: "Individual", label: "Individual" }]} /></div>
-        <Field label="Tax identification number"><input value={draft.taxId} onChange={event => set("taxId", event.target.value)} /></Field>
-      </section></div>
-      <section className="settings-section client-logo-section ds-card"><h2>Client logo</h2><p>Use this logo to identify the client on invoices.</p>
-        <Field label="Company logo"><div className="business-logo-upload">
-          {draft.logo && <img src={draft.logo} alt="Client logo preview" />}
-          <input aria-label="Upload client logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={processingLogo} onChange={event => { void uploadLogo(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
-          {draft.logo && <Button type="button" variant="ghost" onClick={() => set("logo", "")}>Remove saved logo</Button>}
-        </div></Field>
-        {processingLogo && <span role="status" className="field-hint">Preparing logo…</span>}
-        <p className="field-hint">PNG, JPG, WebP, or GIF · up to 2 MB. The logo is fitted automatically and keeps its proportions.</p>
-      </section>
+      {isNew && <div className="client-import-panel"><div className="client-import-copy"><span className="client-import-icon"><FileUp size={16} /></span><div><strong>Prefill from a file</strong><span>Upload client details to fill in what we can. You can review and edit everything before saving.</span></div></div><label className="client-import-button">{importingFile ? "Reading file…" : "Choose file"}<input aria-label="Import client details from file" type="file" accept=".json,.xlsx,.csv,.tsv,.pdf,.docx,application/json,text/csv,application/pdf" disabled={importingFile} onChange={event => { void importFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label><p className="client-import-hint">JSON, Excel (.xlsx), CSV, PDF, or Word (.docx) · up to 10 MB. Files are processed in your browser.</p>{importMessage && <p role={importMessage.error ? "alert" : "status"} className={importMessage.error ? "client-import-feedback is-error" : "client-import-feedback"}>{importMessage.text}</p>}</div>}
+      <div className="client-edit-core-grid">
+        <section className="settings-section ds-card"><h2>Contact details</h2><p>Name and ways to reach this client.</p>
+          <div className="form-grid"><Field label="Full name"><input required autoFocus value={draft.name} onChange={event => set("name", event.target.value)} /></Field><Field label="Company name"><input value={draft.company} onChange={event => set("company", event.target.value)} /></Field></div>
+          <div className="form-grid"><Field label="Website"><input type="url" value={draft.website} onChange={event => set("website", event.target.value)} placeholder="https://example.com" /></Field><Field label="Email"><input type="email" value={draft.email} onChange={event => set("email", event.target.value)} /></Field></div>
+          <Field label="Phone"><input type="tel" value={draft.phone} onChange={event => set("phone", event.target.value)} /></Field>
+        </section>
+        <section className="settings-section client-logo-section ds-card"><h2>Client logo</h2><p>Use this logo to identify the client on invoices.</p>
+          <Field label="Company logo"><div className="business-logo-upload">
+            {draft.logo && <img src={draft.logo} alt="Client logo preview" />}
+            <input aria-label="Upload client logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={processingLogo} onChange={event => { void uploadLogo(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
+            {draft.logo && <Button type="button" variant="ghost" onClick={() => set("logo", "")}>Remove saved logo</Button>}
+          </div></Field>
+          {processingLogo && <span role="status" className="field-hint">Preparing logo…</span>}
+          <p className="field-hint">PNG, JPG, WebP, or GIF · up to 2 MB. The logo is fitted automatically and keeps its proportions.</p>
+        </section>
+        <section className="settings-section ds-card"><h2>Billing information</h2><p>Address and tax identification details.</p>
+          <Field label="Billing address"><textarea required rows={3} value={draft.address} onChange={event => set("address", event.target.value)} /></Field>
+          <div className="form-grid"><Field label="Country"><input required value={draft.country} onChange={event => set("country", event.target.value)} /></Field><ChoiceField label="Client type" value={draft.type} onChange={value => set("type", value as Client["type"])} options={[{ value: "Business", label: "Business" }, { value: "Individual", label: "Individual" }]} /></div>
+          <Field label="Tax identification number"><input value={draft.taxId} onChange={event => set("taxId", event.target.value)} /></Field>
+        </section>
+      </div>
       <section className="settings-section ds-card"><h2>Invoice defaults</h2><div className="form-grid"><ChoiceField label="Default currency" value={draft.currency} onChange={value => set("currency", value as Currency)} options={["EUR", "USD", "GBP", "CHF"].map(value => ({ value, label: value }))} /><NumberField label="Payment terms (days)" value={draft.paymentTerms} onChange={value => set("paymentTerms", value)} step={1} max={365} /></div><Field label="Notes"><textarea rows={3} value={draft.notes} onChange={event => set("notes", event.target.value)} /></Field></section>
       {storageError && <p role="alert" className="notice">{storageError}</p>}
       <div className="settings-save-row"><Button type="submit" disabled={processingLogo || importingFile}><Save />{isNew ? "Create client" : "Save client"}</Button><span>{isNew ? "Client details will be available for future invoices." : "Changes apply to future invoices; existing invoice snapshots remain unchanged."}</span></div>
