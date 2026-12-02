@@ -1,10 +1,10 @@
 import { createElement, useEffect, useRef, type ReactNode } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientsPage, InvoicesPage, SettingsPage } from "@/components/invoice/pages";
 import { InvoiceStudio } from "@/components/invoice/studio";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
-import { createInvoice, emptyClient, initialData } from "@/lib/invoice/model";
+import { createInvoice, emptyClient, initialData, today } from "@/lib/invoice/model";
 import { InvoiceDocument } from "@/components/invoice/document";
 import { GlobalRecordSearch } from "@/components/invoice/global-record-search";
 import { Workspace } from "@/components/invoice/workspace";
@@ -51,6 +51,41 @@ describe("invoice management links", () => {
     window.localStorage.clear();
     navigateMock.mockClear();
     Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it("summarizes invoice value, collections, and remaining balances from current invoice data", async () => {
+    const data = initialData();
+    const makeInvoice = (id: string, status: "Draft" | "Sent", price: number, statusOverride?: "Paid" | "Partially Paid", paid = 0) => {
+      const invoice = createInvoice(data);
+      Object.assign(invoice, {
+        id,
+        status,
+        statusOverride,
+        issueDate: today(),
+        items: [{ ...invoice.items[0]!, price, quantity: 1 }],
+        payments: paid ? [{ id: `${id}-payment`, amount: paid, date: today(), method: "Bank transfer", notes: "" }] : [],
+      });
+      return invoice;
+    };
+    data.invoices = [
+      makeInvoice("summary-draft", "Draft", 50),
+      makeInvoice("summary-paid", "Sent", 200, "Paid", 200),
+      makeInvoice("summary-partial", "Sent", 100, "Partially Paid", 40),
+      makeInvoice("summary-unpaid", "Sent", 75),
+    ];
+    window.localStorage.setItem("personal-invoice-studio.v1", JSON.stringify(data));
+
+    render(<StudioProvider><Workspace /></StudioProvider>);
+
+    const totalCard = await screen.findByRole("article", { name: "Total invoices: 4" });
+    const paidCard = screen.getByRole("article", { name: "Paid invoices: 1" });
+    const unpaidCard = screen.getByRole("article", { name: "Unpaid invoices: 2" });
+    expect(within(totalCard).getByText("€425.00")).toBeInTheDocument();
+    expect(within(totalCard).getByText("4 invoices this month")).toBeInTheDocument();
+    expect(within(paidCard).getByText("€240.00")).toBeInTheDocument();
+    expect(within(paidCard).getByText("From 1 invoice this month")).toBeInTheDocument();
+    expect(within(unpaidCard).getByText("€135.00")).toBeInTheDocument();
+    expect(within(unpaidCard).getByText("From 2 invoices this month")).toBeInTheDocument();
   });
 
   it("opens each invoice directly in its editor from the invoice number or name", async () => {

@@ -893,6 +893,19 @@ body { background:var(--canvas); }
 .invoice-detail-heading h2 { font-size:var(--type-meta); }
 .invoice-detail-label,.invoice-detail-meta span,.invoice-detail-items-head { font-size:var(--type-caption); }
 .invoice-detail-identity strong,.invoice-detail-identity div span,.invoice-detail-meta strong,.invoice-detail-item,.invoice-detail-item > div strong,.invoice-detail-item > div span,.invoice-detail-item > strong,.invoice-detail-empty,.invoice-detail-more,.invoice-detail-open { font-size:var(--type-caption); }
+.workspace-metrics .metric { display:grid; grid-template-rows:auto minmax(36px,1fr) auto; gap:17px; }
+.metric-heading,.metric-footer { display:flex; min-width:0; align-items:center; justify-content:space-between; gap:10px; }
+.metric-heading .metric-label { min-width:0; align-items:center; justify-content:flex-start; gap:8px; margin:0; color:var(--muted-foreground); font-size:var(--type-meta); }
+.metric-heading .metric-label svg { flex:none; margin:0; color:var(--muted-foreground); }
+.metric-count { display:grid; min-width:26px; height:26px; flex:none; place-items:center; padding:0 7px; border:1px solid var(--border-subtle); border-radius:999px; background:var(--surface-inset); color:var(--foreground); font-size:var(--type-caption); font-weight:550; font-variant-numeric:tabular-nums; }
+.metric-amounts { display:grid; min-width:0; align-content:center; gap:4px; }
+.metric-amount { overflow:hidden; color:var(--foreground); font-size:clamp(23px,2.2vw,29px); font-weight:600; letter-spacing:-.04em; line-height:1.15; text-overflow:ellipsis; white-space:nowrap; }
+.metric-amounts-multiple .metric-amount { font-size:19px; letter-spacing:-.025em; }
+.metric-footer > span:first-child { min-width:0; color:var(--muted-foreground); font-size:var(--type-caption); line-height:var(--leading-copy); }
+.metric-status { display:inline-flex; flex:none; align-items:center; gap:4px; padding:4px 7px; border-radius:999px; font-size:10px; font-weight:550; white-space:nowrap; }
+.metric-status-neutral { background:var(--muted); color:var(--muted-foreground); }
+.metric-status-paid { background:var(--status-paid-bg); color:var(--status-paid); }
+.metric-status-unpaid { background:var(--status-overdue-bg); color:var(--status-overdue); }
 
 @media(max-width:680px) {
   .ds-card { border-radius:12px; }
@@ -900,6 +913,10 @@ body { background:var(--canvas); }
   .page-subtitle { font-size:12px; }
   .metric-label { font-size:11px; }
   .metric > span { font-size:10px; }
+  .workspace-metrics .metric { gap:13px; }
+  .metric-amount { font-size:26px; }
+  .metric-amounts-multiple .metric-amount { font-size:18px; }
+  .metric-footer > span:first-child { font-size:11px; }
   .workspace-footer { font-size:10px; }
   .workspace-footer > span:last-child { font-size:9px; }
 }
