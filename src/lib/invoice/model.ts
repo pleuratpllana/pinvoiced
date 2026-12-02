@@ -688,6 +688,40 @@ export function createInvoice(data: StudioData, base?: Invoice, paymentMethod: P
     updatedAt: new Date().toISOString(),
   };
 }
+
+export function createInvoiceFromIssued(data: StudioData, source: Invoice, paymentMethod: PaymentMethod): Invoice {
+  const draft = createInvoice(data, source, paymentMethod);
+  const sourceBusiness = source.business;
+  const business = structuredClone({
+    ...data.business,
+    ...sourceBusiness,
+    bankName: sourceBusiness.bankName || data.business.bankName,
+    iban: sourceBusiness.iban || data.business.iban,
+    swift: sourceBusiness.swift || data.business.swift,
+    payoneerEmail: sourceBusiness.payoneerEmail || data.business.payoneerEmail,
+    payoneerCustomerId: sourceBusiness.payoneerCustomerId || data.business.payoneerCustomerId,
+    payoneerInstructions: sourceBusiness.payoneerInstructions || data.business.payoneerInstructions,
+    notes: sourceBusiness.notes || data.business.notes,
+  });
+  const paymentInstructions = source.paymentMethod === paymentMethod
+    ? source.paymentInstructions
+    : paymentMethod === "payoneer"
+      ? business.payoneerInstructions
+      : business.notes;
+
+  return {
+    ...draft,
+    treatment: source.treatment,
+    pricesInclusive: source.pricesInclusive,
+    taxBasis: source.taxBasis,
+    taxReviewed: false,
+    qualifyingTurnover: source.qualifyingTurnover,
+    exchangeRate: source.exchangeRate,
+    paymentMethod,
+    paymentInstructions,
+    business,
+  };
+}
 export function updateDraft(existing: Invoice, next: Invoice): Invoice {
   if (existing.status !== "Draft")
     throw new Error("Issued invoices cannot be edited. Create a new version instead.");

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useStudio } from '@/lib/invoice/store';
 import { calculate, createInvoice, displayDate, formatMoney, invoiceStatus, previewInvoice, today, turnover, type Business, type Currency } from '@/lib/invoice/model';
 import { InvoiceDocument } from './document';
-import { PaymentMethodDialog } from './payment-method-dialog';
+import { NewInvoiceFlow } from './new-invoice-flow';
 import { ConfirmDeleteDialog } from './confirm-delete-dialog';
 import { RecordActionsMenu } from './record-actions-menu';
 import { InvoiceStatusSelect } from './invoice-status-select';
@@ -75,10 +75,10 @@ function InvoiceDetailCard({ invoice, business }: { invoice: Invoice | null; bus
 }
 
 export function Workspace() {
-  const { data, ready, newInvoice, duplicateInvoice, deleteInvoice } = useStudio(); const navigate = useNavigate();
+  const { data, ready, newInvoice, newInvoiceFromIssued, duplicateInvoice, deleteInvoice } = useStudio(); const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
-  const create = (method: import('@/lib/invoice/model').PaymentMethod) => { const i = newInvoice(undefined, method); setPaymentDialogOpen(false); void navigate({ to: '/studio', search: { invoice: i.id } }); };
+  const create = (method: import('@/lib/invoice/model').PaymentMethod, source?: import('@/lib/invoice/model').Invoice) => { const i = source ? newInvoiceFromIssued(source.id, method) : newInvoice(undefined, method); if (!i) { toast.error('A new invoice could not be created. Check available storage.'); return; } setPaymentDialogOpen(false); void navigate({ to: '/studio', search: { invoice: i.id } }); };
   const duplicate = (id: string) => { const copy = duplicateInvoice(id); if (!copy) { toast.error('Invoice could not be duplicated. Check available storage.'); return; } toast.success(`Draft ${copy.number} created`); void navigate({ to: '/studio', search: { invoice: copy.id } }); };
   const removeInvoice = () => { if (!deleteTarget) return false; const deleted = deleteInvoice(deleteTarget.id); if (!deleted) { toast.error('Invoice could not be deleted. Check available storage.'); return false; } toast.success('Invoice deleted'); setDeleteTarget(null); return true; };
   const invoiceSummaries = data.invoices.map(invoice => ({ invoice, totals: calculate(invoice), status: invoiceStatus(invoice) }));
@@ -108,7 +108,7 @@ export function Workspace() {
     <InvoiceDetailCard invoice={detailInvoice} business={data.business} /></div>
     <aside className="workspace-right ds-card"><div className="section-heading"><h2>Made for your work</h2><span className="small-tag">A4</span></div><Link to="/templates" className="template-feature"><div className="template-preview"><div className="template-preview-inner"><InvoiceDocument invoice={preview} /></div><span className="preview-corner"><ArrowUpRight size={18} /></span></div><div className="template-feature-meta"><div><h3>The Editorial</h3><p>Less noise. More intention.</p></div><span className="small-tag">DEFAULT</span></div></Link><div className="turnover-block"><div className="turnover-title"><span>VAT registration threshold</span><ArrowUpRight size={16} /></div><div className="turnover-amount">{formatMoney(annual.amount)}<span> / {formatMoney(data.business.vatRegistrationThreshold)}</span></div><progress value={Math.min(annual.percent,100)} max={100} /><div className="turnover-caption"><span>{annual.percent.toFixed(1)}% reached</span><span>{formatMoney(annual.remaining)} remaining</span></div><p>{annual.exceeded ? 'Threshold exceeded. Review VAT registration and its effective date.' : annual.approaching ? 'Approaching the threshold. Review your VAT registration obligations.' : `${new Date().getFullYear()} qualifying turnover · Informational only`}</p></div></aside></div>
     <footer className="workspace-footer"><span><span className="footer-mark">p.</span> A little structure for your independent work.</span><span>KOSOVO / PERSONAL INVOICE STUDIO</span></footer>
-    <PaymentMethodDialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} onSelect={create} bankName={data.business.bankName} iban={data.business.iban} payoneerEmail={data.business.payoneerEmail} />
+    <NewInvoiceFlow open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} data={data} onCreate={create} />
     <ConfirmDeleteDialog open={deleteTarget !== null} onOpenChange={open => { if (!open) setDeleteTarget(null); }} title="Delete this invoice?" description="This permanently removes the invoice record from your workspace." itemName={deleteTarget ? `${deleteTarget.number} · ${deleteTarget.name}` : undefined} deleteLabel="Delete invoice" onConfirm={removeInvoice} />
   </main>;
 }

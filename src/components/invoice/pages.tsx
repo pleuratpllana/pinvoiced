@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Check, Copy, Download, FileText, Penci
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { InvoiceDocument } from "./document";
-import { PaymentMethodDialog } from "./payment-method-dialog";
+import { NewInvoiceFlow } from "./new-invoice-flow";
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
 import { RecordActionsMenu } from "./record-actions-menu";
 import { deleteRecordAction } from "./delete-record-action";
@@ -26,6 +26,7 @@ import {
   type Client,
   type Business,
   type Invoice,
+  type PaymentMethod,
   type Template,
 } from "@/lib/invoice/model";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -51,7 +52,7 @@ type InvoiceSortField = "name" | "client" | "issueDate" | "status" | "amount";
 type InvoiceSortState = { field: InvoiceSortField; direction: "asc" | "desc" };
 
 export function InvoicesPage() {
-  const { data, newInvoice, duplicateInvoice, deleteInvoices, user } = useStudio();
+  const { data, newInvoice, newInvoiceFromIssued, duplicateInvoice, deleteInvoices, user } = useStudio();
   const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const selection = useTableSelection();
@@ -125,8 +126,9 @@ export function InvoicesPage() {
     return current;
   });
   const activeInvoiceFilterCount = filters.statuses.length + Number(Boolean(filters.clientId)) + Number(Boolean(filters.dateFrom || filters.dateTo)) + Number(Boolean(filters.amountMin || filters.amountMax));
-  const create = (method: import("@/lib/invoice/model").PaymentMethod) => {
-    const invoice = newInvoice(undefined, method);
+  const create = (method: PaymentMethod, source?: Invoice) => {
+    const invoice = source ? newInvoiceFromIssued(source.id, method) : newInvoice(undefined, method);
+    if (!invoice) { toast.error("A new invoice could not be created. Check available storage."); return; }
     setPaymentDialogOpen(false);
     void navigate({ to: "/studio", search: { invoice: invoice.id } });
   };
@@ -243,7 +245,7 @@ export function InvoicesPage() {
       ) : (
         <Empty title="No invoices yet." />
       )}
-      <PaymentMethodDialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} onSelect={create} bankName={data.business.bankName} iban={data.business.iban} payoneerEmail={data.business.payoneerEmail} />
+      <NewInvoiceFlow open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} data={data} onCreate={create} />
       {deletion.dialog}
     </main>
   );

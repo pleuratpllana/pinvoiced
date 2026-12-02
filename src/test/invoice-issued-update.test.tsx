@@ -66,7 +66,7 @@ describe("existing issued invoice updates", () => {
 
     let copy!: ReturnType<typeof store.duplicateInvoice>;
     act(() => { copy = store.duplicateInvoice(draft.id); });
-    expect(copy).toMatchObject({ status: "Draft", items: amended.items, payments: [] });
+    expect(copy).toMatchObject({ status: "Draft", items: amended.items, payments: [], paymentMethod: amended.paymentMethod, paymentInstructions: amended.paymentInstructions });
     expect(copy?.id).not.toBe(draft.id);
     expect(copy?.number).not.toBe(draft.number);
   });

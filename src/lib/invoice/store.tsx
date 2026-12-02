@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, normalizeIssuerLogoPosition, type Client, type Business, type PaymentMethod, type Status, applyInvoiceStatus, today, dueDate } from './model';
+import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, createInvoiceFromIssued, normalizeIssuerLogoPosition, type Client, type Business, type PaymentMethod, type Status, applyInvoiceStatus, today, dueDate } from './model';
 
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -93,7 +93,7 @@ interface Store {
   flushCloud: () => Promise<boolean>;
   saveDraft: (invoice: Invoice, baseline?: Invoice | null) => Promise<boolean>;
   issueInvoice: (invoice: Invoice, baseline?: Invoice | null) => Promise<boolean>;
-  newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice; duplicateInvoice: (id: string) => Invoice | null; saveInvoice: (invoice: Invoice) => boolean;
+  newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice; newInvoiceFromIssued: (id: string, paymentMethod: PaymentMethod) => Invoice | null; duplicateInvoice: (id: string) => Invoice | null; saveInvoice: (invoice: Invoice) => boolean;
   deleteInvoice: (id: string) => boolean; deleteInvoices: (ids: string[]) => boolean;
   updateIssued: (invoice: Invoice) => boolean;
   updateInvoiceStatus: (id: string, status: Status) => Promise<boolean>;
@@ -417,6 +417,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const invoice = createInvoice(data, base, paymentMethod);
       persist({ ...data, business: { ...data.business, nextNumber: data.business.nextNumber + 1 }, invoices: [invoice, ...data.invoices] });
       return invoice;
+    },
+    newInvoiceFromIssued(id, paymentMethod) {
+      const current = latestData.current;
+      const source = current.invoices.find(invoice => invoice.id === id);
+      if (!source || source.status === 'Draft' || source.status === 'Cancelled') return null;
+      const invoice = createInvoiceFromIssued(current, source, paymentMethod);
+      return persist({ ...current, business: { ...current.business, nextNumber: current.business.nextNumber + 1 }, invoices: [invoice, ...current.invoices] }) ? invoice : null;
     },
     duplicateInvoice(id) {
       const original = data.invoices.find(invoice => invoice.id === id);

@@ -5,7 +5,7 @@ import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { ClientDialog } from "./client-dialog";
-import { PaymentMethodDialog } from "./payment-method-dialog";
+import { NewInvoiceFlow } from "./new-invoice-flow";
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog";
 import { CreateInvoiceButton } from "./create-invoice-button";
 import { RecordActionsMenu } from "./record-actions-menu";
@@ -54,6 +54,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     storageError,
     cloudStatus,
     newInvoice,
+    newInvoiceFromIssued,
     duplicateInvoice,
     deleteInvoices,
     saveInvoice,
@@ -147,6 +148,12 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     toast.success(`Draft ${copy.number} created`);
     void navigate({ to: "/studio", search: { invoice: copy.id } });
   };
+  const createNewInvoice = (method: PaymentMethod, source?: Invoice) => {
+    const invoice = source ? newInvoiceFromIssued(source.id, method) : newInvoice(undefined, method);
+    if (!invoice) { toast.error("A new invoice could not be created. Check available storage."); return; }
+    setPaymentDialogOpen(false);
+    void navigate({ to: "/studio", search: { invoice: invoice.id } });
+  };
   const removeInvoice = () => {
     if (!deleteTarget) return false;
     const ids = deleteTarget.invoices.map(invoice => invoice.id);
@@ -175,11 +182,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
             <CreateInvoiceButton onClick={() => setPaymentDialogOpen(true)} />
           </div>
         </header>
-        <PaymentMethodDialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} onSelect={(method: PaymentMethod) => {
-            const i = newInvoice(undefined, method);
-            setPaymentDialogOpen(false);
-            void navigate({ to: "/studio", search: { invoice: i.id } });
-          }} bankName={data.business.bankName} iban={data.business.iban} payoneerEmail={data.business.payoneerEmail} />
+        <NewInvoiceFlow open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} data={data} onCreate={createNewInvoice} />
         {data.invoices.length > 0 && (
           <div className="recent-list">
             {data.invoices.slice(0, 10).map((i) => (
