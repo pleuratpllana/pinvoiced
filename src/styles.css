@@ -337,11 +337,14 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .nav-profile-copy strong { overflow:hidden; color:var(--foreground); font-size:11px; font-weight:550; text-overflow:ellipsis; white-space:nowrap; }
 .nav-profile-copy small { overflow:hidden; color:var(--muted-foreground); font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
 .owner-avatar { flex:0 0 30px; }
+.nav-profile-chevrons { display:flex; flex:0 0 14px; flex-direction:column; align-items:center; justify-content:center; gap:0; color:var(--muted-foreground); transition:color .18s ease,transform .2s cubic-bezier(.2,.7,.3,1); }
+.nav-profile-chevrons svg { width:12px; height:12px; stroke-width:2.25; }
+.nav-profile-trigger[data-state="open"] .nav-profile-chevrons { color:var(--foreground); }
 .nav-profile-menu { min-width:160px; padding:5px; }
 .nav-profile-menu-item { min-height:34px; font-size:11px; cursor:pointer; transition:background-color .15s ease,color .15s ease; }
 .nav-profile-menu-item:hover { background:var(--accent); color:var(--foreground); }
 .nav-collapse-button { width:34px; height:34px; color:var(--muted-foreground); }
-.nav-collapsed .nav-profile-trigger { justify-content:center; gap:3px; padding:3px; }
+.nav-collapsed .nav-profile-trigger { justify-content:space-between; gap:3px; padding:3px; }
 .profile-sections { display:grid; width:100%; max-width:none; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch; gap:18px; }
 .profile-section { display:flex; min-width:0; flex-direction:column; padding:24px; margin:0; }
 .profile-section > p { min-height:4.95em; }
@@ -352,14 +355,18 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
   .profile-sections { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .profile-section:last-child { grid-column:1 / -1; }
   .nav-profile-copy { display:none; }
-  .nav-profile-trigger { justify-content:center; gap:4px; padding:6px 4px; }
+  .nav-profile-trigger { justify-content:space-between; gap:4px; padding:6px 4px; }
   .nav-profile-trigger .owner-avatar { flex-basis:26px; width:26px; height:26px; }
+  .nav-profile-chevrons { flex-basis:12px; }
+  .nav-profile-chevrons svg { width:11px; height:11px; }
 }
 @media(max-width:680px) {
   .settings-tabs { gap:20px; }
   .settings-tabs button { min-height:42px; }
   .nav-profile-trigger { gap:2px; padding:3px 2px; }
   .nav-profile-trigger .owner-avatar { flex-basis:22px; width:22px; height:22px; font-size:10px; }
+  .nav-profile-chevrons { flex-basis:10px; }
+  .nav-profile-chevrons svg { width:9px; height:9px; }
   .profile-sections { width:100%; grid-template-columns:minmax(0,1fr); gap:14px; }
   .profile-section:last-child { grid-column:auto; }
   .profile-form { gap:15px; }

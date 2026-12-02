@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { LayoutGrid, PenTool, FileText, Users, PanelsTopLeft, Settings2, PanelLeft, ShieldCheck, LogOut, UserRound } from 'lucide-react';
+import { LayoutGrid, PenTool, FileText, Users, PanelsTopLeft, Settings2, PanelLeft, ShieldCheck, LogOut, UserRound, ChevronUp, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useStudio } from '@/lib/invoice/store';
@@ -21,7 +21,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <DropdownMenuTrigger asChild>
           <button type="button" className={`nav-profile-trigger ${pathname === '/profile' ? 'nav-profile-active' : ''}`} title={collapsed ? displayName : undefined} aria-label={`Account menu for ${displayName}`}>
             <span className="owner-avatar">{initials}</span>
-            <span className="nav-profile-copy"><strong>{displayName}</strong><small>Administrator</small></span>
+            <span className="nav-profile-copy"><strong>{displayName}</strong><small>Front End Developer</small></span>
+            <span className="nav-profile-chevrons" aria-hidden="true"><ChevronUp /><ChevronDown /></span>
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="nav-profile-menu" side={collapsed ? 'right' : 'top'} align={collapsed ? 'end' : 'start'} sideOffset={8}>
