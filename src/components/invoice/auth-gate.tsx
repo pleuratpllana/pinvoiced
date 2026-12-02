@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { lovable } from '@/integrations/lovable/index';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ function SignIn() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent) {
@@ -55,7 +57,21 @@ function SignIn() {
           <Label htmlFor="auth-email">Email</Label>
           <Input id="auth-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
           <Label htmlFor="auth-password">Password</Label>
-          <Input id="auth-password" type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={6} required value={password} onChange={e => setPassword(e.target.value)} />
+          <div className="auth-password-field">
+            <Input id="auth-password" className="auth-password-input" type={showPassword ? 'text' : 'password'} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={6} required value={password} onChange={e => setPassword(e.target.value)} />
+            <button
+              type="button"
+              className="auth-password-toggle"
+              data-visible={showPassword}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+              onPointerDown={event => event.preventDefault()}
+              onClick={() => setShowPassword(visible => !visible)}
+            >
+              <Eye className="auth-eye-on" size={16} aria-hidden="true" />
+              <EyeOff className="auth-eye-off" size={16} aria-hidden="true" />
+            </button>
+          </div>
           {message && <p role="status" className="auth-message">{message}</p>}
           <Button type="submit" disabled={busy}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Button>
         </form>
