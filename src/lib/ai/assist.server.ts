@@ -6,35 +6,39 @@ const MAX_REQUEST_BYTES = 24 * 1024;
 
 type ClientCandidate = { id: string; name: string; company: string; currency: string };
 
-const invoiceSchema = {
-  type: "object",
-  additionalProperties: false,
-  required: ["clientId", "clientMatch", "currency", "issueDate", "dueDate", "paymentTermsDays", "requestedTotal", "items", "missingDetails"],
-  properties: {
-    clientId: { type: ["string", "null"] },
-    clientMatch: { type: "string", enum: ["matched", "ambiguous", "not_found"] },
-    currency: { type: ["string", "null"], enum: ["EUR", "USD", "GBP", "CHF", null] },
-    issueDate: { type: ["string", "null"] },
-    dueDate: { type: ["string", "null"] },
-    paymentTermsDays: { type: ["integer", "null"] },
-    requestedTotal: { type: ["number", "null"] },
-    items: {
-      type: "array",
+function invoiceSchema(clients: ClientCandidate[]) {
+  return {
+    type: "object",
+    additionalProperties: false,
+    required: ["clientId", "clientMatch", "currency", "issueDate", "dueDate", "paymentTermsDays", "requestedTotal", "items", "missingDetails"],
+    properties: {
+      clientId: { type: ["string", "null"], enum: [...clients.map(client => client.id), null] },
+      clientMatch: { type: "string", enum: ["matched", "ambiguous", "not_found"] },
+      currency: { type: ["string", "null"], enum: ["EUR", "USD", "GBP", "CHF", null] },
+      issueDate: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+      dueDate: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+      paymentTermsDays: { type: ["integer", "null"], minimum: 0, maximum: 365 },
+      requestedTotal: { type: ["number", "null"], minimum: 0, maximum: 1_000_000_000 },
       items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["description", "detail", "quantity", "unitPrice"],
-        properties: {
-          description: { type: "string" },
-          detail: { type: "string" },
-          quantity: { type: ["number", "null"] },
-          unitPrice: { type: ["number", "null"] },
+        type: "array",
+        minItems: 1,
+        maxItems: 30,
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["description", "detail", "quantity", "unitPrice"],
+          properties: {
+            description: { type: "string", minLength: 1, maxLength: 300 },
+            detail: { type: "string", maxLength: 1000 },
+            quantity: { type: ["number", "null"], exclusiveMinimum: 0, maximum: 1_000_000 },
+            unitPrice: { type: ["number", "null"], minimum: 0, maximum: 1_000_000_000 },
+          },
         },
       },
+      missingDetails: { type: "array", maxItems: 12, items: { type: "string", maxLength: 240 } },
     },
-    missingDetails: { type: "array", items: { type: "string" } },
-  },
-};
+  };
+}
 
 const emailSchema = {
   type: "object",
@@ -156,7 +160,7 @@ export async function runInvoiceAiAssist(request: Request) {
       }
       const proposal = await requestOpenAi(apiKey,
         "Prepare an invoice proposal using only facts stated in the user's description. Never invent client identity, prices, quantities, tax, dates, or payment terms. Select a client only by an exact unambiguous match to a supplied candidate ID; otherwise return null and label the match ambiguous or not_found. Return only explicit currency/date/terms values. For a due-in-N-days instruction, return paymentTermsDays=N and leave dueDate null. For an overall total without an explicit item allocation, keep requestedTotal and leave unsupported item unitPrice/quantity null; do not divide or assign it. Do not calculate tax or discounts. Rewrite service descriptions professionally without adding scope. List missing financial or client details for review.",
-        JSON.stringify({ description: body["description"].trim(), clientCandidates: clients }), "invoice_draft", invoiceSchema);
+        JSON.stringify({ description: body["description"].trim(), clientCandidates: clients }), "invoice_draft", invoiceSchema(clients));
       if (!validateInvoiceProposal(proposal, clients)) return jsonResponse(502, { error: "The invoice proposal failed validation. Please try again or enter it manually." });
       return jsonResponse(200, { proposal });
     }
