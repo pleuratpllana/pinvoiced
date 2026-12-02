@@ -156,7 +156,7 @@ export function InvoicesPage() {
             </div>
             <ActiveFilterChips filters={invoiceFilterChips} onClear={clearInvoiceFilter} />
           </div>
-          {visibleInvoices.length ? <div className="table-scroll">
+          {visibleInvoices.length ? <div className="table-scroll ds-card">
           <table className="data-table invoices-data-table">
             <thead>
               <tr>
@@ -260,7 +260,7 @@ export function ClientsPage() {
           </div>
           <ActiveFilterChips filters={clientFilterChips} onClear={clearClientFilter} />
         </div>
-        {visibleClients.length ? <div className="table-scroll">
+        {visibleClients.length ? <div className="table-scroll ds-card">
           <table className="data-table clients-data-table">
             <thead>
               <tr>
@@ -329,7 +329,7 @@ export function TemplatesPage() {
         {data.templates.map((t) => {
           const invoice = data.invoices[0] ?? previewInvoice(data);
           return (
-            <article className="template-card" key={t.id}>
+            <article className="template-card ds-card" key={t.id}>
               <div className="template-preview">
                 <div className="template-preview-inner">
                   <InvoiceDocument
@@ -470,7 +470,7 @@ export function SettingsPage() {
           </button>
         ))}
       </nav>
-      <section id="panel-settings-business" role="tabpanel" aria-labelledby="tab-settings-business" hidden={activeSettingsSection !== "settings-business"} className="settings-section settings-form">
+      <section id="panel-settings-business" role="tabpanel" aria-labelledby="tab-settings-business" hidden={activeSettingsSection !== "settings-business"} className="settings-section settings-form ds-card">
         <h2 id="settings-business" className="settings-anchor">Your business</h2>
         <p>These details are saved into each new invoice as a snapshot.</p>
         <div className="form-grid">
@@ -533,7 +533,7 @@ export function SettingsPage() {
           </Field>
         </div>
       </section>
-      <section id="panel-settings-tax" role="tabpanel" aria-labelledby="tab-settings-tax" hidden={activeSettingsSection !== "settings-tax"} className="settings-section settings-form">
+      <section id="panel-settings-tax" role="tabpanel" aria-labelledby="tab-settings-tax" hidden={activeSettingsSection !== "settings-tax"} className="settings-section settings-form ds-card">
         <h2>Tax profile</h2>
         <p>Business tax is estimated separately from invoice totals. Confirm your regime with ATK or an accountant.</p>
         <label className="checkbox-field">
@@ -607,7 +607,7 @@ export function SettingsPage() {
         <p className="field-hint">Quarterly gross-income estimates use 3% for trade or 9% for services, with minimum €37.50 when a quarter has income. Eligibility depends on entity type and annual gross income (individual businesses up to €50,000; small corporations up to €30,000). Pension contributions are tracked separately; update the minimum when the wage regulation changes. This is a planning estimate, not a filing.</p>
         <TaxQuarterlySummary business={business} invoices={data.invoices} payments={data.taxPayments} year={new Date().getFullYear()} onPaymentChange={saveTaxPayment} />
       </section>
-      <section id="panel-settings-payment" role="tabpanel" aria-labelledby="tab-settings-payment" hidden={activeSettingsSection !== "settings-payment"} className="settings-section settings-form">
+      <section id="panel-settings-payment" role="tabpanel" aria-labelledby="tab-settings-payment" hidden={activeSettingsSection !== "settings-payment"} className="settings-section settings-form ds-card">
         <h2>Payment & invoice defaults</h2>
         <h3 className="settings-subheading">Local bank account</h3>
         <div className="form-grid">
@@ -669,7 +669,7 @@ export function SettingsPage() {
           <textarea value={business.legalTerms} onChange={(e) => setBusiness({ ...business, legalTerms: e.target.value })} placeholder="Optional service, delivery, or late-payment terms" />
         </Field>
       </section>
-      <section id="panel-settings-portability" role="tabpanel" aria-labelledby="tab-settings-portability" hidden={activeSettingsSection !== "settings-portability"} className="settings-section">
+      <section id="panel-settings-portability" role="tabpanel" aria-labelledby="tab-settings-portability" hidden={activeSettingsSection !== "settings-portability"} className="settings-section ds-card">
         <h2>Data portability</h2>
         <p>Download a portable copy of your studio data or restore records from a file.</p>
         <div className="backup-actions">

@@ -119,14 +119,14 @@ export function ProfilePage() {
   return <main className="page-content profile-page">
     <header className="page-title-row"><div><div className="eyebrow">ACCOUNT / PERSONAL</div><h1>Profile<span className="heading-period">.</span></h1><p className="page-subtitle">Manage your personal account details and sign-in credentials.</p></div></header>
     {!user ? <p role="alert" className="notice">Your account could not be loaded. Refresh the page and try again.</p> : <div className="profile-sections">
-      <section className="settings-section profile-section"><h2>Personal information</h2><p>Your name and time zone are saved to your authenticated account.</p>
+      <section className="settings-section profile-section ds-card"><h2>Personal information</h2><p>Your name and time zone are saved to your authenticated account.</p>
         <form className="profile-form" onSubmit={savePersonalInfo}>
           <Field label="Full name"><input autoComplete="name" value={fullName} onChange={event => setFullName(event.target.value)} maxLength={120} /></Field>
           <Field label="Time zone" hint="Used as your account’s preferred time zone."><input required value={timeZone} onChange={event => setTimeZone(event.target.value)} placeholder="Europe/Budapest" maxLength={80} /></Field>
           <div className="profile-actions"><Button type="submit" disabled={savingProfile}><Save size={15} />{savingProfile ? "Saving…" : "Save profile"}</Button></div>
         </form>
       </section>
-      <section className="settings-section profile-section"><h2>Account email</h2><p>Changing your email requires confirmation through the email verification process configured for your account.</p>
+      <section className="settings-section profile-section ds-card"><h2>Account email</h2><p>Changing your email requires confirmation through the email verification process configured for your account.</p>
         <form className="profile-form" onSubmit={changeEmail}>
           <Field label="Email address"><input type="email" autoComplete="email" required value={email} onChange={event => { setEmail(event.target.value); setEmailMessage(""); }} /></Field>
           {user.new_email && <p className="profile-pending-email" role="status">Pending email change: {user.new_email}</p>}
@@ -134,7 +134,7 @@ export function ProfilePage() {
           <div className="profile-actions"><Button type="submit" variant="outline" disabled={savingEmail}>{savingEmail ? "Sending…" : "Change email"}</Button></div>
         </form>
       </section>
-      <section className="settings-section profile-section"><h2>Password</h2><p>Set a new password for signing in. Your authentication provider may ask for additional verification.</p>
+      <section className="settings-section profile-section ds-card"><h2>Password</h2><p>Set a new password for signing in. Your authentication provider may ask for additional verification.</p>
         <form className="profile-form" onSubmit={changePassword}>
           <div className="form-grid"><Field label="New password"><input type="password" autoComplete="new-password" required minLength={6} value={newPassword} onChange={event => setNewPassword(event.target.value)} /></Field><Field label="Confirm new password"><input type="password" autoComplete="new-password" required minLength={6} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} /></Field></div>
           {passwordVerificationRequired && <Field label="Verification code"><input inputMode="numeric" autoComplete="one-time-code" required value={verificationCode} onChange={event => setVerificationCode(event.target.value)} /></Field>}
