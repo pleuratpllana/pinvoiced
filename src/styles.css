@@ -55,6 +55,9 @@
   :where(a,button,[role="button"]):hover { text-decoration:none!important; }
   :where(a,button,[role="button"],[role="combobox"]) { transition:color .16s ease,background-color .16s ease,border-color .16s ease,opacity .16s ease; }
   :where(a):hover { color:var(--muted-foreground); }
+  a:not(.nav-active):hover { background-color:transparent!important; }
+  a svg { transition:transform .18s ease; }
+  a:hover svg { transform:translateX(2px); }
   :where(button:not(:disabled)):hover { background-color:color-mix(in oklab,var(--muted) 65%,transparent); }
   :where(button,[role="combobox"])[aria-expanded="true"] { background-color:var(--muted); border-color:var(--foreground); }
   input,select,textarea { font: inherit; border: 1px solid var(--border); background: var(--background); color: var(--foreground); border-radius: 4px; padding: 9px 11px; width: 100%; min-width: 0; outline: none; }
@@ -70,7 +73,7 @@ button:hover:not(:disabled) { transform: translateY(-.5px); }
 button:active:not(:disabled) { transform: scale(.99); }
 input:hover:not(:disabled), textarea:hover:not(:disabled), select:hover:not(:disabled) { border-color: color-mix(in oklab,var(--foreground) 42%,var(--border)); }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid color-mix(in oklab,var(--selection) 62%,transparent); outline-offset: 2px; }
-.nav-item:not(.nav-active):hover { color:var(--foreground); background:color-mix(in oklab,var(--background) 68%,transparent); }
+.nav-item:not(.nav-active):hover { color:var(--foreground); background:transparent; }
 .data-table tbody tr { transition:background-color .18s ease; }
 .data-table tbody tr:hover { background:color-mix(in oklab,var(--nav-bg) 72%,transparent); }
 .inline-field-trigger { transition:background-color .15s ease, box-shadow .15s ease, color .15s ease; }
@@ -267,7 +270,6 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .invoice-sort-button:hover,.invoice-sort-button:focus-visible { color:var(--foreground); }
 .invoice-sort-direction { padding:2px 4px; border-radius:4px; background:var(--muted); color:var(--muted-foreground); font-size:8px; font-weight:600; letter-spacing:.04em; }
 .invoice-sort-direction-button { font-size:9px!important; }
-.table-pagination-page-button { font-size:8px!important; letter-spacing:-.02em; }
 .calendar-navigation-label { font-size:8px; line-height:1; }
 .studio-back-label { font-size:9px; }
 .invoice-term-order-button { font-size:9px!important; }
