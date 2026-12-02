@@ -249,7 +249,7 @@ export function ElementContent({
       const choices = Object.entries(definitions).map(([key, value]) => ({ key: key as RecipientField, label: value.label }));
       return (
         <div className="document-client">
-          <div className="document-section-heading"><div className="document-recipient-title"><h2 data-typography-key="client.title" style={elementTextStyle(el, "client.title")}>To</h2>{c?.logo && <img className="document-client-logo" src={c.logo} alt={`${c.company || c.name || "Client"} logo`} />}</div>{addFieldSelect("recipient", fields, choices, onRecipientFieldsChange ?? (() => {}))}</div>
+          <div className="document-section-heading"><div className="document-recipient-title"><h2 data-typography-key="client.title" style={elementTextStyle(el, "client.title")}>To</h2></div>{addFieldSelect("recipient", fields, choices, onRecipientFieldsChange ?? (() => {}))}</div>
           {fields.map((key, index) => {
             const definition = definitions[key];
             if (!editable && !definition.value.trim()) return null;

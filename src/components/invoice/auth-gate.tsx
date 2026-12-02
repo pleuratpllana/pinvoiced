@@ -1,5 +1,4 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { LovableMark } from '@lovable.dev/cloud-auth-js/react';
 import { lovable } from '@/integrations/lovable/index';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -37,7 +36,7 @@ function SignIn() {
     }
     setBusy(false);
   }
-  async function social(provider: 'google' | 'lovable') {
+  async function social(provider: 'google') {
     setMessage('');
     const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: window.location.origin });
     if (result.error) setMessage('Sign-in did not complete. Please try again.');
@@ -50,7 +49,6 @@ function SignIn() {
         <p>Your invoices, clients and settings are saved privately to your account and stay in sync everywhere you open the studio.</p>
         <div className="auth-providers">
           <Button type="button" variant="outline" className="google-button" onClick={() => { void social('google'); }}><GoogleLogo />Continue with Google</Button>
-          <Button type="button" variant="outline" onClick={() => { void social('lovable'); }}><LovableMark />Continue with Lovable</Button>
         </div>
         <div className="auth-divider"><span>or with email</span></div>
         <form onSubmit={submit} className="auth-form">

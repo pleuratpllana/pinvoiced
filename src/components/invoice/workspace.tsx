@@ -84,12 +84,12 @@ export function Workspace() {
   const invoiceSummaries = data.invoices.map(invoice => ({ invoice, totals: calculate(invoice), status: invoiceStatus(invoice) }));
   const activeInvoices = invoiceSummaries.filter(({ status }) => status !== 'Draft' && status !== 'Cancelled');
   const paidInvoiceRows = invoiceSummaries.filter(({ status }) => status === 'Paid');
-  const outstandingInvoiceRows = activeInvoices.filter(({ totals }) => totals.balance > 0);
+  const outstandingInvoiceRows = activeInvoices.filter(({ status, totals }) => status !== 'Paid' && totals.balance > 0);
   const thisMonth = invoiceSummaries.filter(({ invoice }) => invoice.issueDate.startsWith(today().slice(0, 7)));
   const paidThisMonth = thisMonth.filter(({ status }) => status === 'Paid').length;
-  const outstandingThisMonth = thisMonth.filter(({ status, totals }) => status !== 'Draft' && status !== 'Cancelled' && totals.balance > 0).length;
+  const outstandingThisMonth = thisMonth.filter(({ status, totals }) => status !== 'Draft' && status !== 'Cancelled' && status !== 'Paid' && totals.balance > 0).length;
   const totalInvoiceAmounts = invoiceSummaryAmounts(data.invoices, invoice => calculate(invoice).total, data.business.currency);
-  const collectedInvoiceAmounts = invoiceSummaryAmounts(data.invoices, invoice => calculate(invoice).paid, data.business.currency);
+  const collectedInvoiceAmounts = invoiceSummaryAmounts(paidInvoiceRows.map(({ invoice }) => invoice), invoice => calculate(invoice).total, data.business.currency);
   const outstandingInvoiceAmounts = invoiceSummaryAmounts(outstandingInvoiceRows.map(({ invoice }) => invoice), invoice => calculate(invoice).balance, data.business.currency);
   const detailInvoice = [...data.invoices].sort((left, right) => {
     const leftUpdated = Date.parse(left.updatedAt || left.createdAt) || 0;
