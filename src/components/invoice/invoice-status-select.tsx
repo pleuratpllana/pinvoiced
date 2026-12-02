@@ -7,8 +7,8 @@ import { useStudio } from "@/lib/invoice/store";
 export function InvoiceStatusSelect({ invoice }: { invoice: Invoice }) {
   const { updateInvoiceStatus } = useStudio();
   const status = invoiceStatus(invoice);
-  const changeStatus = (value: string) => {
-    const saved = updateInvoiceStatus(invoice.id, value as Status);
+  const changeStatus = async (value: string) => {
+    const saved = await updateInvoiceStatus(invoice.id, value as Status);
     if (saved) toast.success(`Invoice ${invoice.number} status updated`);
     else toast.error(`Invoice ${invoice.number} status could not be saved`);
   };

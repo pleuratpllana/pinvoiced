@@ -64,7 +64,7 @@ function compareVersions(a?: StudioData['syncVersion'], b?: StudioData['syncVers
   const right = b ?? { counter: 0, writer: '' };
   return left.counter - right.counter || left.writer.localeCompare(right.writer);
 }
-function preserveIssuedInvoice(original: Invoice, invoice: Invoice): Invoice {
+function preserveIssuedInvoice(original: Invoice, invoice: Invoice, recordRevision = true): Invoice {
   const now = new Date().toISOString();
   const comparable = (value: Invoice) => {
     const { updatedAt: _updatedAt, revisions: _revisions, ...snapshot } = value;
@@ -78,9 +78,9 @@ function preserveIssuedInvoice(original: Invoice, invoice: Invoice): Invoice {
     createdAt: original.createdAt,
     status: invoice.status === 'Draft' ? original.status : invoice.status,
     ...(changed || original.revisions
-      ? { revisions: changed
+      ? { revisions: changed && recordRevision
           ? [...(original.revisions ?? []), { recordedAt: now, snapshot: JSON.stringify(original) }]
-          : original.revisions! }
+          : original.revisions?.slice(-MAX_INVOICE_REVISIONS) ?? [] }
       : {}),
     updatedAt: now,
   };
@@ -96,7 +96,7 @@ interface Store {
   newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice; duplicateInvoice: (id: string) => Invoice | null; saveInvoice: (invoice: Invoice) => boolean;
   deleteInvoice: (id: string) => boolean; deleteInvoices: (ids: string[]) => boolean;
   updateIssued: (invoice: Invoice) => boolean;
-  updateInvoiceStatus: (id: string, status: Status) => boolean;
+  updateInvoiceStatus: (id: string, status: Status) => Promise<boolean>;
   saveClient: (client: Client) => boolean; deleteClient: (id: string) => boolean;
   saveBusiness: (business: Business) => boolean;
   saveTaxPayment: (payment: Omit<TaxPaymentRecord, 'updatedAt'>) => boolean;
@@ -280,35 +280,76 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       channel.current = null;
     };
   }, [ready]);
+  function createCandidate(next: StudioData): StudioData {
+    const stored = readStoredData(localStorage.getItem(STORAGE_KEY));
+    const remote = stored && compareVersions(stored.syncVersion, latestData.current.syncVersion) > 0
+      ? stored
+      : latestData.current;
+    const merged = mergeConcurrentState(data, next, remote);
+    const revision = {
+      counter: Math.max(data.syncVersion?.counter ?? 0, remote.syncVersion?.counter ?? 0) + 1,
+      writer: writer.current,
+    };
+    return { ...normalizeStudioData(merged), syncVersion: revision };
+  }
+  function commitCandidate(candidate: StudioData) {
+    latestData.current = candidate;
+    setData(candidate);
+    setStorageError('');
+    channel.current?.postMessage({ type: 'snapshot', data: candidate });
+    schedulePush();
+  }
   function persist(next: StudioData): boolean {
-    let saved = true;
     try {
-      const stored = readStoredData(localStorage.getItem(STORAGE_KEY));
-      const remote = stored && compareVersions(stored.syncVersion, latestData.current.syncVersion) > 0
-        ? stored
-        : latestData.current;
-      const merged = mergeConcurrentState(data, next, remote);
-      const revision = {
-        counter: Math.max(data.syncVersion?.counter ?? 0, remote.syncVersion?.counter ?? 0) + 1,
-        writer: writer.current,
-      };
-      const candidate = { ...normalizeStudioData(merged), syncVersion: revision };
+      const candidate = createCandidate(next);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate));
+      commitCandidate(candidate);
+    }
+    catch (error) {
+      console.error('Invoice workspace local storage write failed', error);
+      const quotaExceeded = error instanceof DOMException && (error.name === 'QuotaExceededError' || error.code === 22 || error.code === 1014);
+      setStorageError(quotaExceeded
+        ? 'This browser is out of storage. Sign in and reconnect to save changes to the cloud.'
+        : 'Changes could not be saved because browser storage is unavailable.');
+      return false;
+    }
+    return true;
+  }
+  async function persistStatus(next: StudioData): Promise<boolean> {
+    const previous = latestData.current;
+    let candidate: StudioData | null = null;
+    try {
+      candidate = createCandidate(next);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate));
+      commitCandidate(candidate);
+      return true;
+    } catch (error) {
+      const quotaExceeded = error instanceof DOMException && (error.name === 'QuotaExceededError' || error.code === 22 || error.code === 1014);
+      const activeCloud = cloud.current;
+      if (!quotaExceeded || !activeCloud?.loaded || !candidate) {
+        console.error('Invoice status could not be cached locally', error);
+        setStorageError(quotaExceeded
+          ? 'This browser is out of storage. Sign in and reconnect to save changes to the cloud.'
+          : 'Changes could not be saved because browser storage is unavailable.');
+        return false;
+      }
+
+      // The browser cache is only a convenience for signed-in users. If it is
+      // full, keep the status change in memory and commit it through cloud sync.
       latestData.current = candidate;
       setData(candidate);
       setStorageError('');
       channel.current?.postMessage({ type: 'snapshot', data: candidate });
-      schedulePush();
+      const saved = await flushCloud();
+      if (saved) return true;
+
+      if (latestData.current === candidate) {
+        latestData.current = previous;
+        setData(previous);
+      }
+      setStorageError('Invoice status could not be saved to your account. Check your connection and try again.');
+      return false;
     }
-    catch (error) {
-      saved = false;
-      console.error('Invoice workspace local storage write failed', error);
-      const quotaExceeded = error instanceof DOMException && (error.name === 'QuotaExceededError' || error.code === 22 || error.code === 1014);
-      setStorageError(quotaExceeded
-        ? 'Browser storage is full. Older invoice revisions are limited to the latest 5 to help preserve your data.'
-        : 'Changes could not be saved because browser storage is unavailable.');
-    }
-    return saved;
   }
   const store: Store = {
     data, ready, storageError, user, authReady, cloudStatus,
@@ -392,18 +433,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const next = preserveIssuedInvoice(original, invoice);
       return persist({ ...current, invoices: current.invoices.map(i => i.id === invoice.id ? next : i) });
     },
-    updateInvoiceStatus(id, status) {
+    async updateInvoiceStatus(id, status) {
       const current = latestData.current;
       const original = current.invoices.find(invoice => invoice.id === id);
       if (!original) return false;
       const changed = applyInvoiceStatus(original, status);
       if (original.status === 'Draft') {
         const next = updateDraft(original, changed);
-        return persist({ ...current, invoices: current.invoices.map(invoice => invoice.id === id ? next : invoice) });
+        return persistStatus({ ...current, invoices: current.invoices.map(invoice => invoice.id === id ? next : invoice) });
       }
       if (changed.status === 'Draft') return false;
-      const next = preserveIssuedInvoice(original, changed);
-      return persist({ ...current, invoices: current.invoices.map(invoice => invoice.id === id ? next : invoice) });
+      const next = preserveIssuedInvoice(original, changed, false);
+      return persistStatus({ ...current, invoices: current.invoices.map(invoice => invoice.id === id ? next : invoice) });
     },
     saveClient(client) { return persist({ ...data, clients: [...data.clients.filter(c => c.id !== client.id), { ...client, logo: client.logo ?? "" }] }); },
     deleteClient(id) { return persist({ ...data, clients: data.clients.filter(c => c.id !== id) }); },

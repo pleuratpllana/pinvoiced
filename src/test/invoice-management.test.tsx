@@ -197,7 +197,7 @@ describe("invoice management links", () => {
     await waitFor(() => {
       const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1") ?? "{}").invoices.find((invoice: { id: string }) => invoice.id === issued.id);
       expect(saved).toMatchObject({ id: issued.id, number: issued.number, status: "Sent", statusOverride: "Partially Paid", issuedAt: issued.issuedAt });
-      expect(saved.revisions).toHaveLength(1);
+      expect(saved.revisions ?? []).toHaveLength(0);
     });
 
     view.unmount();
@@ -206,7 +206,7 @@ describe("invoice management links", () => {
     expect(screen.getByRole("combobox", { name: "Change status for invoice INV-ISSUED-STATUS" })).toHaveTextContent("Partially Paid");
   });
 
-  it("compacts old invoice revisions before saving a status change", async () => {
+  it("keeps status changes from adding noise to invoice revision history", async () => {
     const data = initialData();
     const invoice = createInvoice(data);
     Object.assign(invoice, { id: "invoice-status-history", number: "INV-HISTORY", status: "Sent", statusOverride: "Unpaid" });
