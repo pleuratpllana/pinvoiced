@@ -604,19 +604,28 @@ body { background:var(--canvas); }
 .record-filter-field { display:grid; min-width:0; gap:4px; color:var(--muted-foreground); font-size:10px; }
 .record-filter-field input { min-width:0; }
 .record-filter-trigger { height:36px; gap:7px; padding:0 11px; font-size:11px; }
-.record-filter-count { display:grid; place-items:center; min-width:17px; height:17px; padding:0 4px; border-radius:99px; background:var(--foreground); color:var(--background); font-size:9px; }
-.record-filter-popover { z-index:60; display:grid; width:min(340px,calc(100vw - 32px)); max-height:min(70vh,520px); gap:14px; overflow:auto; padding:16px; }
+.record-filter-trigger[data-state="open"] { border-color:var(--foreground); background:var(--muted); }
+.record-filter-count { display:grid; place-items:center; min-width:18px; height:18px; padding:0 5px; border-radius:99px; background:var(--foreground); color:var(--background); font-size:9px; font-variant-numeric:tabular-nums; }
+.record-filter-popover { z-index:60; display:grid; width:min(360px,calc(100vw - 32px)); max-height:min(72vh,560px); gap:0; overflow:auto; padding:0; border-radius:10px; box-shadow:0 12px 36px color-mix(in oklab,var(--foreground) 12%,transparent); }
+.record-filter-heading { position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:15px 16px 13px; border-bottom:1px solid var(--border); background:var(--background); }
+.record-filter-heading > div { display:grid; gap:3px; }
+.record-filter-heading strong { font-size:12px; font-weight:600; }
+.record-filter-heading span { color:var(--muted-foreground); font-size:10px; }
+.record-filter-heading button { height:28px; padding:0 7px; color:var(--muted-foreground); font-size:10px; }
+.record-filter-options { display:grid; gap:0; padding:2px 16px 14px; }
 .record-filter-section { display:grid; gap:8px; }
-.record-filter-section + .record-filter-section { padding-top:12px; border-top:1px solid var(--border); }
-.record-filter-section > strong { font-size:10px; font-weight:600; }
+.record-filter-section { padding:13px 0; }
+.record-filter-section + .record-filter-section { border-top:1px solid var(--border); }
+.record-filter-section > strong { font-size:10px; font-weight:600; letter-spacing:.01em; }
 .record-filter-section > label,.record-filter-check { display:flex; align-items:center; gap:8px; color:var(--foreground); font-size:11px; }
 .record-filter-status-list { display:grid; grid-template-columns:1fr 1fr; gap:9px 12px; }
 .record-filter-popover select,.record-filter-popover input[type="date"],.record-filter-popover input[type="number"] { height:34px; padding:6px 8px; font-size:11px; }
 .record-filter-range { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-.record-filter-footer { display:flex; justify-content:flex-end; padding-top:10px; border-top:1px solid var(--border); }
-.active-filter-chips { display:flex; flex-wrap:wrap; gap:6px; width:100%; }
-.active-filter-chip { display:inline-flex; align-items:center; gap:6px; min-height:25px; padding:3px 5px 3px 9px; border:1px solid var(--border); border-radius:99px; background:var(--background); color:var(--muted-foreground); font-size:9px; }
-.active-filter-chip button { display:grid; place-items:center; width:17px; height:17px; padding:0; border:0; border-radius:50%; background:transparent; color:inherit; cursor:pointer; }
+.active-filter-chips { display:flex; flex-wrap:wrap; align-items:center; gap:6px; width:100%; }
+.active-filter-label { margin-right:2px; color:var(--muted-foreground); font-size:9px; font-weight:550; }
+.active-filter-chip { display:inline-flex; align-items:center; gap:6px; min-height:27px; padding:3px 5px 3px 10px; border:1px solid color-mix(in oklab,var(--foreground) 12%,var(--border)); border-radius:99px; background:var(--muted); color:var(--foreground); font-size:9px; }
+.active-filter-chip button { display:grid; place-items:center; width:18px; height:18px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--muted-foreground); cursor:pointer; }
+.active-filter-chip button:hover { background:color-mix(in oklab,var(--foreground) 9%,transparent); color:var(--foreground); }
 .record-no-results { display:flex; min-height:180px; flex-direction:column; align-items:center; justify-content:center; gap:9px; padding:30px 15px; border-bottom:1px solid var(--border); text-align:center; }
 .record-no-results strong { font-size:14px; font-weight:550; }
 .record-no-results > span { color:var(--muted-foreground); font-size:11px; }
@@ -634,8 +643,8 @@ body { background:var(--canvas); }
 @media(max-width:680px) {
   .record-toolbar { align-items:stretch; }
   .record-search-input { width:100%; min-width:0; }
-  .record-toolbar-controls { display:grid; grid-template-columns:1fr auto; }
-  .record-filter-popover { max-height:70vh; }
+  .record-toolbar-controls { display:flex; justify-content:flex-start; }
+  .record-filter-popover { max-height:72vh; }
   .global-search-trigger { width:34px; padding:0; }
   .global-search-trigger > span,.global-search-trigger > kbd { display:none; }
 }

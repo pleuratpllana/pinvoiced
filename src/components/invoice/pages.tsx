@@ -54,7 +54,6 @@ export function InvoicesPage() {
   const someVisibleSelected = visibleInvoiceIds.some(id => selectedIds.includes(id));
   const selectedOutsideFilterCount = selectedIds.filter(id => !visibleInvoiceIds.includes(id)).length;
   const invoiceFilterChips = [
-    ...(filters.query ? [{ key: "query", label: `Search: ${filters.query}` }] : []),
     ...(filters.statuses.length ? [{ key: "statuses", label: `Status: ${filters.statuses.join(", ")}` }] : []),
     ...(filters.clientId ? [{ key: "clientId", label: `Client: ${data.clients.find(client => client.id === filters.clientId)?.company || data.clients.find(client => client.id === filters.clientId)?.name || "Selected client"}` }] : []),
     ...(filters.dateFrom || filters.dateTo ? [{ key: "date", label: `${filters.dateField === "issueDate" ? "Issue" : "Due"}: ${filters.dateFrom || "…"} – ${filters.dateTo || "…"}` }] : []),
@@ -62,7 +61,6 @@ export function InvoicesPage() {
   ];
   const clearInvoiceFilters = () => setFilters(initialInvoiceFilters());
   const clearInvoiceFilter = (key: string) => setFilters(current => {
-    if (key === "query") return { ...current, query: "" };
     if (key === "statuses") return { ...current, statuses: [] };
     if (key === "clientId") return { ...current, clientId: "" };
     if (key === "date") return { ...current, dateFrom: "", dateTo: "" };
@@ -108,14 +106,12 @@ export function InvoicesPage() {
           <div className="record-toolbar">
             <RecordSearchInput value={filters.query} onChange={query => setFilters(current => ({ ...current, query }))} placeholder="Search invoice, client, or service…" label="Search invoices" />
             <div className="record-toolbar-controls">
-              <RecordFilterPopover activeCount={activeInvoiceFilterCount}>
+              <RecordFilterPopover activeCount={activeInvoiceFilterCount} title="Invoice filters" onClear={clearInvoiceFilters}>
                 <section className="record-filter-section"><strong>Status</strong><div className="record-filter-status-list">{INVOICE_STATUS_OPTIONS.map(status => <label className="record-filter-check" key={status}><input type="checkbox" checked={filters.statuses.includes(status)} onChange={event => setFilters(current => ({ ...current, statuses: event.target.checked ? [...current.statuses, status] : current.statuses.filter(item => item !== status) }))} />{status}</label>)}</div></section>
                 <section className="record-filter-section"><strong>Client</strong><select aria-label="Filter invoices by client" value={filters.clientId} onChange={event => setFilters(current => ({ ...current, clientId: event.target.value }))}><option value="">All clients</option>{data.clients.map(client => <option key={client.id} value={client.id}>{client.company || client.name || client.email || "Unnamed client"}</option>)}</select></section>
                 <section className="record-filter-section"><strong>Date range</strong><select aria-label="Invoice date to filter" value={filters.dateField} onChange={event => setFilters(current => ({ ...current, dateField: event.target.value as InvoiceSearchFilters["dateField"] }))}><option value="issueDate">Issue date</option><option value="dueDate">Due date</option></select><div className="record-filter-range"><label className="record-filter-field"><span>From</span><input type="date" aria-label="Invoice date from" value={filters.dateFrom} onChange={event => setFilters(current => ({ ...current, dateFrom: event.target.value }))} /></label><label className="record-filter-field"><span>To</span><input type="date" aria-label="Invoice date to" value={filters.dateTo} onChange={event => setFilters(current => ({ ...current, dateTo: event.target.value }))} /></label></div></section>
                 <section className="record-filter-section"><strong>Amount (EUR equivalent)</strong><div className="record-filter-range"><label className="record-filter-field"><span>Minimum</span><input type="number" min="0" step="0.01" aria-label="Minimum invoice amount in EUR" placeholder="0.00" value={filters.amountMin} onChange={event => setFilters(current => ({ ...current, amountMin: event.target.value }))} /></label><label className="record-filter-field"><span>Maximum</span><input type="number" min="0" step="0.01" aria-label="Maximum invoice amount in EUR" placeholder="Any" value={filters.amountMax} onChange={event => setFilters(current => ({ ...current, amountMax: event.target.value }))} /></label></div></section>
-                {activeInvoiceFilterCount > 0 && <div className="record-filter-footer"><Button type="button" variant="ghost" size="sm" onClick={clearInvoiceFilters}>Clear filters</Button></div>}
               </RecordFilterPopover>
-              {activeInvoiceFilterCount > 0 && <Button type="button" variant="ghost" size="sm" onClick={clearInvoiceFilters}>Clear all</Button>}
             </div>
             <ActiveFilterChips filters={invoiceFilterChips} onClear={clearInvoiceFilter} />
           </div>
@@ -179,13 +175,12 @@ export function ClientsPage() {
   const visibleClients = useMemo(() => filterClients(data.clients, filters), [data.clients, filters]);
   const countries = useMemo(() => [...new Set(data.clients.map(client => client.country.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [data.clients]);
   const clientFilterChips = [
-    ...(filters.query ? [{ key: "query", label: `Search: ${filters.query}` }] : []),
     ...(filters.type ? [{ key: "type", label: `Type: ${filters.type}` }] : []),
     ...(filters.country ? [{ key: "country", label: `Country: ${filters.country}` }] : []),
   ];
   const activeClientFilterCount = Number(Boolean(filters.type)) + Number(Boolean(filters.country));
   const clearClientFilters = () => setFilters(initialClientFilters());
-  const clearClientFilter = (key: string) => setFilters(current => key === "query" ? { ...current, query: "" } : key === "type" ? { ...current, type: "" } : key === "country" ? { ...current, country: "" } : current);
+  const clearClientFilter = (key: string) => setFilters(current => key === "type" ? { ...current, type: "" } : key === "country" ? { ...current, country: "" } : current);
   const removeClient = () => {
     if (!deleteTarget) return false;
     const removed = deleteClient(deleteTarget.id);
@@ -215,12 +210,10 @@ export function ClientsPage() {
         <div className="record-toolbar">
           <RecordSearchInput value={filters.query} onChange={query => setFilters(current => ({ ...current, query }))} placeholder="Search clients by name, email, or country…" label="Search clients" />
           <div className="record-toolbar-controls">
-            <RecordFilterPopover activeCount={activeClientFilterCount}>
+            <RecordFilterPopover activeCount={activeClientFilterCount} title="Client filters" onClear={clearClientFilters}>
               <section className="record-filter-section"><strong>Client type</strong><select aria-label="Filter clients by type" value={filters.type} onChange={event => setFilters(current => ({ ...current, type: event.target.value as ClientSearchFilters["type"] }))}><option value="">All types</option><option value="Business">Business</option><option value="Individual">Individual</option></select></section>
               <section className="record-filter-section"><strong>Country</strong><select aria-label="Filter clients by country" value={filters.country} onChange={event => setFilters(current => ({ ...current, country: event.target.value }))}><option value="">All countries</option>{countries.map(country => <option key={country} value={country}>{country}</option>)}</select></section>
-              {activeClientFilterCount > 0 && <div className="record-filter-footer"><Button type="button" variant="ghost" size="sm" onClick={clearClientFilters}>Clear filters</Button></div>}
             </RecordFilterPopover>
-            {activeClientFilterCount > 0 && <Button type="button" variant="ghost" size="sm" onClick={clearClientFilters}>Clear all</Button>}
           </div>
           <ActiveFilterChips filters={clientFilterChips} onClear={clearClientFilter} />
         </div>

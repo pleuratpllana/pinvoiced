@@ -18,7 +18,7 @@ export function RecordSearchInput({ value, onChange, placeholder, label }: {
   );
 }
 
-export function RecordFilterPopover({ activeCount, children }: { activeCount: number; children: ReactNode }) {
+export function RecordFilterPopover({ activeCount, title, onClear, children }: { activeCount: number; title: string; onClear: () => void; children: ReactNode }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -26,14 +26,17 @@ export function RecordFilterPopover({ activeCount, children }: { activeCount: nu
           <Filter size={14} /> Filters {activeCount > 0 && <span className="record-filter-count">{activeCount}</span>}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="record-filter-popover">{children}</PopoverContent>
+      <PopoverContent align="end" className="record-filter-popover">
+        <div className="record-filter-heading"><div><strong>{title}</strong><span>Refine the records shown</span></div>{activeCount > 0 && <Button type="button" variant="ghost" size="sm" onClick={onClear}>Clear all</Button>}</div>
+        <div className="record-filter-options">{children}</div>
+      </PopoverContent>
     </Popover>
   );
 }
 
 export function ActiveFilterChips({ filters, onClear }: { filters: Array<{ key: string; label: string }>; onClear: (key: string) => void }) {
   if (!filters.length) return null;
-  return <div className="active-filter-chips" aria-label="Active filters">{filters.map(filter => <span className="active-filter-chip" key={filter.key}>{filter.label}<button type="button" aria-label={`Remove filter ${filter.label}`} onClick={() => onClear(filter.key)}><X size={12} /></button></span>)}</div>;
+  return <div className="active-filter-chips" aria-label="Active filters"><span className="active-filter-label">Active filters</span>{filters.map(filter => <span className="active-filter-chip" key={filter.key}>{filter.label}<button type="button" aria-label={`Remove filter ${filter.label}`} onClick={() => onClear(filter.key)}><X size={12} /></button></span>)}</div>;
 }
 
 export function NoRecordResults({ onClear }: { onClear: () => void }) {
