@@ -21,7 +21,7 @@ describe("invoice document layout", () => {
 
     const { container } = render(<InvoiceDocument invoice={invoice} />);
 
-    expect(screen.getByRole("heading", { name: "From" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Pleurat Pllana" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "To" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Invoice" })).toBeInTheDocument();
     expect(screen.getByText("Quantity")).toBeInTheDocument();
@@ -33,7 +33,7 @@ describe("invoice document layout", () => {
     expect(screen.getAllByText("FBN-123").length).toBeGreaterThan(0);
     expect(container.querySelector(".issuer-business-name strong")).toHaveTextContent("PSquared²");
     expect(container.querySelector(".issuer-business-name span")).toHaveTextContent("C");
-    expect(container.querySelector(".issuer-company-name .invoice-data-value")).toHaveTextContent("Studio");
+    expect(container.querySelector(".kind-business")).toHaveStyle({ minHeight: "300px" });
     expect(screen.queryByText("21 days")).not.toBeInTheDocument();
     expect(screen.getByText("Use the invoice number as the transfer reference")).toBeInTheDocument();
     expect(screen.getByText("Purchase order")).toBeInTheDocument();
@@ -49,7 +49,7 @@ describe("invoice document layout", () => {
 
     const { container } = render(<InvoiceDocument invoice={invoice} />);
 
-    expect(container.querySelector(".issuer-company-name .invoice-data-value")).toHaveTextContent("Pleurat Pllana");
+    expect(screen.getByRole("heading", { name: "Pleurat Pllana" })).toBeInTheDocument();
     expect(container.querySelector(".issuer-business-name strong")).toHaveTextContent("PSquared²");
     expect(container.querySelector(".issuer-business-name span")).toHaveTextContent("C");
     expect(screen.getByRole("heading", { name: "To" })).toBeInTheDocument();
