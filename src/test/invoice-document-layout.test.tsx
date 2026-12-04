@@ -32,6 +32,7 @@ describe("invoice document layout", () => {
     expect(screen.queryByText("BILL TO")).not.toBeInTheDocument();
     expect(screen.getAllByText("FBN-123").length).toBeGreaterThan(0);
     expect(container.querySelector(".issuer-business-name strong")).toHaveTextContent("PSquared");
+    expect(container.querySelector(".issuer-business-name span")).toHaveTextContent("C");
     expect(container.querySelector(".issuer-company-name .invoice-data-value")).toHaveTextContent("Studio");
     expect(screen.queryByText("21 days")).not.toBeInTheDocument();
     expect(screen.getByText("Use the invoice number as the transfer reference")).toBeInTheDocument();
@@ -50,6 +51,7 @@ describe("invoice document layout", () => {
 
     expect(container.querySelector(".issuer-company-name .invoice-data-value")).toHaveTextContent("Pleurat Pllana");
     expect(container.querySelector(".issuer-business-name strong")).toHaveTextContent("PSquared");
+    expect(container.querySelector(".issuer-business-name span")).toHaveTextContent("C");
     expect(screen.getByRole("heading", { name: "To" })).toBeInTheDocument();
   });
 

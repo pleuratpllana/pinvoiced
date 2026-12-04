@@ -189,7 +189,7 @@ export function ElementContent({
               return <div className={`invoice-data-row ${key === "name" ? "issuer-company-name" : ""}`} key={key}>
                 <span data-typography-key={`business.${key}.label`} style={elementTextStyle(el, `business.${key}.label`)}>{compactLabels[key] ?? (key === "name" ? "" : definition.label)}</span>
                 <div className="invoice-data-value" data-typography-key={`business.${key}.value`} style={elementTextStyle(el, `business.${key}.value`)}>{field(`business.${key}`, definition.label, definition.value, definition.type, definition.label)}</div>
-                {key === "name" && <div className="issuer-business-name"><span>B</span><strong>PSquared</strong></div>}
+                {key === "name" && <div className="issuer-business-name"><span>C</span><strong>PSquared</strong></div>}
                 {fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}
               </div>;
             })}
