@@ -19,8 +19,9 @@ describe("invoice document layout", () => {
     invoice.paymentTerms = 21;
     invoice.customPaymentSummary = [{ id: "custom-1", label: "Purchase order", value: "PO-42" }];
 
-    render(<InvoiceDocument invoice={invoice} />);
+    const { container } = render(<InvoiceDocument invoice={invoice} />);
 
+    expect(screen.getByRole("heading", { name: "From" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "To" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Invoice" })).toBeInTheDocument();
     expect(screen.getByText("Quantity")).toBeInTheDocument();
@@ -30,12 +31,26 @@ describe("invoice document layout", () => {
     expect(screen.queryByText("ISSUER")).not.toBeInTheDocument();
     expect(screen.queryByText("BILL TO")).not.toBeInTheDocument();
     expect(screen.getAllByText("FBN-123").length).toBeGreaterThan(0);
+    expect(container.querySelector(".issuer-business-name strong")).toHaveTextContent("PSquared");
+    expect(container.querySelector(".issuer-company-name .invoice-data-value")).toHaveTextContent("Studio");
     expect(screen.queryByText("21 days")).not.toBeInTheDocument();
     expect(screen.getByText("Use the invoice number as the transfer reference")).toBeInTheDocument();
     expect(screen.getByText("Purchase order")).toBeInTheDocument();
     expect(screen.getByText("PO-42")).toBeInTheDocument();
     expect(screen.getByText("Payment: Payment is due within 7 days of the invoice date.")).toBeInTheDocument();
     expect(screen.getByText("Service suspension: Non payment may result in suspension or removal of the implemented tracking service until the outstanding balance is settled.")).toBeInTheDocument();
+  });
+
+  it("updates saved PSquared sender snapshots in the shared invoice renderer", () => {
+    const data = initialData();
+    data.business.name = "PSquared";
+    const invoice = createInvoice(data);
+
+    const { container } = render(<InvoiceDocument invoice={invoice} />);
+
+    expect(container.querySelector(".issuer-company-name .invoice-data-value")).toHaveTextContent("Pleurat Pllana");
+    expect(container.querySelector(".issuer-business-name strong")).toHaveTextContent("PSquared");
+    expect(screen.getByRole("heading", { name: "To" })).toBeInTheDocument();
   });
 
   it("keeps text formatting in the shared document renderer and bounds logos to their original aspect ratio", () => {

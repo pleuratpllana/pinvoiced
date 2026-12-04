@@ -221,7 +221,7 @@ export const serviceSuggestions = [
   "Consulting",
 ];
 export const emptyBusiness: Business = {
-  name: "",
+  name: "Pleurat Pllana",
   address: "",
   email: "",
   phone: "",

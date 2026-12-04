@@ -176,18 +176,20 @@ export function ElementContent({
         vatNumber: { label: "VAT number", value: b.vatNumber, type: "text" },
       };
       const compactLabels: Partial<Record<IssuerField, string>> = { website: "W", email: "E", phone: "P", address: "A", registrationNumber: "FBN", fiscalNumber: "Fiscal", vatNumber: "VAT" };
+      const issuerName = b.name.trim() === "PSquared" || !b.name.trim() ? "Pleurat Pllana" : b.name;
       return (
         <div className="document-business">
-          {editable && <div className="document-section-heading document-issuer-tools">{addFieldSelect("issuer", fields, [{ key: "logo", label: "Company logo" }, ...Object.entries(definitions).map(([key, value]) => ({ key: key as IssuerField, label: value.label }))], onIssuerFieldsChange ?? (() => {}))}</div>}
+          <div className="document-section-heading"><h2 data-typography-key="business.title" style={elementTextStyle(el, "business.title")}>From</h2>{editable && addFieldSelect("issuer", fields, [{ key: "logo", label: "Company logo" }, ...Object.entries(definitions).map(([key, value]) => ({ key: key as IssuerField, label: value.label }))], onIssuerFieldsChange ?? (() => {}))}</div>
           <div className="document-business-fields">
             {displayFields.map((key) => {
               const index = fields.indexOf(key);
               if (key === "logo") return <div className="invoice-logo-slot" key={key} aria-label="Company logo">{fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}</div>;
-              const definition = definitions[key];
+              const definition = key === "name" ? { ...definitions[key], value: issuerName } : definitions[key];
               if (!editable && !definition.value.trim()) return null;
               return <div className={`invoice-data-row ${key === "name" ? "issuer-company-name" : ""}`} key={key}>
                 <span data-typography-key={`business.${key}.label`} style={elementTextStyle(el, `business.${key}.label`)}>{compactLabels[key] ?? (key === "name" ? "" : definition.label)}</span>
                 <div className="invoice-data-value" data-typography-key={`business.${key}.value`} style={elementTextStyle(el, `business.${key}.value`)}>{field(`business.${key}`, definition.label, definition.value, definition.type, definition.label)}</div>
+                {key === "name" && <div className="issuer-business-name"><span>B</span><strong>PSquared</strong></div>}
                 {fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}
               </div>;
             })}
