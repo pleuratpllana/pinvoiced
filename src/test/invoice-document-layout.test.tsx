@@ -21,6 +21,8 @@ describe("invoice document layout", () => {
 
     const { container } = render(<InvoiceDocument invoice={invoice} />);
 
+    expect(screen.getByText("From")).toBeInTheDocument();
+    expect(container.querySelector(".document-issuer-title")?.textContent).toBe("FromPleurat Pllana");
     expect(screen.getByRole("heading", { name: "Pleurat Pllana" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "To" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Invoice" })).toBeInTheDocument();
