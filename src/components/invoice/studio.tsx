@@ -191,7 +191,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           </div>
           <div className="page-title-actions">
             {data.invoices.length > 0 && <Button className="delete-all-invoices-link" variant="link" onClick={() => setDeleteTarget({ invoices: data.invoices, label: `${data.invoices.length} invoice${data.invoices.length === 1 ? "" : "s"}`, all: true })}><Trash2 size={15} />Delete all invoices</Button>}
-            <CreateInvoiceButton onClick={() => setPaymentDialogOpen(true)} />
+            <CreateInvoiceButton label="Create Invoice" onClick={() => setPaymentDialogOpen(true)} />
           </div>
         </header>
         <NewInvoiceFlow open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} data={data} onCreate={createNewInvoice} />

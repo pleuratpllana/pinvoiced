@@ -180,7 +180,7 @@ describe("invoice studio autosave", () => {
 
     const actions = document.querySelector(".page-title-actions");
     expect(actions?.firstElementChild).toHaveAccessibleName("Delete all invoices");
-    expect(actions?.lastElementChild).toHaveAccessibleName("Create invoice");
+    expect(actions?.lastElementChild).toHaveAccessibleName("Create Invoice");
     fireEvent.click(screen.getByRole("button", { name: "Delete all invoices" }));
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
     expect(screen.getByText("This permanently removes every invoice record from your workspace.")).toBeInTheDocument();
