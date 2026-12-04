@@ -545,7 +545,7 @@ export const editorialTemplate: Template = {
   description: "Quiet confidence. Precise by design.",
   paper: "white",
   elements: [
-    el("business", "Business information", 32, 32, 200, 300),
+    el("business", "Business information", 32, 32, 200, 360),
     el("meta", "Invoice details", 290, 32, 472, 58),
     el("client", "Bill to", 290, 110, 310, 142),
     el("heading", "Services heading", 32, 380, 730, 48, "Services", 34),

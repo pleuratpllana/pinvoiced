@@ -35,7 +35,7 @@ describe("invoice document layout", () => {
     expect(screen.getAllByText("FBN-123").length).toBeGreaterThan(0);
     expect(container.querySelector(".issuer-business-name strong")).toHaveTextContent("PSquared²");
     expect(container.querySelector(".issuer-business-name span")).toHaveTextContent("C");
-    expect(container.querySelector(".kind-business")).toHaveStyle({ minHeight: "300px" });
+    expect(container.querySelector(".kind-business")).toHaveStyle({ minHeight: "360px" });
     expect(screen.queryByText("21 days")).not.toBeInTheDocument();
     expect(screen.getByText("Use the invoice number as the transfer reference")).toBeInTheDocument();
     expect(screen.getByText("Purchase order")).toBeInTheDocument();
