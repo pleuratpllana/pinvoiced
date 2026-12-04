@@ -300,6 +300,7 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .document-business > .document-section-heading { margin-bottom:2px; }
 .kind-business:not(.element-selected) .business-height-resize-handle { opacity:0; pointer-events:none; }
 .kind-business.element-selected .business-height-resize-handle { opacity:1; pointer-events:auto; }
+.business-height-resize-grip { display:block; width:42px; height:5px; margin:5px auto 0; border:1px solid var(--selection); border-radius:999px; background:var(--paper-white); box-shadow:0 1px 4px oklch(0 0 0 / .2); pointer-events:none; }
 .document-issuer-title { display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
 .document-issuer-title h2 { margin:0 0 8px; }
 .document-issuer-label { color:var(--paper-white); font-size:8px; font-weight:500; line-height:1.2; }

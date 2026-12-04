@@ -466,7 +466,7 @@ export function InvoiceDocument({
                   left: el.x,
                   top: el.y,
                   width: el.width,
-                  minHeight: el.kind === "business" ? Math.max(el.height, 360) : el.height,
+                  minHeight: el.height,
                 }}
               >
                 <ElementContent
