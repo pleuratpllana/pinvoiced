@@ -341,6 +341,7 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .nav-profile-chevrons svg { width:12px; height:12px; stroke-width:2.25; }
 .nav-profile-trigger[data-state="open"] .nav-profile-chevrons { color:var(--foreground); }
 .nav-profile-menu { min-width:160px; padding:5px; }
+.nav-profile-menu-expanded { width:var(--radix-dropdown-menu-trigger-width); }
 .nav-profile-menu-item { min-height:34px; font-size:11px; cursor:pointer; transition:background-color .15s ease,color .15s ease; }
 .nav-profile-menu-item:hover { background:var(--accent); color:var(--foreground); }
 .nav-collapse-button { width:34px; height:34px; color:var(--muted-foreground); }
@@ -755,14 +756,6 @@ body { background:var(--canvas); }
 /* Shared invoice and client search/filter controls. */
 .record-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:0 0 14px; }
 .record-toolbar-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.saved-filter-views { display:flex; align-items:center; gap:4px; }
-.saved-filter-select { width:135px; height:36px; padding:0 9px; font-size:11px; }
-.saved-filter-views > button { height:36px; }
-.saved-filter-views > button[aria-label^="Delete saved view"] { width:32px; }
-.saved-filter-save { gap:6px; padding:0 9px; font-size:11px; white-space:nowrap; }
-.saved-filter-name { display:grid; gap:7px; margin:18px 0; color:var(--muted-foreground); font-size:11px; }
-.saved-filter-name input { color:var(--foreground); }
-.saved-filter-name + div { display:flex; justify-content:flex-end; gap:8px; }
 .record-search-input { position:relative; display:flex; align-items:center; gap:9px; width:min(100%,340px); min-width:min(100%,240px); height:38px; padding:0 10px; border:1px solid var(--border); border-radius:6px; background:var(--background); color:var(--muted-foreground); }
 .record-search-input:focus-within { border-color:var(--foreground); box-shadow:0 0 0 1px var(--foreground); }
 .record-search-input input { width:100%; min-width:0; height:100%; padding:0; border:0; outline:0; box-shadow:none!important; background:transparent; color:var(--foreground); font:inherit; font-size:11px; }
@@ -815,8 +808,6 @@ body { background:var(--canvas); }
   .record-toolbar { align-items:stretch; }
   .record-search-input { width:100%; min-width:0; }
   .record-toolbar-controls { display:flex; justify-content:flex-start; }
-  .saved-filter-select { width:116px; }
-  .saved-filter-save { padding:0 7px; }
   .record-filter-popover { max-height:72vh; }
   .global-search-trigger { width:34px; padding:0; }
   .global-search-trigger > span,.global-search-trigger > kbd { display:none; }
@@ -986,6 +977,33 @@ body { background:var(--canvas); }
   .app-header { gap:7px; }
   .header-leading { flex:1; gap:8px; }
   .header-leading .breadcrumb { min-width:0; }
+}
+
+/* Shared primary action treatment and compact header alignment. */
+.primary-button {
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  background-image:linear-gradient(to top,color-mix(in oklab,var(--primary) 82%,white),color-mix(in oklab,var(--primary) 82%,white));
+  background-position:bottom;
+  background-repeat:no-repeat;
+  background-size:100% 0;
+  transition:background-size .2s ease,color .2s ease,border-color .2s ease;
+}
+.primary-button:hover:not(:disabled) { background-size:100% 100%; }
+.nav-item { transition:color .18s ease,background-color .18s ease,border-color .18s ease; }
+.nav-item:hover { color:#000; }
+.nav-collapsed .nav-item.nav-active { padding:0; }
+.app-header { position:relative; }
+.header-search { position:absolute; left:50%; width:clamp(220px,30vw,340px); transform:translateX(-50%); }
+.header-search .global-search-trigger { width:100%; height:38px; justify-content:flex-start; padding:0 13px; font-size:11px; }
+.header-search .global-search-trigger kbd { margin-left:auto; }
+.header-right { margin-left:auto; }
+.delete-all-invoices-link { padding:0; color:#b42318; text-decoration:none; transition:color .18s ease; }
+.delete-all-invoices-link:hover { color:#8f1d14; }
+@media(max-width:680px) {
+  .header-search { width:clamp(150px,42vw,220px); }
+  .header-search .global-search-trigger { height:34px; padding:0 9px; }
 }
 
 /* Reusable application design system. */

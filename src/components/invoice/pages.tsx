@@ -33,11 +33,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useTablePagination } from "@/hooks/use-table-pagination";
 import { useTableSelection } from "@/hooks/use-table-selection";
 import { useTableDeletion } from "@/hooks/use-table-deletion";
-import { useSavedFilterViews } from "@/hooks/use-saved-filter-views";
 import { useFileDrop } from "@/hooks/use-file-drop";
 import { CreateInvoiceButton } from "./create-invoice-button";
 import { TablePagination } from "./table-pagination";
-import { ActiveFilterChips, NoRecordResults, RecordFilterPopover, RecordSearchInput, SavedFilterViews } from "./record-search";
+import { ActiveFilterChips, NoRecordResults, RecordFilterPopover, RecordSearchInput } from "./record-search";
 import { filterClients, filterInvoices, invoiceEuroTotal, type ClientSearchFilters, type InvoiceSearchFilters } from "@/lib/invoice/search";
 
 const settingsSections = [
@@ -53,7 +52,7 @@ type InvoiceSortField = "name" | "client" | "issueDate" | "status" | "amount";
 type InvoiceSortState = { field: InvoiceSortField; direction: "asc" | "desc" };
 
 export function InvoicesPage() {
-  const { data, newInvoice, newInvoiceFromIssued, duplicateInvoice, deleteInvoices, user } = useStudio();
+  const { data, newInvoice, newInvoiceFromIssued, duplicateInvoice, deleteInvoices } = useStudio();
   const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const selection = useTableSelection();
@@ -67,7 +66,6 @@ export function InvoicesPage() {
     errorMessage: () => "Selected invoices could not be deleted. Check available storage.",
   });
   const [filters, setFilters] = useState<InvoiceSearchFilters>(initialInvoiceFilters);
-  const invoiceSavedViews = useSavedFilterViews<Omit<InvoiceSearchFilters, "query">>(`invoicely:saved-filter-views:${user?.id ?? "local"}:invoices`);
   const [invoiceSort, setInvoiceSort] = useState<InvoiceSortState | null>(null);
   const visibleInvoices = useMemo(() => filterInvoices(data.invoices, filters), [data.invoices, filters]);
   const sortedInvoices = useMemo(() => {
@@ -173,14 +171,6 @@ export function InvoicesPage() {
                 <section className="record-filter-section"><strong>Date range</strong><Select value={filters.dateField} onValueChange={value => updateInvoiceFilters(current => ({ ...current, dateField: value as InvoiceSearchFilters["dateField"] }))}><SelectTrigger aria-label="Invoice date to filter"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="issueDate">Issue date</SelectItem><SelectItem value="dueDate">Due date</SelectItem></SelectContent></Select><div className="record-filter-range"><label className="record-filter-field"><span>From</span><input type="date" aria-label="Invoice date from" value={filters.dateFrom} onChange={event => updateInvoiceFilters(current => ({ ...current, dateFrom: event.target.value }))} /></label><label className="record-filter-field"><span>To</span><input type="date" aria-label="Invoice date to" value={filters.dateTo} onChange={event => updateInvoiceFilters(current => ({ ...current, dateTo: event.target.value }))} /></label></div></section>
                 <section className="record-filter-section"><strong>Amount (EUR equivalent)</strong><div className="record-filter-range"><label className="record-filter-field"><span>Minimum</span><input type="number" min="0" step="0.01" aria-label="Minimum invoice amount in EUR" placeholder="0.00" value={filters.amountMin} onChange={event => updateInvoiceFilters(current => ({ ...current, amountMin: event.target.value }))} /></label><label className="record-filter-field"><span>Maximum</span><input type="number" min="0" step="0.01" aria-label="Maximum invoice amount in EUR" placeholder="Any" value={filters.amountMax} onChange={event => updateInvoiceFilters(current => ({ ...current, amountMax: event.target.value }))} /></label></div></section>
               </RecordFilterPopover>
-              <SavedFilterViews
-                label="invoice"
-                views={invoiceSavedViews.views}
-                filters={{ statuses: filters.statuses, clientId: filters.clientId, dateField: filters.dateField, dateFrom: filters.dateFrom, dateTo: filters.dateTo, amountMin: filters.amountMin, amountMax: filters.amountMax }}
-                onApply={saved => updateInvoiceFilters(current => ({ ...current, ...saved }))}
-                onSave={invoiceSavedViews.saveView}
-                onDelete={invoiceSavedViews.deleteView}
-              />
             </div>
             <ActiveFilterChips filters={invoiceFilterChips} onClear={clearInvoiceFilter} />
           </div>
@@ -251,7 +241,7 @@ export function InvoicesPage() {
   );
 }
 export function ClientsPage() {
-  const { data, deleteClients, user } = useStudio();
+  const { data, deleteClients } = useStudio();
   const navigate = useNavigate();
   const selection = useTableSelection();
   const selectedIds = selection.selectedIds;
@@ -264,7 +254,6 @@ export function ClientsPage() {
     errorMessage: count => `${count > 1 ? "Selected clients" : "Client"} could not be deleted. Check available storage.`,
   });
   const [filters, setFilters] = useState<ClientSearchFilters>(initialClientFilters);
-  const clientSavedViews = useSavedFilterViews<Omit<ClientSearchFilters, "query">>(`invoicely:saved-filter-views:${user?.id ?? "local"}:clients`);
   const visibleClients = useMemo(() => filterClients(data.clients, filters), [data.clients, filters]);
   const clientPagination = useTablePagination(visibleClients);
   const updateClientFilters = (next: SetStateAction<ClientSearchFilters>) => {
@@ -310,14 +299,6 @@ export function ClientsPage() {
               <section className="record-filter-section"><strong>Client type</strong><Select value={filters.type || "__all_types__"} onValueChange={value => updateClientFilters(current => ({ ...current, type: value === "__all_types__" ? "" : value as ClientSearchFilters["type"] }))}><SelectTrigger aria-label="Filter clients by type"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__all_types__">All types</SelectItem><SelectItem value="Business">Business</SelectItem><SelectItem value="Individual">Individual</SelectItem></SelectContent></Select></section>
               <section className="record-filter-section"><strong>Country</strong><Select value={filters.country || "__all_countries__"} onValueChange={value => updateClientFilters(current => ({ ...current, country: value === "__all_countries__" ? "" : value }))}><SelectTrigger aria-label="Filter clients by country"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="__all_countries__">All countries</SelectItem>{countries.map(country => <SelectItem key={country} value={country}>{country}</SelectItem>)}</SelectContent></Select></section>
             </RecordFilterPopover>
-            <SavedFilterViews
-              label="client"
-              views={clientSavedViews.views}
-              filters={{ type: filters.type, country: filters.country }}
-              onApply={saved => updateClientFilters(current => ({ ...current, ...saved }))}
-              onSave={clientSavedViews.saveView}
-              onDelete={clientSavedViews.deleteView}
-            />
           </div>
           <ActiveFilterChips filters={clientFilterChips} onClear={clearClientFilter} />
         </div>

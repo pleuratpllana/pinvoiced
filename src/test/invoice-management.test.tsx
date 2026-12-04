@@ -1,5 +1,5 @@
 import { createElement, useEffect, useRef, type ReactNode } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ClientsPage, InvoicesPage, SettingsPage } from "@/components/invoice/pages";
 import { InvoiceStudio } from "@/components/invoice/studio";
@@ -273,34 +273,19 @@ describe("invoice management links", () => {
     expect(screen.getByRole("link", { name: "Open Other Studio for editing" })).toBeInTheDocument();
   });
 
-  it("saves and reapplies invoice filter views without changing the current search", async () => {
+  it("does not expose saved filter views on invoices or clients", async () => {
     const data = initialData();
-    const paidInvoice = createInvoice(data);
-    Object.assign(paidInvoice, { id: "saved-view-paid", number: "INV-SAVED-PAID", status: "Sent", statusOverride: "Paid" });
-    const draftInvoice = createInvoice(data);
-    Object.assign(draftInvoice, { id: "saved-view-draft", number: "INV-SAVED-DRAFT" });
-    data.invoices = [paidInvoice, draftInvoice];
+    data.invoices = [createInvoice(data)];
+    data.clients = [{ ...emptyClient, id: "saved-view-client", company: "Saved View Client" }];
     window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><InvoicesPage /></StudioProvider>);
+    expect(await screen.findByRole("searchbox", { name: "Search invoices" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save view/i })).not.toBeInTheDocument();
 
-    expect(await screen.findByRole("combobox", { name: "Saved invoice views" })).toBeDisabled();
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search invoices" }), { target: { value: "INV-SAVED" } });
-    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    fireEvent.click(screen.getByLabelText("Paid"));
-    fireEvent.click(screen.getByRole("button", { name: "Save view" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "View name" }), { target: { value: "Paid invoices" } });
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Save view" }));
-    expect(screen.getByRole("combobox", { name: "Saved invoice views" })).toBeEnabled();
-
-    fireEvent.click(screen.getByRole("button", { name: /Filters, 1 active/ }));
-    fireEvent.click(screen.getByLabelText("Paid"));
-    expect(screen.getByRole("link", { name: "Open invoice INV-SAVED-DRAFT for editing" })).toBeInTheDocument();
-    await chooseSelectOption("Saved invoice views", "Paid invoices");
-
-    expect(screen.getByRole("searchbox", { name: "Search invoices" })).toHaveValue("INV-SAVED");
-    expect(screen.getByRole("link", { name: "Open invoice INV-SAVED-PAID for editing" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Open invoice INV-SAVED-DRAFT for editing" })).not.toBeInTheDocument();
-    expect(JSON.parse(window.localStorage.getItem("invoicely:saved-filter-views:test-user:invoices") ?? "[]")).toHaveLength(1);
+    cleanup();
+    render(<StudioProvider><ClientsPage /></StudioProvider>);
+    expect(await screen.findByRole("searchbox", { name: "Search clients" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /save view/i })).not.toBeInTheDocument();
   });
 
   it("opens global search with Ctrl+K and navigates from an invoice result", async () => {
