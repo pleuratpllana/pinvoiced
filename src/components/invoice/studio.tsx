@@ -196,7 +196,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
         </header>
         <NewInvoiceFlow open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} data={data} onCreate={createNewInvoice} />
         {data.invoices.length > 0 && (
-          <div className="recent-list">
+          <div className="recent-list w-full">
             {data.invoices.slice(0, 10).map((i) => (
               <div className="studio-start-invoice-row" key={i.id}>
                 <Button variant="ghost" className="studio-start-invoice-open" onClick={() => void navigate({ to: "/studio", search: { invoice: i.id } })}>
