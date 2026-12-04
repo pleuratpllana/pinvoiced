@@ -109,7 +109,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .heading-period { color: var(--muted-foreground); }
 .ds-secondary,.page-subtitle { color: var(--muted-foreground); font-size: var(--type-subtitle); line-height:var(--leading-copy); margin-top: var(--space-3); }
 .page-title-row > button { height: 44px; padding: 0 19px; font-size: 12px; border-radius: 4px; }
-.page-title-row > button svg:last-child { margin-left: 18px; }
+.page-title-row > button svg:last-child:not(:first-child) { margin-left: 18px; }
 .workspace-metrics { display: grid; grid-template-columns: repeat(3,1fr); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-bottom: 40px; padding: 25px 0; }
 .metric { padding: 0 30px; border-right: 1px solid var(--border); }
 .metric:first-child { padding-left: 0; } .metric:last-child { border: 0; }
