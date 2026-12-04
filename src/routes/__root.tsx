@@ -85,10 +85,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Pinvoicely" },
+      { title: "Pinvoiced" },
       { name: "description", content: "A private invoice design studio for independent work." },
       
-      { property: "og:title", content: "Pinvoicely" },
+      { property: "og:title", content: "Pinvoiced" },
       { property: "og:description", content: "A private invoice design studio for independent work." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

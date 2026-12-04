@@ -47,7 +47,7 @@ function SignIn() {
   return (
     <main className="auth-screen">
       <section className="auth-card">
-        <div className="brand"><img className="brand-logo" src={logoAsset.url} alt="" width="67" height="76" /><span className="brand-name">Pinvoicely</span></div>
+        <div className="brand"><img className="brand-logo" src={logoAsset.url} alt="" width="67" height="76" /><span className="brand-name">Pinvoiced</span></div>
         <h1>{mode === 'signin' ? 'Sign in to your studio' : 'Create your studio account'}</h1>
         <p>Your invoices, clients and settings are saved privately to your account and stay in sync everywhere you open the studio.</p>
         <div className="auth-providers">
