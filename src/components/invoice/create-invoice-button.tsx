@@ -2,11 +2,17 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /** Shared primary action for starting a new invoice. */
-export function CreateInvoiceButton({ onClick }: { onClick: () => void }) {
+export function CreateInvoiceButton({
+  onClick,
+  label = "Create Invoice",
+}: {
+  onClick: () => void;
+  label?: string;
+}) {
   return (
-    <Button onClick={onClick}>
+    <Button className="create-invoice-button" onClick={onClick}>
       <Plus />
-      Create invoice
+      {label}
     </Button>
   );
 }

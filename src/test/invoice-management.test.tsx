@@ -600,4 +600,24 @@ describe("invoice management links", () => {
       expect(saved.business.name).toBe("My studio");
     });
   });
+
+  it("uses one shared create-invoice button with a page-specific label", async () => {
+    const workspaceView = render(<StudioProvider><Workspace /></StudioProvider>);
+    const workspaceButtons = await screen.findAllByRole("button", { name: "Create New Invoice" });
+    expect(workspaceButtons.length).toBeGreaterThan(0);
+    workspaceButtons.forEach(button => expect(button).toHaveClass("create-invoice-button"));
+    workspaceView.unmount();
+
+    const invoicesView = render(<StudioProvider><InvoicesPage /></StudioProvider>);
+    const invoicesButtons = await screen.findAllByRole("button", { name: "Create New Invoice" });
+    expect(invoicesButtons.length).toBeGreaterThan(0);
+    invoicesButtons.forEach(button => expect(button).toHaveClass("create-invoice-button"));
+    invoicesView.unmount();
+
+    render(<StudioProvider><InvoiceStudio invoiceId={undefined} /></StudioProvider>);
+    const studioButtons = await screen.findAllByRole("button", { name: "Create Invoice" });
+    expect(studioButtons.length).toBeGreaterThan(0);
+    studioButtons.forEach(button => expect(button).toHaveClass("create-invoice-button"));
+    expect(screen.queryByRole("button", { name: "Create New Invoice" })).not.toBeInTheDocument();
+  });
 });

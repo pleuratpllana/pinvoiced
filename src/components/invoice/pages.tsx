@@ -149,7 +149,7 @@ export function InvoicesPage() {
         <BulkDeleteToolbar selectedCount={selectedIds.length} onDelete={() => deletion.requestDelete(selectedIds, `${selectedIds.length} selected invoice${selectedIds.length === 1 ? "" : "s"}`)}>
           {selectedOutsideFilterCount > 0 && <span role="status">{selectedOutsideFilterCount} selected outside current filters</span>}
         </BulkDeleteToolbar>
-        <CreateInvoiceButton onClick={() => setPaymentDialogOpen(true)} />
+        <CreateInvoiceButton label="Create New Invoice" onClick={() => setPaymentDialogOpen(true)} />
       </header>
       {data.invoices.length ? (
         <>
