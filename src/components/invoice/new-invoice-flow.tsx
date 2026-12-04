@@ -63,7 +63,7 @@ export function NewInvoiceFlow({
     onCreate(paymentMethod, selectedSource);
     close();
   };
-  const createAiProposal = async (event?: React.FormEvent<HTMLFormElement>, description = aiDescription) => {
+  const createAiProposal = async (event?: React.FormEvent<HTMLFormElement>, description = aiDescription, quickPromptId?: string) => {
     event?.preventDefault();
     const submittedDescription = description.trim();
     if (aiBusy || !submittedDescription || submittedDescription.length > MAX_INVOICE_DESCRIPTION_LENGTH) return;
@@ -80,6 +80,7 @@ export function NewInvoiceFlow({
           mode: "invoice-draft",
           description: submittedDescription,
           clients: data.clients.map(client => ({ id: client.id, name: client.name, company: client.company, currency: client.currency })),
+          ...(quickPromptId ? { quickPromptId } : {}),
         }),
       });
       const result: unknown = await response.json().catch(() => null);
@@ -187,7 +188,7 @@ export function NewInvoiceFlow({
                     type="button"
                     className="payment-method-option"
                     disabled={aiBusy || quickPrompt.prompt.length > MAX_INVOICE_DESCRIPTION_LENGTH}
-                    onClick={() => void createAiProposal(undefined, resolveQuickPrompt(quickPrompt.prompt))}
+                    onClick={() => void createAiProposal(undefined, resolveQuickPrompt(quickPrompt.prompt), quickPrompt.id === "dorrington-maintenance" ? quickPrompt.id : undefined)}
                   >
                     <span className="payment-method-icon"><Icon size={19} aria-hidden="true" /></span>
                     <span><strong>{quickPrompt.title}</strong><small>{quickPrompt.description}</small></span>

@@ -1,10 +1,11 @@
 import { authorizeInvoiceOwner } from "@/lib/invoice/owner-auth.server";
 import type { EmailWritingSuggestion, InvoiceDraftProposal } from "./assist-types";
+import { createDorringtonMaintenanceProposal, type QuickPromptClientCandidate } from "./quick-prompts";
 
 const OPENAI_ENDPOINT = "https://api.openai.com/v1/responses";
 const MAX_REQUEST_BYTES = 24 * 1024;
 
-type ClientCandidate = { id: string; name: string; company: string; currency: string };
+type ClientCandidate = QuickPromptClientCandidate;
 
 function invoiceSchema(clients: ClientCandidate[]) {
   return {
@@ -150,8 +151,6 @@ export async function runInvoiceAiAssist(request: Request) {
   const owner = await authorizeInvoiceOwner(request);
   if (!owner.authorized) return owner.response;
 
-  const apiKey = process.env["OPENAI_API_KEY"];
-  if (!apiKey) return jsonResponse(503, { error: "AI assistance is not configured for the app server." });
   const contentLength = Number(request.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BYTES) return jsonResponse(413, { error: "The AI request is too large." });
 
@@ -175,6 +174,16 @@ export async function runInvoiceAiAssist(request: Request) {
         }
         clients.push({ id: value["id"], name: value["name"], company: value["company"], currency: value["currency"] });
       }
+      if (body["quickPromptId"] !== undefined && body["quickPromptId"] !== "dorrington-maintenance") {
+        return jsonResponse(400, { error: "Choose a supported invoice quick prompt." });
+      }
+      if (body["quickPromptId"] === "dorrington-maintenance") {
+        const proposal = createDorringtonMaintenanceProposal(body["description"], clients);
+        if (!validateInvoiceProposal(proposal, clients)) return jsonResponse(502, { error: "The invoice proposal failed validation. Please try again or enter it manually." });
+        return jsonResponse(200, { proposal });
+      }
+      const apiKey = process.env["OPENAI_API_KEY"];
+      if (!apiKey) return jsonResponse(503, { error: "AI assistance is not configured for the app server." });
       const generatedProposal = await requestOpenAi(apiKey,
         "Prepare an invoice proposal using only facts stated in the user's description. Never invent client identity, prices, quantities, tax, dates, or payment terms. Select a client only by an exact unambiguous match to a supplied candidate ID; otherwise return null and label the match ambiguous or not_found. Return only explicit currency/date/terms values. For a due-in-N-days instruction, return paymentTermsDays=N and leave dueDate null. For an overall total without an explicit item allocation, keep requestedTotal and leave unsupported item unitPrice/quantity null; do not divide or assign it. Do not calculate tax or discounts. Rewrite service descriptions professionally without adding scope. List missing financial or client details for review.",
         JSON.stringify({ description: body["description"].trim(), clientCandidates: clients }), "invoice_draft", invoiceSchema(clients));
@@ -184,6 +193,8 @@ export async function runInvoiceAiAssist(request: Request) {
     }
 
     if (body["mode"] === "email-writing") {
+      const apiKey = process.env["OPENAI_API_KEY"];
+      if (!apiKey) return jsonResponse(503, { error: "AI assistance is not configured for the app server." });
       if (!isRecord(body["invoice"])) return jsonResponse(400, { error: "The invoice details are invalid." });
       const invoice = body["invoice"];
       const fields = ["number", "clientName", "businessName", "currency", "total", "dueDate"] as const;

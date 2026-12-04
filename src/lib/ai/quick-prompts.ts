@@ -1,3 +1,32 @@
+import { dueDate } from "@/lib/invoice/model";
+import type { InvoiceDraftProposal } from "./assist-types";
+
+const DORRINGTON_MAINTENANCE_DESCRIPTION = "Monthly website maintenance and technical support, including regular WordPress core, theme and plugin updates, website security monitoring and checks, routine backups, website performance monitoring, troubleshooting of technical issues, and general maintenance to ensure the website remains secure, stable, up to date and functioning correctly.";
+
+export const DORRINGTON_MAINTENANCE_ITEMS = [
+  { description: "Dorrington Media, Monthly Website Maintenance", detail: DORRINGTON_MAINTENANCE_DESCRIPTION, quantity: 1, unitPrice: 100 },
+  { description: "Luke Dorrington Portfolio, Monthly Website Maintenance", detail: DORRINGTON_MAINTENANCE_DESCRIPTION, quantity: 1, unitPrice: 100 },
+] as const;
+
+export type QuickPromptClientCandidate = { id: string; name: string; company: string; currency: string };
+
+export function createDorringtonMaintenanceProposal(description: string, clients: QuickPromptClientCandidate[]): InvoiceDraftProposal {
+  const exactClientIds = new Set(clients.filter(client => client.name.trim() === "Dorrington Media" || client.company.trim() === "Dorrington Media").map(client => client.id));
+  const issueDate = description.match(/Invoice date:\s*(\d{4}-\d{2}-\d{2})\./)?.[1] ?? null;
+  const clientId = exactClientIds.size === 1 ? [...exactClientIds][0]! : null;
+  return {
+    clientId,
+    clientMatch: clientId ? "matched" : exactClientIds.size > 1 ? "ambiguous" : "not_found",
+    currency: "USD",
+    issueDate,
+    dueDate: issueDate ? dueDate(issueDate, 7) : null,
+    paymentTermsDays: 7,
+    requestedTotal: null,
+    items: DORRINGTON_MAINTENANCE_ITEMS.map(item => ({ ...item })),
+    missingDetails: clientId ? [] : ["Select the exact saved client Dorrington Media before creating this invoice."],
+  };
+}
+
 export const QUICK_PROMPTS = [
   {
     id: "dorrington-maintenance",
@@ -23,16 +52,16 @@ Invoice defaults:
 Create exactly these two line items:
 
 Line item 1
-Title: Dorrington Media, Monthly Website Maintenance
-Description: Monthly website maintenance and technical support, including regular WordPress core, theme and plugin updates, website security monitoring and checks, routine backups, website performance monitoring, troubleshooting of technical issues, and general maintenance to ensure the website remains secure, stable, up to date and functioning correctly.
-Quantity: 1
-Initial unit price: 100 USD
+Title: ${DORRINGTON_MAINTENANCE_ITEMS[0].description}
+Description: ${DORRINGTON_MAINTENANCE_ITEMS[0].detail}
+Quantity: ${DORRINGTON_MAINTENANCE_ITEMS[0].quantity}
+Initial unit price: ${DORRINGTON_MAINTENANCE_ITEMS[0].unitPrice} USD
 
 Line item 2
-Title: Luke Dorrington Portfolio, Monthly Website Maintenance
-Description: Monthly website maintenance and technical support, including regular WordPress core, theme and plugin updates, website security monitoring and checks, routine backups, website performance monitoring, troubleshooting of technical issues, and general maintenance to ensure the website remains secure, stable, up to date and functioning correctly.
-Quantity: 1
-Initial unit price: 100 USD
+Title: ${DORRINGTON_MAINTENANCE_ITEMS[1].description}
+Description: ${DORRINGTON_MAINTENANCE_ITEMS[1].detail}
+Quantity: ${DORRINGTON_MAINTENANCE_ITEMS[1].quantity}
+Initial unit price: ${DORRINGTON_MAINTENANCE_ITEMS[1].unitPrice} USD
 
 Initial expected subtotal: 200 USD.
 

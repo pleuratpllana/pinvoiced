@@ -6,6 +6,7 @@ vi.mock("@supabase/supabase-js", () => ({
 }));
 
 import { runInvoiceAiAssist } from "@/lib/ai/assist.server";
+import { DORRINGTON_MAINTENANCE_ITEMS } from "@/lib/ai/quick-prompts";
 import { sendInvoiceRequest } from "@/lib/invoice/send-invoice.server";
 
 const OWNER_ID = "30154964-9fa3-49c7-ab8f-e2a0fc6f3862";
@@ -120,6 +121,44 @@ describe("owner authorization for service endpoints", () => {
     expect(response.status).toBe(200);
     expect(result.proposal).toMatchObject({ clientId: null, clientMatch: "not_found", items: [{ unitPrice: 45 }] });
     expect(providerFetch).toHaveBeenCalledOnce();
+  });
+
+  it("builds the Dorrington quick prompt from the exact saved client and stated defaults without model drift", async () => {
+    const providerFetch = vi.fn();
+    vi.stubGlobal("fetch", providerFetch);
+    const request = new Request("https://invoicely.example/api/ai-assist", {
+      method: "POST",
+      headers: {
+        Origin: "https://invoicely.example",
+        Authorization: "Bearer header.payload.signature",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        mode: "invoice-draft",
+        quickPromptId: "dorrington-maintenance",
+        description: "Invoice date: 2026-12-04.",
+        clients: [
+          { id: "saved-dorrington", name: "Dorrington Media", company: "Dorrington Media", currency: "USD" },
+          { id: "similar-client", name: "Dorrington Media Design", company: "", currency: "EUR" },
+        ],
+      }),
+    });
+
+    const response = await runInvoiceAiAssist(request);
+    const result = await response.json() as { proposal: Record<string, unknown> };
+    expect(response.status).toBe(200);
+    expect(result.proposal).toMatchObject({
+      clientId: "saved-dorrington",
+      clientMatch: "matched",
+      currency: "USD",
+      issueDate: "2026-12-04",
+      dueDate: "2026-12-11",
+      paymentTermsDays: 7,
+      requestedTotal: null,
+      items: DORRINGTON_MAINTENANCE_ITEMS,
+      missingDetails: [],
+    });
+    expect(providerFetch).not.toHaveBeenCalled();
   });
 
   it("allows the owner to continue through Brevo email sending", async () => {
