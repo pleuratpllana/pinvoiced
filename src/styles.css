@@ -311,6 +311,7 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .document-section-heading h2 { font-size:9px; font-weight:600; letter-spacing:.1em; }
 .document-client .document-section-heading { margin:0 0 8px; }
 .document-client > .document-section-heading { display:flex; grid-template-columns:none; border:0; padding:0; }
+.document-business .document-issuer-title h2 { font-size:10px; letter-spacing:-.5px; }
 .invoice-data-row { position:relative; display:grid; grid-template-columns:minmax(54px,72px) minmax(0,1fr); align-items:start; gap:4px; min-width:0; border-top:1px solid color-mix(in oklab,currentColor 12%,transparent); padding:4px 0; }
 .invoice-data-row > span { font-size:8px; opacity:.75; }
 .invoice-data-value { min-width:0; overflow-wrap:anywhere; }
