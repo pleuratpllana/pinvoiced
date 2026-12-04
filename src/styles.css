@@ -196,7 +196,7 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .studio-right > .studio-panel-section > .section-heading { margin-bottom: 12px; }
 .button-outline { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--border); padding: 9px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; }
 .text-left { background: transparent; border: 0; padding: 0; text-align: left; cursor: pointer; font: inherit; }
-.studio-start .recent-list { margin-top: 30px; max-width: 750px; }
+.studio-start .recent-list { margin-top: 30px; max-width: 100%; }
 .studio-start .recent-invoice { width: 100%; background: transparent; border-left: 0; border-right: 0; border-top: 0; cursor: pointer; text-align: left; }
 .studio-start .recent-invoice span:first-child { flex: 1; }
 @media(max-width:900px) { .studio-left { width: 230px; }.studio-document-wrap { padding: 22px; }.studio-right { width: 210px; } }
