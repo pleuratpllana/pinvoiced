@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, createInvoiceFromIssued, normalizeIssuerLogoPosition, type Client, type Business, type PaymentMethod, type Status, applyInvoiceStatus, today, dueDate } from './model';
+import { DEFAULT_ISSUER_FIELDS, DEFAULT_RECIPIENT_FIELDS, emptyBusiness, emptyClient, initialData, validBackup, mergeConcurrentState, type StudioData, type TaxPaymentRecord, type Invoice, updateDraft, createInvoice, createInvoiceFromIssued, normalizeIssuerLogoPosition, type Client, type Business, type PaymentMethod, type Status, applyInvoiceStatus, today, dueDate, taxSuggestion, uid } from './model';
+import type { InvoiceDraftProposal } from '@/lib/ai/assist-types';
 
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -34,7 +35,7 @@ function normalizeStudioData(saved: StudioData): StudioData {
       items: invoice.items.map((item: LegacyLineItem) => { const { images: _legacyImages, ...currentItem } = item; return currentItem; }),
       elements: normalizeIssuerLogoPosition(invoice.elements),
       terms: invoice.terms ?? (invoice.legalTerms ? [{ id: 'legacy-legal-term', text: invoice.legalTerms }] : []),
-      revisions: invoice.revisions?.slice(-MAX_INVOICE_REVISIONS),
+      ...(invoice.revisions ? { revisions: invoice.revisions.slice(-MAX_INVOICE_REVISIONS) } : {}),
       paymentSummaryFields: invoice.paymentSummaryFields ?? ['subtotal', 'taxes', 'total'] as Invoice['paymentSummaryFields'],
       paymentMethod: invoice.paymentMethod ?? 'bank',
       business: { ...emptyBusiness, ...invoice.business },
@@ -94,6 +95,7 @@ interface Store {
   saveDraft: (invoice: Invoice, baseline?: Invoice | null) => Promise<boolean>;
   issueInvoice: (invoice: Invoice, baseline?: Invoice | null) => Promise<boolean>;
   newInvoice: (base?: Invoice, paymentMethod?: PaymentMethod) => Invoice | null; newInvoiceFromIssued: (id: string, paymentMethod: PaymentMethod) => Invoice | null; duplicateInvoice: (id: string) => Invoice | null; saveInvoice: (invoice: Invoice) => boolean;
+  createInvoiceWithProposal: (paymentMethod: PaymentMethod, proposal: InvoiceDraftProposal) => Invoice | null;
   deleteInvoice: (id: string) => boolean; deleteInvoices: (ids: string[]) => boolean;
   updateIssued: (invoice: Invoice) => boolean;
   updateInvoiceStatus: (id: string, status: Status) => Promise<boolean>;
@@ -462,6 +464,39 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       const current = latestData.current;
       const invoice = createInvoice(current, base, paymentMethod);
       return persist({ ...current, business: { ...current.business, nextNumber: current.business.nextNumber + 1 }, invoices: [invoice, ...current.invoices] }) ? invoice : null;
+    },
+    createInvoiceWithProposal(paymentMethod, proposal) {
+      if (!user?.id || !ready) return null;
+      const current = latestData.current;
+      const invoice = createInvoice(current, undefined, paymentMethod);
+      const client = proposal.clientId ? current.clients.find(item => item.id === proposal.clientId) ?? null : null;
+      const issueDate = proposal.issueDate ?? invoice.issueDate;
+      const paymentTerms = proposal.paymentTermsDays ?? invoice.paymentTerms;
+      const proposedInvoice: Invoice = {
+        ...invoice,
+        client: client ? { ...client } : null,
+        currency: proposal.currency ?? client?.currency ?? invoice.currency,
+        issueDate,
+        dueDate: proposal.dueDate ?? (proposal.paymentTermsDays !== null ? dueDate(issueDate, paymentTerms) : invoice.dueDate),
+        paymentTerms,
+        items: proposal.items.map(item => ({
+          id: uid(),
+          description: item.description.trim(),
+          detail: item.detail.trim(),
+          quantity: item.quantity ?? 0,
+          price: item.unitPrice ?? 0,
+        })),
+        ...(client ? {
+          treatment: taxSuggestion(invoice.business, client).treatment,
+          taxReviewed: false,
+          taxBasis: '',
+        } : {}),
+      };
+      return persist({
+        ...current,
+        business: { ...current.business, nextNumber: current.business.nextNumber + 1 },
+        invoices: [proposedInvoice, ...current.invoices],
+      }) ? proposedInvoice : null;
     },
     newInvoiceFromIssued(id, paymentMethod) {
       const current = latestData.current;

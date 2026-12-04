@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertCircle, Check, FilePlus2, Files, LoaderCircle, Sparkles } from "lucide-react";
+import { AlertCircle, BriefcaseBusiness, CalendarDays, Check, FilePlus2, Files, LoaderCircle, Sparkles, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,6 +8,7 @@ import { isInvoiceDraftProposal, type InvoiceDraftProposal } from "@/lib/ai/assi
 import { supabase } from "@/integrations/supabase/client";
 import { PaymentMethodDialog } from "./payment-method-dialog";
 import { InvoiceDocument } from "./document";
+import { MAX_INVOICE_DESCRIPTION_LENGTH, QUICK_PROMPTS, resolveQuickPrompt } from "@/lib/ai/quick-prompts";
 
 type FlowStep = "payment" | "start" | "reuse" | "ai-draft" | "ai-review";
 
@@ -62,9 +63,11 @@ export function NewInvoiceFlow({
     onCreate(paymentMethod, selectedSource);
     close();
   };
-  const createAiProposal = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (aiBusy) return;
+  const createAiProposal = async (event?: React.FormEvent<HTMLFormElement>, description = aiDescription) => {
+    event?.preventDefault();
+    const submittedDescription = description.trim();
+    if (aiBusy || !submittedDescription || submittedDescription.length > MAX_INVOICE_DESCRIPTION_LENGTH) return;
+    setAiDescription(description);
     setAiBusy(true);
     setAiError("");
     try {
@@ -75,7 +78,7 @@ export function NewInvoiceFlow({
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({
           mode: "invoice-draft",
-          description: aiDescription,
+          description: submittedDescription,
           clients: data.clients.map(client => ({ id: client.id, name: client.name, company: client.company, currency: client.currency })),
         }),
       });
@@ -169,9 +172,32 @@ export function NewInvoiceFlow({
             <DialogDescription>AI will prepare a proposal from your notes. Financial details and client matches are never filled in unless they are stated or selected.</DialogDescription>
           </DialogHeader>
           <form onSubmit={event => void createAiProposal(event)} className="space-y-4">
+            <section className="space-y-2" aria-labelledby="quick-prompts-heading">
+              <div className="space-y-1">
+                <h3 id="quick-prompts-heading" className="text-sm font-medium">Quick Prompts</h3>
+                <p className="text-xs text-muted-foreground">Start with a prepared invoice request, then review the proposal before creating a draft.</p>
+              </div>
+              <div className="payment-method-options">
+                {QUICK_PROMPTS.map(quickPrompt => {
+                  const Icon = quickPrompt.id === "dorrington-maintenance"
+                    ? CalendarDays
+                    : quickPrompt.id === "treehill-monthly" ? BriefcaseBusiness : UserRound;
+                  return <button
+                    key={quickPrompt.id}
+                    type="button"
+                    className="payment-method-option"
+                    disabled={aiBusy || quickPrompt.prompt.length > MAX_INVOICE_DESCRIPTION_LENGTH}
+                    onClick={() => void createAiProposal(undefined, resolveQuickPrompt(quickPrompt.prompt))}
+                  >
+                    <span className="payment-method-icon"><Icon size={19} aria-hidden="true" /></span>
+                    <span><strong>{quickPrompt.title}</strong><small>{quickPrompt.description}</small></span>
+                  </button>;
+                })}
+              </div>
+            </section>
             <div className="space-y-1.5">
               <label htmlFor="ai-invoice-description" className="text-sm font-medium">Work and invoice details</label>
-              <Textarea id="ai-invoice-description" value={aiDescription} onChange={event => setAiDescription(event.target.value)} rows={5} maxLength={5000} required disabled={aiBusy} placeholder="Describe the client, services, any prices or quantities you know, and payment terms…" />
+              <Textarea id="ai-invoice-description" value={aiDescription} onChange={event => setAiDescription(event.target.value)} rows={5} maxLength={MAX_INVOICE_DESCRIPTION_LENGTH} required disabled={aiBusy} placeholder="Describe the client, services, any prices or quantities you know, and payment terms…" />
               <p className="text-xs text-muted-foreground">Only details in your description are proposed. Missing amounts, quantities, dates, or client matches will be flagged.</p>
             </div>
             {aiError && <p role="alert" className="flex items-center gap-2 text-sm text-destructive"><AlertCircle size={15} />{aiError}</p>}

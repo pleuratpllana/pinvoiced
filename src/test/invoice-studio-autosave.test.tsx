@@ -5,6 +5,7 @@ import { InvoiceStudio } from "@/components/invoice/studio";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
 import { invoicePdfFilename } from "@/components/invoice/document";
 import { createInvoice, initialData } from "@/lib/invoice/model";
+import type { InvoiceDraftProposal } from "@/lib/ai/assist-types";
 
 vi.mock("@/integrations/supabase/client", async () => import("./mock-supabase"));
 
@@ -66,6 +67,39 @@ describe("invoice studio autosave", () => {
     await waitFor(() => expect(screen.getByLabelText("Invoice name")).toHaveValue("Quietly autosaved"));
   });
 
+  it("saves a complete AI invoice proposal atomically with its client and unit price", async () => {
+    let store!: ReturnType<typeof useStudio>;
+    function CaptureStore() { store = useStudio(); return null; }
+    render(<StudioProvider><CaptureStore /></StudioProvider>);
+    await waitFor(() => expect(store.ready).toBe(true));
+    const client = { id: "dorrington", name: "Dorrington Media", company: "", website: "", email: "client@example.test", phone: "", address: "Client address", country: "United States", type: "Business" as const, taxId: "", currency: "USD" as const, paymentTerms: 14, notes: "" };
+    act(() => { expect(store.saveClient(client)).toBe(true); });
+    const proposal: InvoiceDraftProposal = {
+      clientId: client.id,
+      clientMatch: "matched",
+      currency: "USD",
+      issueDate: "2026-12-02",
+      dueDate: "2026-12-09",
+      paymentTermsDays: 7,
+      requestedTotal: null,
+      items: [{ description: "Monthly maintenance for Dorrington Media website", detail: "Plugin updates and server maintenance", quantity: 1, unitPrice: 75 }],
+      missingDetails: [],
+    };
+    let created!: NonNullable<ReturnType<typeof store.createInvoiceWithProposal>>;
+    act(() => {
+      const result = store.createInvoiceWithProposal("bank", proposal);
+      if (!result) throw new Error("Invoice proposal should save as a complete draft.");
+      created = result;
+    });
+
+    expect(created.client).toMatchObject({ id: client.id, name: client.name, email: client.email, address: client.address });
+    expect(created.items).toMatchObject([{ quantity: 1, price: 75 }]);
+    const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices
+      ?.find((invoice: { id: string }) => invoice.id === created.id);
+    expect(saved).toMatchObject({ client: { id: client.id, name: client.name }, items: [{ quantity: 1, price: 75 }] });
+    expect(saved.items[0].price * saved.items[0].quantity).toBe(75);
+  });
+
   it("opens the browser PDF print flow using the rendered invoice document", async () => {
     let invoiceId = "";
     const originalTitle = document.title;
@@ -85,7 +119,7 @@ describe("invoice studio autosave", () => {
     print.mockRestore();
   });
 
-  it("shows the selected client logo in invoice documents and preserves it after reload", async () => {
+  it("keeps client details and logo data after reload without displaying the logo in invoice documents", async () => {
     const data = initialData();
     const logo = "data:image/webp;base64,AA==";
     const client = { id: "client-1", name: "Ari", company: "Acme", website: "", email: "ari@example.test", phone: "", address: "Pristina", country: "Kosovo", type: "Business" as const, taxId: "", currency: "EUR" as const, paymentTerms: 14, notes: "", logo };
@@ -95,15 +129,21 @@ describe("invoice studio autosave", () => {
     data.invoices = [invoice];
     window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
 
+    const assertNoClientLogoAndClientDetails = () => {
+      const clientDocuments = Array.from(document.querySelectorAll(".document-client"));
+      expect(clientDocuments.length).toBeGreaterThan(0);
+      expect(clientDocuments.some(clientDocument => clientDocument.textContent?.includes("Acme"))).toBe(true);
+      expect(document.querySelector(".document-client-logo")).not.toBeInTheDocument();
+    };
     const first = render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} /></StudioProvider>);
-    await waitFor(() => expect(document.querySelectorAll(".document-client-logo").length).toBeGreaterThan(0));
-    expect(Array.from(document.querySelectorAll<HTMLImageElement>(".document-client-logo")).every(image => image.src === logo)).toBe(true);
+    await waitFor(assertNoClientLogoAndClientDetails);
+    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices?.[0]?.client?.logo).toBe(logo);
     expect(screen.queryByText("Client images for this item")).not.toBeInTheDocument();
 
     first.unmount();
     render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} /></StudioProvider>);
-    await waitFor(() => expect(document.querySelectorAll(".document-client-logo").length).toBeGreaterThan(0));
-    expect(Array.from(document.querySelectorAll<HTMLImageElement>(".document-client-logo")).every(image => image.src === logo)).toBe(true);
+    await waitFor(assertNoClientLogoAndClientDetails);
+    expect(JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices?.[0]?.client?.logo).toBe(logo);
   });
 
   it("saves an edited draft from the explicit Save Draft action", async () => {

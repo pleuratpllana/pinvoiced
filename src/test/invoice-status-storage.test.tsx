@@ -67,7 +67,7 @@ describe("invoice status saves when browser storage is full", () => {
     await waitFor(() => expect(screen.getByTestId("cloud-status")).toHaveTextContent("synced"));
 
     const originalSetItem = Storage.prototype.setItem;
-    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (key, value) {
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
       if (key === "personal-invoice-studio.v1.storage-test-user") {
         throw new DOMException("Storage quota exceeded", "QuotaExceededError");
       }

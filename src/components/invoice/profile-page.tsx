@@ -8,9 +8,10 @@ import { toast } from "sonner";
 
 export function ProfilePage() {
   const { user } = useStudio();
-  const metadataName = user?.user_metadata?.full_name ?? user?.user_metadata?.name;
+  const metadataName = user?.user_metadata?.["full_name"] ?? user?.user_metadata?.["name"];
+  const metadataTimeZone = user?.user_metadata?.["time_zone"];
   const [fullName, setFullName] = useState(typeof metadataName === "string" ? metadataName : "");
-  const [timeZone, setTimeZone] = useState(typeof user?.user_metadata?.time_zone === "string" ? user.user_metadata.time_zone : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+  const [timeZone, setTimeZone] = useState(typeof metadataTimeZone === "string" ? metadataTimeZone : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   const [email, setEmail] = useState(user?.email ?? "");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -22,11 +23,10 @@ export function ProfilePage() {
   const [emailMessage, setEmailMessage] = useState("");
 
   useEffect(() => {
-    const name = user?.user_metadata?.full_name ?? user?.user_metadata?.name;
-    setFullName(typeof name === "string" ? name : "");
-    setTimeZone(typeof user?.user_metadata?.time_zone === "string" ? user.user_metadata.time_zone : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+    setFullName(typeof metadataName === "string" ? metadataName : "");
+    setTimeZone(typeof metadataTimeZone === "string" ? metadataTimeZone : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
     setEmail(user?.email ?? "");
-  }, [user?.id, user?.email, user?.user_metadata?.full_name, user?.user_metadata?.name, user?.user_metadata?.time_zone]);
+  }, [user?.id, user?.email, metadataName, metadataTimeZone]);
 
   const savePersonalInfo = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

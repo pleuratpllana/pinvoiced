@@ -57,6 +57,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     storageError,
     cloudStatus,
     newInvoice,
+    createInvoiceWithProposal,
     newInvoiceFromIssued,
     duplicateInvoice,
     deleteInvoices,
@@ -153,39 +154,15 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     void navigate({ to: "/studio", search: { invoice: copy.id } });
   };
   const createNewInvoice = (method: PaymentMethod, source?: Invoice, proposal?: InvoiceDraftProposal) => {
+    if (proposal) {
+      const invoice = createInvoiceWithProposal(method, proposal);
+      if (!invoice) { toast.error("The invoice proposal could not be saved. No draft was created. Check available storage and try again."); return; }
+      setPaymentDialogOpen(false);
+      void navigate({ to: "/studio", search: { invoice: invoice.id } });
+      return;
+    }
     const invoice = source ? newInvoiceFromIssued(source.id, method) : newInvoice(undefined, method);
     if (!invoice) { toast.error("A new invoice could not be created. Check available storage."); return; }
-    if (proposal) {
-      const client = proposal.clientId ? data.clients.find(item => item.id === proposal.clientId) ?? null : null;
-      const issueDate = proposal.issueDate ?? invoice.issueDate;
-      const paymentTerms = proposal.paymentTermsDays ?? invoice.paymentTerms;
-      const proposedInvoice: Invoice = {
-        ...invoice,
-        client: client ? { ...client } : null,
-        currency: proposal.currency ?? client?.currency ?? invoice.currency,
-        issueDate,
-        dueDate: proposal.dueDate ?? (proposal.paymentTermsDays !== null ? dueDate(issueDate, paymentTerms) : invoice.dueDate),
-        paymentTerms,
-        items: proposal.items.map(item => ({
-          id: uid(),
-          description: item.description.trim(),
-          detail: item.detail.trim(),
-          quantity: item.quantity ?? 0,
-          price: item.unitPrice ?? 0,
-        })),
-        ...(client ? {
-          treatment: taxSuggestion(invoice.business, client).treatment,
-          taxReviewed: false,
-          taxBasis: "",
-        } : {}),
-      };
-      if (!saveInvoice(proposedInvoice)) {
-        toast.error("The invoice proposal could not be saved. The blank draft is still available.");
-        void navigate({ to: "/studio", search: { invoice: invoice.id } });
-        setPaymentDialogOpen(false);
-        return;
-      }
-    }
     setPaymentDialogOpen(false);
     void navigate({ to: "/studio", search: { invoice: invoice.id } });
   };
@@ -259,7 +236,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
       }),
     });
   };
-  const changeElementTextStyle = (id: string, key: string, changes: Partial<TypographyStyle> | null) => {
+  const changeElementTextStyle = (id: string, key: string, changes: { [StyleKey in keyof TypographyStyle]?: TypographyStyle[StyleKey] | undefined } | null) => {
     const element = draft.elements.find(item => item.id === id);
     if (!element) return;
     const textStyles = { ...(element.textStyles ?? {}) };

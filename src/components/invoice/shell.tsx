@@ -9,7 +9,7 @@ const nav = [{ label: 'Workspace', to: '/', icon: LayoutGrid }, { label: 'Invoic
 export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const pathname = useRouterState({ select: s => s.location.pathname }); const active = nav.find(n => n.to === pathname); const { storageError, user, signOut } = useStudio();
-  const metadataName = user?.user_metadata?.full_name ?? user?.user_metadata?.name;
+  const metadataName = user?.user_metadata?.["full_name"] ?? user?.user_metadata?.["name"];
   const displayName = typeof metadataName === 'string' && metadataName.trim()
     ? metadataName.trim()
     : user?.email?.split('@')[0] || 'Profile';

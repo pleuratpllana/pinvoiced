@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NewInvoiceFlow } from "@/components/invoice/new-invoice-flow";
+import { QUICK_PROMPTS, resolveQuickPrompt } from "@/lib/ai/quick-prompts";
+import { supabase } from "@/integrations/supabase/client";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
 import { createInvoice, dueDate, emptyClient, initialData, today, type Invoice, type PaymentMethod, type StudioData } from "@/lib/invoice/model";
 
@@ -37,13 +39,83 @@ async function choosePaymentMethod(method: "Local bank account" | "Payoneer") {
   await screen.findByRole("heading", { name: "How would you like to start?" });
 }
 
-async function chooseInvoiceOption(label: string, option: RegExp) {
-  fireEvent.keyDown(screen.getByRole("combobox", { name: label }), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("option", { name: option }));
-}
-
 describe("new invoice creation flow", () => {
-  beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); });
+  beforeEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); Element.prototype.scrollIntoView = vi.fn(); });
+
+  it.each(QUICK_PROMPTS)("submits the complete $title prompt through invoice drafting", async quickPrompt => {
+    vi.spyOn(supabase.auth, "getSession").mockResolvedValue({
+      data: { session: { access_token: "test-access-token" } },
+    } as Awaited<ReturnType<typeof supabase.auth.getSession>>);
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({
+      proposal: {
+        clientId: null,
+        clientMatch: "not_found",
+        currency: null,
+        issueDate: null,
+        dueDate: null,
+        paymentTermsDays: null,
+        requestedTotal: null,
+        items: [{ description: "Proposed service", detail: "", quantity: 1, unitPrice: 10 }],
+        missingDetails: [],
+      },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<NewInvoiceFlow open onOpenChange={vi.fn()} data={invoiceData()} onCreate={vi.fn()} />);
+
+    await choosePaymentMethod("Local bank account");
+    fireEvent.click(screen.getByRole("button", { name: /Describe with AI/ }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(quickPrompt.title) }));
+
+    await screen.findByRole("heading", { name: "Review invoice proposal" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("/api/ai-assist");
+    expect(JSON.parse(String(options.body))).toMatchObject({
+      mode: "invoice-draft",
+      description: resolveQuickPrompt(quickPrompt.prompt),
+    });
+    expect(screen.getByRole("button", { name: "Approve and open draft" })).toBeEnabled();
+  });
+
+  it("resolves the Dorrington invoice date from the local calendar date", () => {
+    const prompt = QUICK_PROMPTS.find(item => item.id === "dorrington-maintenance")!;
+    expect(resolveQuickPrompt(prompt.prompt, new Date(2026, 11, 4))).toContain("Invoice date: 2026-12-04.");
+  });
+
+  it("continues to submit manually entered descriptions through the same review flow", async () => {
+    vi.spyOn(supabase.auth, "getSession").mockResolvedValue({
+      data: { session: { access_token: "test-access-token" } },
+    } as Awaited<ReturnType<typeof supabase.auth.getSession>>);
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({
+      proposal: {
+        clientId: null,
+        clientMatch: "not_found",
+        currency: null,
+        issueDate: null,
+        dueDate: null,
+        paymentTermsDays: null,
+        requestedTotal: null,
+        items: [{ description: "Proposed service", detail: "", quantity: 1, unitPrice: 10 }],
+        missingDetails: [],
+      },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onCreate = vi.fn();
+    render(<NewInvoiceFlow open onOpenChange={vi.fn()} data={invoiceData()} onCreate={onCreate} />);
+
+    await choosePaymentMethod("Local bank account");
+    fireEvent.click(screen.getByRole("button", { name: /Describe with AI/ }));
+    fireEvent.change(screen.getByLabelText("Work and invoice details"), { target: { value: "Manual invoice description" } });
+    fireEvent.click(screen.getByRole("button", { name: "Prepare proposal" }));
+
+    await screen.findByRole("heading", { name: "Review invoice proposal" });
+    expect(JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body))).toMatchObject({
+      mode: "invoice-draft",
+      description: "Manual invoice description",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Approve and open draft" }));
+    expect(onCreate).toHaveBeenCalledWith("bank", undefined, expect.objectContaining({ clientId: null }));
+  });
 
   it("creates from scratch using the method selected in the first step", async () => {
     const onCreate = vi.fn<(method: PaymentMethod, source?: Invoice) => void>();
@@ -54,15 +126,14 @@ describe("new invoice creation flow", () => {
     expect(onCreate).toHaveBeenCalledWith("payoneer");
   });
 
-  it("defaults reuse to the latest issued invoice for the selected client", async () => {
+  it("defaults reuse to the latest issued invoice", async () => {
     const onCreate = vi.fn<(method: PaymentMethod, source?: Invoice) => void>();
     render(<NewInvoiceFlow open onOpenChange={vi.fn()} data={invoiceData()} onCreate={onCreate} />);
 
     await choosePaymentMethod("Local bank account");
     fireEvent.click(screen.getByRole("button", { name: /Reuse an issued invoice/ }));
-    await chooseInvoiceOption("Choose client for invoice reuse", /Flow Client/);
-    expect(screen.getByRole("combobox", { name: "Choose client for invoice reuse" })).toHaveTextContent("Flow Client");
-    expect(screen.getByRole("combobox", { name: "Choose issued invoice to reuse" })).toHaveTextContent("INV-LATEST");
+    const latest = await screen.findByRole("button", { name: /Use INV-LATEST for Flow Client/ });
+    expect(latest).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Use this invoice" }));
     expect(onCreate).toHaveBeenCalledWith("bank", expect.objectContaining({ id: "invoice-latest" }));
   });
@@ -73,8 +144,7 @@ describe("new invoice creation flow", () => {
 
     await choosePaymentMethod("Payoneer");
     fireEvent.click(screen.getByRole("button", { name: /Reuse an issued invoice/ }));
-    await chooseInvoiceOption("Choose client for invoice reuse", /Flow Client/);
-    await chooseInvoiceOption("Choose issued invoice to reuse", /INV-OLD/);
+    fireEvent.click(await screen.findByRole("button", { name: /Use INV-OLD for Flow Client/ }));
     fireEvent.click(screen.getByRole("button", { name: "Use this invoice" }));
     expect(onCreate).toHaveBeenCalledWith("payoneer", expect.objectContaining({ id: "invoice-old" }));
   });

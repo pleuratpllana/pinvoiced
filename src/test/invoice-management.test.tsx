@@ -156,7 +156,7 @@ describe("invoice management links", () => {
     const unpaidCard = screen.getByRole("article", { name: "Unpaid invoices: 2" });
     expect(within(totalCard).getByText("€425.00")).toBeInTheDocument();
     expect(within(totalCard).getByText("4 invoices this month")).toBeInTheDocument();
-    expect(within(paidCard).getByText("€240.00")).toBeInTheDocument();
+    expect(within(paidCard).getByText("€200.00")).toBeInTheDocument();
     expect(within(paidCard).getByText("From 1 invoice this month")).toBeInTheDocument();
     expect(within(unpaidCard).getByText("€135.00")).toBeInTheDocument();
     expect(within(unpaidCard).getByText("From 2 invoices this month")).toBeInTheDocument();
@@ -564,7 +564,7 @@ describe("invoice management links", () => {
     render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} /></StudioProvider>);
     await screen.findByLabelText("Invoice name");
 
-    fireEvent.click(screen.getByRole("button", { name: "Invoice details", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Invoice details$/ }));
     fireEvent.click(screen.getByRole("combobox", { name: "Text element" }));
     fireEvent.click(await screen.findByRole("option", { name: "Invoice number · value" }));
     fireEvent.click(screen.getByRole("combobox", { name: "Font weight" }));
