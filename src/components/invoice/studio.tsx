@@ -730,14 +730,16 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
                       key={`${page}-${element.id}`}
                       className={`document-element canvas-element kind-${element.kind} ${selectedElementId === element.id ? "element-selected" : ""} ${element.locked ? "element-locked" : ""}`}
                       position={{ x: element.x, y: element.y }}
-                      size={{ width: element.width, height: element.height }}
+                      size={{ width: element.width, height: element.kind === "business" ? Math.max(element.height, 360) : element.height }}
                       {...(snapToGrid ? { dragGrid: [gridSpacing, gridSpacing] as [number, number] } : {})}
                       bounds="parent"
                       cancel=".inline-field-trigger, .inline-field-control, .invoice-field-actions, .invoice-add-field, .invoice-logo-remove, .invoice-term-add"
                       disableDragging={lock || element.locked || previewMode}
-                      enableResizing={!lock && !element.locked && !previewMode}
+                      enableResizing={!lock && !previewMode && (!element.locked || element.kind === "business") ? element.kind === "business" ? { top: false, right: false, bottom: true, left: false, topRight: false, bottomRight: false, bottomLeft: false, topLeft: false } : true : false}
+                      resizeHandleClasses={element.kind === "business" ? { bottom: "business-height-resize-handle" } : undefined}
+                      resizeHandleStyles={element.kind === "business" ? { bottom: { position: "absolute", bottom: -5, left: "50%", width: 38, height: 8, marginLeft: -19, border: "1px solid var(--selection)", borderRadius: 999, background: "var(--paper-white)", boxShadow: "0 1px 4px oklch(0 0 0 / .2)", cursor: "ns-resize" } } : undefined}
                       minWidth={24}
-                      minHeight={16}
+                      minHeight={element.kind === "business" ? 360 : 16}
                       onMouseDown={() => selectElement(element.id)}
                       onDrag={(_event, position) => showDragFeedback(element, position.x, position.y)}
                       onDragStop={(_event, position) => { setDragFeedback(null); changeElement(element.id, { x: snapToGrid ? Math.round(position.x / gridSpacing) * gridSpacing : position.x, y: snapToGrid ? Math.round(position.y / gridSpacing) * gridSpacing : position.y }); }}

@@ -297,7 +297,9 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .recent-invoice-link { display:flex; align-items:center; flex:1; min-width:0; gap:12px; color:inherit; }.recent-invoice-open { display:flex; align-items:center; flex:1; min-width:0; gap:12px; color:inherit; }.recent-invoice-amount { flex:0 0 85px; text-align:right; font-weight:500; }.recent-invoice .record-actions-trigger { margin-left:2px; }
 .studio-start-invoice-row { display:flex; align-items:center; width:100%; border-bottom:1px solid var(--border); }.studio-start .studio-start-invoice-open { display:flex; justify-content:space-between; flex:1; min-width:0; height:auto; padding:13px 10px; text-align:left; background:transparent; }.studio-start-invoice-open > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.studio-start-invoice-open > span:nth-child(2) { color:var(--muted-foreground); font-size:10px; }.studio-start-invoice-row .record-actions-trigger { margin-right:7px; }
 .document-business { padding-top:14px; box-sizing:border-box; height:100%; min-height:inherit; }
-.document-business > .document-section-heading { margin-top:64px; margin-bottom:2px; }
+.document-business > .document-section-heading { margin-bottom:2px; }
+.kind-business:not(.element-selected) .business-height-resize-handle { opacity:0; pointer-events:none; }
+.kind-business.element-selected .business-height-resize-handle { opacity:1; pointer-events:auto; }
 .document-issuer-title { display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
 .document-issuer-title h2 { margin:0 0 8px; }
 .document-issuer-label { color:var(--paper-white); font-size:8px; font-weight:500; line-height:1.2; }

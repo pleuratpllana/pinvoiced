@@ -67,6 +67,38 @@ describe("invoice studio autosave", () => {
     await waitFor(() => expect(screen.getByLabelText("Invoice name")).toHaveValue("Quietly autosaved"));
   });
 
+  it("resizes the sender box from its bottom edge and carries the new height into print output", async () => {
+    let invoiceId = "";
+    const { container } = render(<NewDraftStudio onReady={id => { invoiceId = id; }} />);
+    await waitFor(() => expect(screen.getByLabelText("Invoice name")).toBeInTheDocument());
+
+    const senderBox = container.querySelector<HTMLElement>(".studio-canvas .kind-business");
+    expect(senderBox).toHaveStyle({ height: "360px" });
+    const resizeGrip = senderBox?.querySelector<HTMLElement>(".business-height-resize-handle");
+    expect(resizeGrip).toBeInTheDocument();
+
+    if (!senderBox || !resizeGrip) throw new Error("Sender resize handle should be available.");
+    vi.spyOn(senderBox, "getBoundingClientRect").mockReturnValue({
+      x: 32, y: 32, width: 200, height: 360, top: 32, right: 232, bottom: 392, left: 32,
+      toJSON: () => ({}),
+    });
+    Object.defineProperty(senderBox, "offsetHeight", { configurable: true, get: () => Number.parseFloat(senderBox.style.height) || 360 });
+    fireEvent.mouseDown(senderBox);
+    fireEvent.mouseDown(resizeGrip, { button: 0, clientX: 132, clientY: 392 });
+    fireEvent.mouseMove(window, { clientX: 132, clientY: 452 });
+    fireEvent.mouseUp(window, { clientX: 132, clientY: 452 });
+
+    await waitFor(() => {
+      const printSender = container.querySelector<HTMLElement>(".print-document .kind-business");
+      expect(printSender?.style.minHeight).toBe("420px");
+    });
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}");
+      const senderElement = saved.invoices?.find((invoice: { id: string }) => invoice.id === invoiceId)?.elements?.find((element: { kind: string }) => element.kind === "business");
+      expect(senderElement?.height).toBe(420);
+    });
+  });
+
   it("saves a complete AI invoice proposal atomically with its client and unit price", async () => {
     let store!: ReturnType<typeof useStudio>;
     function CaptureStore() { store = useStudio(); return null; }

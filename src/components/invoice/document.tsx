@@ -163,6 +163,10 @@ export function ElementContent({
   switch (el.kind) {
     case "business": {
       const fields = invoice.issuerFields ?? DEFAULT_ISSUER_FIELDS;
+      const recipientElement = invoice.elements.find((element) => element.kind === "client");
+      const issuerHeadingMarginTop = recipientElement
+        ? recipientElement.y + recipientElement.padding - el.y - el.padding - 14
+        : 50;
       const displayFields: IssuerField[] = fields.includes("logo")
         ? ["logo", "name", ...fields.filter((key) => key !== "logo" && key !== "name")]
         : ["name", ...fields.filter((key) => key !== "name")];
@@ -180,7 +184,7 @@ export function ElementContent({
       const compactLabels: Partial<Record<IssuerField, string>> = { website: "W", email: "E", phone: "P", address: "A", registrationNumber: "FBN", fiscalNumber: "Fiscal", vatNumber: "VAT" };
       return (
         <div className="document-business">
-          <div className="document-section-heading"><div className="document-issuer-title"><span className="document-issuer-label">From</span><h2 data-typography-key="business.title" style={elementTextStyle(el, "business.title")}>Pleurat Pllana</h2></div>{editable && addFieldSelect("issuer", fields, [{ key: "logo", label: "Company logo" }, ...Object.entries(definitions).map(([key, value]) => ({ key: key as IssuerField, label: value.label }))], onIssuerFieldsChange ?? (() => {}))}</div>
+          <div className="document-section-heading" style={{ marginTop: issuerHeadingMarginTop }}><div className="document-issuer-title"><span className="document-issuer-label">From</span><h2 data-typography-key="business.title" style={elementTextStyle(el, "business.title")}>Pleurat Pllana</h2></div>{editable && addFieldSelect("issuer", fields, [{ key: "logo", label: "Company logo" }, ...Object.entries(definitions).map(([key, value]) => ({ key: key as IssuerField, label: value.label }))], onIssuerFieldsChange ?? (() => {}))}</div>
           <div className="document-business-fields">
             {displayFields.map((key) => {
               const index = fields.indexOf(key);

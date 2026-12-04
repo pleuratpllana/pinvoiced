@@ -15,6 +15,7 @@ describe("invoice document layout", () => {
     data.business.registrationNumber = "FBN-123";
     data.business.iban = "XK051212012345678906";
     const invoice = createInvoice(data);
+    invoice.elements.find(element => element.kind === "business")!.height = 300;
     invoice.paymentInstructions = "Use the invoice number as the transfer reference";
     invoice.paymentTerms = 21;
     invoice.customPaymentSummary = [{ id: "custom-1", label: "Purchase order", value: "PO-42" }];
@@ -23,6 +24,7 @@ describe("invoice document layout", () => {
 
     expect(screen.getByText("From")).toBeInTheDocument();
     expect(container.querySelector(".document-issuer-title")?.textContent).toBe("FromPleurat Pllana");
+    expect(container.querySelector(".kind-business > .document-business > .document-section-heading")).toHaveStyle({ marginTop: "50px" });
     expect(screen.getByRole("heading", { name: "Pleurat Pllana" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "To" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Invoice" })).toBeInTheDocument();
@@ -55,6 +57,18 @@ describe("invoice document layout", () => {
     expect(container.querySelector(".issuer-business-name strong")).toHaveTextContent("PSquared²");
     expect(container.querySelector(".issuer-business-name span")).toHaveTextContent("C");
     expect(screen.getByRole("heading", { name: "To" })).toBeInTheDocument();
+  });
+
+  it("keeps From aligned with To when the client section is moved", () => {
+    const invoice = createInvoice(initialData());
+    const clientElement = invoice.elements.find(element => element.kind === "client")!;
+    clientElement.y = 138;
+
+    const { container } = render(<InvoiceDocument invoice={invoice} />);
+    const businessElement = invoice.elements.find(element => element.kind === "business")!;
+    const fromHeading = container.querySelector<HTMLElement>(".kind-business > .document-business > .document-section-heading")!;
+
+    expect(businessElement.y + businessElement.padding + 14 + Number.parseFloat(fromHeading.style.marginTop)).toBe(clientElement.y + clientElement.padding);
   });
 
   it("keeps text formatting in the shared document renderer and bounds logos to their original aspect ratio", () => {
