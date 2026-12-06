@@ -14,11 +14,11 @@ const GoogleLogo = () => (
 );
 
 const showcaseFeatures = [
-  { id: 'dashboard', src: '/videos/01-dashboard.mp4', poster: '/videos/01-dashboard-poster.jpg', label: 'Your workspace', title: 'Your business, at a glance.', description: 'A clear overview of your invoices and financial activity.' },
-  { id: 'management', src: '/videos/02-invoice-management.mp4', poster: '/videos/02-invoice-management-poster.jpg', label: 'Invoice management', title: 'Every invoice, in its place.', description: 'Manage client invoices from one simple workspace.' },
-  { id: 'open-invoice', src: '/videos/03-open-invoice.mp4', poster: '/videos/03-open-invoice-poster.jpg', label: 'Invoice details', title: 'The details, at a glance.', description: 'Review an invoice and its current status.' },
-  { id: 'preview', src: '/videos/04-invoice-preview.mp4', poster: '/videos/04-invoice-preview-poster.jpg', label: 'Invoice preview', title: 'Professional by every detail.', description: 'Review the finished invoice before sharing it.' },
-  { id: 'editor', src: '/videos/05-create-and-edit.mp4', poster: '/videos/05-create-and-edit-poster.jpg', label: 'Invoice editor', title: 'Make every invoice count.', description: 'Create and update invoices in a focused editor.' },
+  { id: 'dashboard', src: '/videos/01-dashboard.mp4', poster: '/videos/01-dashboard-poster.jpg', title: 'Everything, in one place.', description: 'Create, manage, and track your invoices through one simple workspace.' },
+  { id: 'management', src: '/videos/02-invoice-management.mp4', poster: '/videos/02-invoice-management-poster.jpg', title: 'Every invoice, in its place.', description: 'Manage client invoices from one simple workspace.' },
+  { id: 'open-invoice', src: '/videos/03-open-invoice.mp4', poster: '/videos/03-open-invoice-poster.jpg', title: 'The details, at a glance.', description: 'Review an invoice and its current status.' },
+  { id: 'preview', src: '/videos/04-invoice-preview.mp4', poster: '/videos/04-invoice-preview-poster.jpg', title: 'Professional by every detail.', description: 'Review the finished invoice before sharing it.' },
+  { id: 'editor', src: '/videos/05-create-and-edit.mp4', poster: '/videos/05-create-and-edit-poster.jpg', title: 'Make every invoice count.', description: 'Create and update invoices in a focused editor.' },
 ];
 
 function ApplicationShowcase() {
@@ -114,18 +114,18 @@ function ApplicationShowcase() {
     if (!left || !center || !right) return;
 
     const place = () => {
-      gsap.set(left, { xPercent: -110, y: 13, z: -220, rotateY: 18, scale: 0.72, autoAlpha: 0.68, zIndex: 1, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
-      gsap.set(center, { xPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)' });
-      gsap.set(right, { xPercent: 10, y: 13, z: -220, rotateY: -18, scale: 0.72, autoAlpha: 0.68, zIndex: 2, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
+      gsap.set(left, { xPercent: -110, yPercent: -50, y: 13, z: -220, rotateY: 18, scale: 0.72, autoAlpha: 0.68, zIndex: 1, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
+      gsap.set(center, { xPercent: -50, yPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)' });
+      gsap.set(right, { xPercent: 10, yPercent: -50, y: 13, z: -220, rotateY: -18, scale: 0.72, autoAlpha: 0.68, zIndex: 2, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
     };
     place();
     if (reducedMotion || isMobile) return;
 
     const delay = window.setTimeout(() => {
       const timeline = gsap.timeline({ onComplete: () => setActiveIndex(index => (index + 1) % showcaseFeatures.length) });
-      timeline.to(left, { xPercent: -200, z: -440, scale: 0.55, rotateY: 26, autoAlpha: 0, duration: 0.85, ease: 'power3.inOut' }, 0);
-      timeline.to(center, { xPercent: -110, y: 13, z: -220, rotateY: 18, scale: 0.72, autoAlpha: 0.68, zIndex: 1, boxShadow: '0 12px 26px rgba(0,0,0,.24)', duration: 0.85, ease: 'power3.inOut' }, 0);
-      timeline.to(right, { xPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)', duration: 0.85, ease: 'power3.inOut' }, 0);
+      timeline.to(left, { xPercent: -200, yPercent: -50, z: -440, scale: 0.55, rotateY: 26, autoAlpha: 0, duration: 0.85, ease: 'power3.inOut' }, 0);
+      timeline.to(center, { xPercent: -110, yPercent: -50, y: 13, z: -220, rotateY: 18, scale: 0.72, autoAlpha: 0.68, zIndex: 1, boxShadow: '0 12px 26px rgba(0,0,0,.24)', duration: 0.85, ease: 'power3.inOut' }, 0);
+      timeline.to(right, { xPercent: -50, yPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)', duration: 0.85, ease: 'power3.inOut' }, 0);
       gsap.to(copyRef.current, { autoAlpha: 0, y: 8, duration: 0.28, ease: 'power1.in' });
     }, 6000);
 
@@ -197,7 +197,6 @@ function ApplicationShowcase() {
           })}
         </div>
         <div className="auth-showcase-copy" ref={copyRef}>
-          <span className="auth-showcase-label">{active.label}</span>
           <h2>{active.title}</h2>
           <p>{active.description}</p>
         </div>
