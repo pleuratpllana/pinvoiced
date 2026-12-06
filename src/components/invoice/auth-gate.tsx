@@ -115,16 +115,17 @@ function ApplicationShowcase() {
 
   return (
     <div className="auth-showcase" aria-hidden="true">
-      <div className="auth-showcase-stage" ref={stageRef}>
-        {showcaseFeatures.map((feature, index) => {
-          const position = getPosition(index);
-          const isActive = feature.id === active.id;
-          const isWarm = isActive
-            || index === (activeIndex + 1) % showcaseFeatures.length
-            || (!isMobile && index === (activeIndex + showcaseFeatures.length - 1) % showcaseFeatures.length)
-            || (!isMobile && index === (activeIndex + 2) % showcaseFeatures.length);
-          return (
-            <div className={`auth-showcase-card auth-showcase-card--${position}`} data-position={position} key={feature.id}>
+      <div className="auth-showcase-content">
+        <div className="auth-showcase-stage" ref={stageRef}>
+          {showcaseFeatures.map((feature, index) => {
+            const position = getPosition(index);
+            const isActive = feature.id === active.id;
+            const isWarm = isActive
+              || index === (activeIndex + 1) % showcaseFeatures.length
+              || (!isMobile && index === (activeIndex + showcaseFeatures.length - 1) % showcaseFeatures.length)
+              || (!isMobile && index === (activeIndex + 2) % showcaseFeatures.length);
+            return (
+              <div className={`auth-showcase-card auth-showcase-card--${position}`} data-position={position} key={feature.id}>
               <img
                 className="auth-showcase-poster"
                 src={posterFrames[feature.id]}
@@ -190,14 +191,15 @@ function ApplicationShowcase() {
                   setFailedVideos(previous => new Set(previous).add(feature.id));
                 }}
               />
-            </div>
-          );
-        })}
-      </div>
-      <div className="auth-showcase-copy" ref={copyRef}>
-        <span className="auth-showcase-label">{active.label}</span>
-        <h2>{active.title}</h2>
-        <p>{active.description}</p>
+              </div>
+            );
+          })}
+        </div>
+        <div className="auth-showcase-copy" ref={copyRef}>
+          <span className="auth-showcase-label">{active.label}</span>
+          <h2>{active.title}</h2>
+          <p>{active.description}</p>
+        </div>
       </div>
     </div>
   );
