@@ -25,6 +25,10 @@ function ApplicationShowcase() {
   const stageRef = useRef<HTMLDivElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
+  const [readyVideos, setReadyVideos] = useState<Set<string>>(() => new Set());
+  const [failedVideos, setFailedVideos] = useState<Set<string>>(() => new Set());
+  const posterFramesRef = useRef(new Map<string, string>());
+  const [posterFrames, setPosterFrames] = useState<Record<string, string>>({});
   const [activeIndex, setActiveIndex] = useState(0);
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches);
   const [reducedMotion, setReducedMotion] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -44,17 +48,25 @@ function ApplicationShowcase() {
     };
   }, []);
 
-  const cards = [
-    showcaseFeatures[(activeIndex + showcaseFeatures.length - 1) % showcaseFeatures.length],
-    showcaseFeatures[activeIndex],
-    showcaseFeatures[(activeIndex + 1) % showcaseFeatures.length],
-  ];
   const active = showcaseFeatures[activeIndex];
+
+  const getPosition = (featureIndex: number) => {
+    if (featureIndex === activeIndex) return 'center';
+    if (featureIndex === (activeIndex + showcaseFeatures.length - 1) % showcaseFeatures.length) return 'left';
+    if (featureIndex === (activeIndex + 1) % showcaseFeatures.length) return 'right';
+    return 'queued';
+  };
 
   useEffect(() => {
     for (const feature of showcaseFeatures) {
       const video = videoRefs.current.get(feature.id);
       if (!video) continue;
+      const featureIndex = showcaseFeatures.findIndex(item => item.id === feature.id);
+      const isWarmed = featureIndex === activeIndex
+        || featureIndex === (activeIndex + 1) % showcaseFeatures.length
+        || (!isMobile && featureIndex === (activeIndex + showcaseFeatures.length - 1) % showcaseFeatures.length)
+        || (!isMobile && featureIndex === (activeIndex + 2) % showcaseFeatures.length);
+      video.preload = isWarmed ? 'auto' : 'metadata';
       if (feature.id === active.id && !reducedMotion) {
         video.playbackRate = isMobile ? 1 : 1.25;
         void video.play().catch(() => undefined);
@@ -62,7 +74,7 @@ function ApplicationShowcase() {
         video.pause();
       }
     }
-  }, [active.id, isMobile, reducedMotion]);
+  }, [active.id, activeIndex, isMobile, reducedMotion]);
 
   useLayoutEffect(() => {
     if (!copyRef.current) return;
@@ -104,20 +116,36 @@ function ApplicationShowcase() {
   return (
     <div className="auth-showcase" aria-hidden="true">
       <div className="auth-showcase-stage" ref={stageRef}>
-        {cards.map((feature, index) => {
-          const position = index === 0 ? 'left' : index === 1 ? 'center' : 'right';
+        {showcaseFeatures.map((feature, index) => {
+          const position = getPosition(index);
           const isActive = feature.id === active.id;
+          const isWarm = isActive
+            || index === (activeIndex + 1) % showcaseFeatures.length
+            || (!isMobile && index === (activeIndex + showcaseFeatures.length - 1) % showcaseFeatures.length)
+            || (!isMobile && index === (activeIndex + 2) % showcaseFeatures.length);
           return (
             <div className={`auth-showcase-card auth-showcase-card--${position}`} data-position={position} key={feature.id}>
+              <img
+                className="auth-showcase-poster"
+                src={posterFrames[feature.id]}
+                data-poster-ready={Boolean(posterFrames[feature.id])}
+                data-video-ready={readyVideos.has(feature.id)}
+                data-video-error={failedVideos.has(feature.id)}
+                alt=""
+                draggable="false"
+              />
               <video
                 ref={node => { if (node) videoRefs.current.set(feature.id, node); else videoRefs.current.delete(feature.id); }}
                 className="auth-showcase-video"
                 src={feature.src}
+                poster={posterFrames[feature.id]}
+                data-frame-ready={readyVideos.has(feature.id)}
+                data-frame-error={failedVideos.has(feature.id)}
                 autoPlay={isActive && !reducedMotion}
                 loop
                 muted
                 playsInline
-                preload={isActive || position === 'right' ? 'auto' : 'metadata'}
+                preload={isWarm ? 'auto' : 'metadata'}
                 onLoadedMetadata={event => {
                   const video = event.currentTarget;
                   if (isActive) {
@@ -127,6 +155,39 @@ function ApplicationShowcase() {
                     video.currentTime = Math.min(1, video.duration / 3 || 0);
                     video.pause();
                   }
+                }}
+                onLoadedData={event => {
+                  setReadyVideos(previous => new Set(previous).add(feature.id));
+                  const video = event.currentTarget;
+                  video.dataset.frameReady = 'true';
+                  if (!posterFramesRef.current.has(feature.id) && video.videoWidth > 0) {
+                    try {
+                      const canvas = document.createElement('canvas');
+                      const scale = Math.min(1, 720 / video.videoWidth);
+                      canvas.width = Math.round(video.videoWidth * scale);
+                      canvas.height = Math.round(video.videoHeight * scale);
+                      const context = canvas.getContext('2d');
+                      if (context) {
+                        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+                        const frame = canvas.toDataURL('image/jpeg', 0.72);
+                        posterFramesRef.current.set(feature.id, frame);
+                        setPosterFrames(previous => ({ ...previous, [feature.id]: frame }));
+                      }
+                    } catch {
+                      // The decoded video frame remains visible if poster extraction is unavailable.
+                    }
+                  }
+                  if ('requestVideoFrameCallback' in video) {
+                    video.requestVideoFrameCallback(() => {
+                      video.dataset.framePresented = 'true';
+                    });
+                  }
+                }}
+                onCanPlay={event => {
+                  setReadyVideos(previous => new Set(previous).add(feature.id));
+                }}
+                onError={() => {
+                  setFailedVideos(previous => new Set(previous).add(feature.id));
                 }}
               />
             </div>

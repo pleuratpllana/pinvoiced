@@ -1130,12 +1130,19 @@ body { background:var(--canvas); }
   overflow: hidden;
   border: 1px solid rgb(255 255 255 / 82%);
   border-radius: 10px;
-  background: #111;
+  background: transparent;
   transform-style: preserve-3d;
   backface-visibility: hidden;
   will-change: transform, opacity, box-shadow;
 }
-.auth-showcase-video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.auth-showcase-card--queued { visibility: hidden; opacity: 0; z-index: 0; }
+.auth-showcase-poster,.auth-showcase-video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.auth-showcase-poster { z-index: 1; opacity: 0; transition: opacity 240ms ease-out; }
+.auth-showcase-poster[data-poster-ready='true'] { opacity: 1; }
+.auth-showcase-poster[data-video-ready='true']:not([data-video-error='true']) { opacity: 0; }
+.auth-showcase-video { z-index: 2; opacity: 0; transition: opacity 240ms ease-out; }
+.auth-showcase-video[data-frame-ready='true']:not([data-frame-error='true']) { opacity: 1; }
+.auth-showcase-video[data-frame-error='true'] { opacity: 0; }
 .auth-showcase-copy {
   position: absolute;
   z-index: 5;
