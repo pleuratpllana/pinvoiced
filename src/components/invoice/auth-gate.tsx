@@ -14,11 +14,11 @@ const GoogleLogo = () => (
 );
 
 const showcaseFeatures = [
-  { id: 'dashboard', src: '/videos/01-dashboard.mp4', label: 'Your workspace', title: 'Your business, at a glance.', description: 'A clear overview of your invoices and financial activity.' },
-  { id: 'management', src: '/videos/02-invoice-management.mp4', label: 'Invoice management', title: 'Every invoice, in its place.', description: 'Manage client invoices from one simple workspace.' },
-  { id: 'open-invoice', src: '/videos/03-open-invoice.mp4', label: 'Invoice details', title: 'The details, at a glance.', description: 'Review an invoice and its current status.' },
-  { id: 'preview', src: '/videos/04-invoice-preview.mp4', label: 'Invoice preview', title: 'Professional by every detail.', description: 'Review the finished invoice before sharing it.' },
-  { id: 'editor', src: '/videos/05-create-and-edit.mp4', label: 'Invoice editor', title: 'Make every invoice count.', description: 'Create and update invoices in a focused editor.' },
+  { id: 'dashboard', src: '/videos/01-dashboard.mp4', poster: '/videos/01-dashboard-poster.jpg', label: 'Your workspace', title: 'Your business, at a glance.', description: 'A clear overview of your invoices and financial activity.' },
+  { id: 'management', src: '/videos/02-invoice-management.mp4', poster: '/videos/02-invoice-management-poster.jpg', label: 'Invoice management', title: 'Every invoice, in its place.', description: 'Manage client invoices from one simple workspace.' },
+  { id: 'open-invoice', src: '/videos/03-open-invoice.mp4', poster: '/videos/03-open-invoice-poster.jpg', label: 'Invoice details', title: 'The details, at a glance.', description: 'Review an invoice and its current status.' },
+  { id: 'preview', src: '/videos/04-invoice-preview.mp4', poster: '/videos/04-invoice-preview-poster.jpg', label: 'Invoice preview', title: 'Professional by every detail.', description: 'Review the finished invoice before sharing it.' },
+  { id: 'editor', src: '/videos/05-create-and-edit.mp4', poster: '/videos/05-create-and-edit-poster.jpg', label: 'Invoice editor', title: 'Make every invoice count.', description: 'Create and update invoices in a focused editor.' },
 ];
 
 function ApplicationShowcase() {
@@ -27,8 +27,7 @@ function ApplicationShowcase() {
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
   const [readyVideos, setReadyVideos] = useState<Set<string>>(() => new Set());
   const [failedVideos, setFailedVideos] = useState<Set<string>>(() => new Set());
-  const posterFramesRef = useRef(new Map<string, string>());
-  const [posterFrames, setPosterFrames] = useState<Record<string, string>>({});
+  const [postersReady, setPostersReady] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches);
   const [reducedMotion, setReducedMotion] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -50,6 +49,27 @@ function ApplicationShowcase() {
 
   const active = showcaseFeatures[activeIndex];
 
+  useEffect(() => {
+    let cancelled = false;
+    const decodePoster = (src: string) => new Promise<void>(resolve => {
+      const image = new Image();
+      image.onload = () => {
+        if (typeof image.decode === 'function') void image.decode().catch(() => undefined).finally(resolve);
+        else resolve();
+      };
+      image.onerror = () => resolve();
+      image.src = src;
+      if (image.complete && image.naturalWidth > 0 && typeof image.decode === 'function') {
+        void image.decode().catch(() => undefined).finally(resolve);
+      }
+    });
+
+    void Promise.all(showcaseFeatures.map(feature => decodePoster(feature.poster))).then(() => {
+      if (!cancelled) setPostersReady(true);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
   const getPosition = (featureIndex: number) => {
     if (featureIndex === activeIndex) return 'center';
     if (featureIndex === (activeIndex + showcaseFeatures.length - 1) % showcaseFeatures.length) return 'left';
@@ -64,7 +84,6 @@ function ApplicationShowcase() {
       const featureIndex = showcaseFeatures.findIndex(item => item.id === feature.id);
       const isWarmed = featureIndex === activeIndex
         || featureIndex === (activeIndex + 1) % showcaseFeatures.length
-        || (!isMobile && featureIndex === (activeIndex + showcaseFeatures.length - 1) % showcaseFeatures.length)
         || (!isMobile && featureIndex === (activeIndex + 2) % showcaseFeatures.length);
       video.preload = isWarmed ? 'auto' : 'metadata';
       if (feature.id === active.id && !reducedMotion) {
@@ -88,7 +107,7 @@ function ApplicationShowcase() {
 
   useLayoutEffect(() => {
     const stage = stageRef.current;
-    if (!stage) return;
+    if (!stage || !postersReady) return;
     const left = stage.querySelector<HTMLElement>('[data-position="left"]');
     const center = stage.querySelector<HTMLElement>('[data-position="center"]');
     const right = stage.querySelector<HTMLElement>('[data-position="right"]');
@@ -111,10 +130,10 @@ function ApplicationShowcase() {
     }, 6000);
 
     return () => window.clearTimeout(delay);
-  }, [activeIndex, isMobile, reducedMotion]);
+  }, [activeIndex, isMobile, postersReady, reducedMotion]);
 
   return (
-    <div className="auth-showcase" aria-hidden="true">
+    <div className="auth-showcase" data-posters-ready={postersReady} aria-hidden="true">
       <div className="auth-showcase-content">
         <div className="auth-showcase-stage" ref={stageRef}>
           {showcaseFeatures.map((feature, index) => {
@@ -128,9 +147,9 @@ function ApplicationShowcase() {
               <div className={`auth-showcase-card auth-showcase-card--${position}`} data-position={position} key={feature.id}>
               <img
                 className="auth-showcase-poster"
-                src={posterFrames[feature.id]}
-                data-poster-ready={Boolean(posterFrames[feature.id])}
-                data-video-ready={readyVideos.has(feature.id)}
+                src={feature.poster}
+                data-poster-ready={postersReady}
+                data-video-ready={isActive && readyVideos.has(feature.id)}
                 data-video-error={failedVideos.has(feature.id)}
                 alt=""
                 draggable="false"
@@ -139,7 +158,8 @@ function ApplicationShowcase() {
                 ref={node => { if (node) videoRefs.current.set(feature.id, node); else videoRefs.current.delete(feature.id); }}
                 className="auth-showcase-video"
                 src={feature.src}
-                poster={posterFrames[feature.id]}
+                poster={feature.poster}
+                data-active={isActive}
                 data-frame-ready={readyVideos.has(feature.id)}
                 data-frame-error={failedVideos.has(feature.id)}
                 autoPlay={isActive && !reducedMotion}
@@ -153,31 +173,12 @@ function ApplicationShowcase() {
                     video.playbackRate = isMobile ? 1 : 1.25;
                     if (!reducedMotion) void video.play().catch(() => undefined);
                   } else {
-                    video.currentTime = Math.min(1, video.duration / 3 || 0);
                     video.pause();
                   }
                 }}
                 onLoadedData={event => {
                   setReadyVideos(previous => new Set(previous).add(feature.id));
                   const video = event.currentTarget;
-                  video.dataset.frameReady = 'true';
-                  if (!posterFramesRef.current.has(feature.id) && video.videoWidth > 0) {
-                    try {
-                      const canvas = document.createElement('canvas');
-                      const scale = Math.min(1, 720 / video.videoWidth);
-                      canvas.width = Math.round(video.videoWidth * scale);
-                      canvas.height = Math.round(video.videoHeight * scale);
-                      const context = canvas.getContext('2d');
-                      if (context) {
-                        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-                        const frame = canvas.toDataURL('image/jpeg', 0.72);
-                        posterFramesRef.current.set(feature.id, frame);
-                        setPosterFrames(previous => ({ ...previous, [feature.id]: frame }));
-                      }
-                    } catch {
-                      // The decoded video frame remains visible if poster extraction is unavailable.
-                    }
-                  }
                   if ('requestVideoFrameCallback' in video) {
                     video.requestVideoFrameCallback(() => {
                       video.dataset.framePresented = 'true';
