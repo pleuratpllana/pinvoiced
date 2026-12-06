@@ -114,18 +114,18 @@ function ApplicationShowcase() {
     if (!left || !center || !right) return;
 
     const place = () => {
-      gsap.set(left, { xPercent: -110, yPercent: -50, y: 13, z: -220, rotateY: 18, scale: 0.72, autoAlpha: 0.68, zIndex: 1, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
-      gsap.set(center, { xPercent: -50, yPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)' });
-      gsap.set(right, { xPercent: 10, yPercent: -50, y: 13, z: -220, rotateY: -18, scale: 0.72, autoAlpha: 0.68, zIndex: 2, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
+      gsap.set(left, { xPercent: -110, y: 13, z: -220, rotateY: 18, scale: 0.72, autoAlpha: 0.68, zIndex: 1, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
+      gsap.set(center, { xPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)' });
+      gsap.set(right, { xPercent: 10, y: 13, z: -220, rotateY: -18, scale: 0.72, autoAlpha: 0.68, zIndex: 2, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
     };
     place();
     if (reducedMotion || isMobile) return;
 
     const delay = window.setTimeout(() => {
       const timeline = gsap.timeline({ onComplete: () => setActiveIndex(index => (index + 1) % showcaseFeatures.length) });
-      timeline.to(left, { xPercent: -200, yPercent: -50, z: -440, scale: 0.55, rotateY: 26, autoAlpha: 0, duration: 0.85, ease: 'power3.inOut' }, 0);
-      timeline.to(center, { xPercent: -110, yPercent: -50, y: 13, z: -220, rotateY: 18, scale: 0.72, autoAlpha: 0.68, zIndex: 1, boxShadow: '0 12px 26px rgba(0,0,0,.24)', duration: 0.85, ease: 'power3.inOut' }, 0);
-      timeline.to(right, { xPercent: -50, yPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)', duration: 0.85, ease: 'power3.inOut' }, 0);
+      timeline.to(left, { xPercent: -200, z: -440, scale: 0.55, rotateY: 26, autoAlpha: 0, duration: 0.85, ease: 'power3.inOut' }, 0);
+      timeline.to(center, { xPercent: -110, y: 13, z: -220, rotateY: 18, scale: 0.72, autoAlpha: 0.68, zIndex: 1, boxShadow: '0 12px 26px rgba(0,0,0,.24)', duration: 0.85, ease: 'power3.inOut' }, 0);
+      timeline.to(right, { xPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)', duration: 0.85, ease: 'power3.inOut' }, 0);
       gsap.to(copyRef.current, { autoAlpha: 0, y: 8, duration: 0.28, ease: 'power1.in' });
     }, 6000);
 

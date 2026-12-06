@@ -1126,7 +1126,7 @@ body { background:var(--canvas); }
 .auth-showcase-stage { position: absolute; top: 50%; left: 50%; width: 100%; aspect-ratio: 2 / 1; transform: translate(-50%, -50%); perspective: 1200px; transform-style: preserve-3d; }
 .auth-showcase-card {
   position: absolute;
-  top: 50%;
+  top: calc(50% - 19.125cqw);
   left: 50%;
   width: 68%;
   aspect-ratio: 16 / 9;
@@ -1220,7 +1220,7 @@ body { background:var(--canvas); }
   .auth-footer { padding-top: 22px; }
   .auth-art { min-height: 340px; height: clamp(340px, 42svh, 400px); max-height: 400px; }
   .auth-showcase-stage { aspect-ratio: 3 / 1; perspective: none; }
-  .auth-showcase-card { top: 50%; left: 50%; width: min(60%, 360px); border-radius: 7px; }
+  .auth-showcase-card { top: calc(50% - 16.875cqw); left: 50%; width: min(60%, 360px); border-radius: 7px; }
   .auth-showcase-card--left,.auth-showcase-card--right { display: none; }
   .auth-showcase-copy { width: 86%; }
   .auth-showcase-copy { top: calc(50% + 16.875cqw + 24px); }
