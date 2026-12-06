@@ -1093,7 +1093,7 @@ body { background:var(--canvas); }
   background-size: cover;
   background-attachment: fixed;
 }
-.auth-shell { width: min(100%, 1680px); }
+.auth-shell { width: min(96%, 1560px); }
 .auth-frame {
   display: grid;
   grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
