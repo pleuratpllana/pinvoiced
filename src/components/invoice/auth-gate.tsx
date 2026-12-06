@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { lovable } from '@/integrations/lovable/index';
 import { supabase } from '@/integrations/supabase/client';
@@ -11,6 +11,42 @@ import logoAsset from '@/assets/pinvoicely-logo.webp.asset.json';
 const GoogleLogo = () => (
   <svg aria-hidden="true" width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
 );
+
+const showcaseVideos = [
+  { src: '/videos/01-dashboard.mp4', className: 'auth-showcase-dashboard' },
+  { src: '/videos/02-invoice-management.mp4', className: 'auth-showcase-management' },
+  { src: '/videos/04-invoice-preview.mp4', className: 'auth-showcase-preview' },
+];
+
+function ApplicationShowcase() {
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches);
+
+  useEffect(() => {
+    const breakpoint = window.matchMedia('(max-width: 640px)');
+    const updateLayout = () => setIsMobile(breakpoint.matches);
+    updateLayout();
+    breakpoint.addEventListener('change', updateLayout);
+    return () => breakpoint.removeEventListener('change', updateLayout);
+  }, []);
+
+  return (
+    <div className="auth-showcase" aria-hidden="true">
+      {(isMobile ? showcaseVideos.slice(0, 1) : showcaseVideos).map(video => (
+        <video
+          key={video.src}
+          className={`auth-showcase-video ${video.className}`}
+          src={video.src}
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="metadata"
+          onLoadedMetadata={event => { event.currentTarget.playbackRate = 1.25; }}
+        />
+      ))}
+    </div>
+  );
+}
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const { user, authReady, ready } = useStudio();
@@ -63,7 +99,9 @@ function SignIn() {
     <main className="auth-screen">
       <section className="auth-shell" aria-labelledby="auth-title">
         <div className="auth-frame">
-          <aside className="auth-art" aria-label="Abstract bronze spiral artwork" />
+          <aside className="auth-art" aria-label="Abstract spiral artwork with invoice application recordings">
+            <ApplicationShowcase />
+          </aside>
           <section className="auth-content" aria-labelledby="auth-title">
             <header className="auth-heading">
               <div className="brand"><img className="brand-logo" src={logoAsset.url} onError={event => { event.currentTarget.onerror = null; event.currentTarget.src = '/favicon.png'; }} alt="Pinvoiced" width="67" height="76" /><span className="brand-name">Pinvoiced</span></div>

@@ -1110,12 +1110,60 @@ body { background:var(--canvas); }
   box-shadow: 0 18px 70px rgb(0 0 0 / 28%);
 }
 .auth-art {
+  position: relative;
   min-height: 620px;
+  overflow: hidden;
   border-radius: 16px;
   background-color: #170b07;
   background-image: url('/images/login-spiral.jpg');
   background-position: center 48%;
   background-size: cover;
+}
+.auth-showcase { position: absolute; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; }
+.auth-showcase-video {
+  position: absolute;
+  display: block;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid rgb(255 255 255 / 76%);
+  border-radius: 10px;
+  background: #111;
+  box-shadow: 0 16px 38px rgb(0 0 0 / 42%), 0 2px 8px rgb(0 0 0 / 22%);
+  backface-visibility: hidden;
+}
+.auth-showcase-dashboard {
+  z-index: 1;
+  top: 33%;
+  left: 8%;
+  width: 78%;
+  animation: auth-showcase-float-main 10s ease-in-out infinite;
+}
+.auth-showcase-management {
+  z-index: 3;
+  top: 16%;
+  right: 1%;
+  width: 54%;
+  animation: auth-showcase-float-top 11s ease-in-out -3s infinite;
+}
+.auth-showcase-preview {
+  z-index: 4;
+  bottom: 16%;
+  left: 1%;
+  width: 57%;
+  animation: auth-showcase-float-bottom 12s ease-in-out -5s infinite;
+}
+@keyframes auth-showcase-float-main {
+  0%, 100% { transform: translateY(0) rotate(-1.4deg); }
+  50% { transform: translateY(-6px) rotate(-.6deg); }
+}
+@keyframes auth-showcase-float-top {
+  0%, 100% { transform: translateY(0) rotate(2.5deg); }
+  50% { transform: translateY(5px) rotate(1.7deg); }
+}
+@keyframes auth-showcase-float-bottom {
+  0%, 100% { transform: translateY(0) rotate(-2.2deg); }
+  50% { transform: translateY(-5px) rotate(-1.3deg); }
 }
 .auth-content {
   display: grid;
@@ -1169,4 +1217,18 @@ body { background:var(--canvas); }
   .auth-form { width: 100%; padding-top: 26px; }
   .auth-providers { width: 100%; }
   .auth-footer { padding-top: 28px; }
+  .auth-showcase-dashboard {
+    top: 50%;
+    left: 50%;
+    width: min(62%, 290px);
+    transform: translate(-50%, -50%) rotate(-1deg);
+    animation: auth-showcase-float-mobile 11s ease-in-out infinite;
+  }
+}
+@keyframes auth-showcase-float-mobile {
+  0%, 100% { transform: translate(-50%, -50%) rotate(-1deg); }
+  50% { transform: translate(-50%, calc(-50% - 3px)) rotate(-.4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-showcase-video { animation: none !important; }
 }
