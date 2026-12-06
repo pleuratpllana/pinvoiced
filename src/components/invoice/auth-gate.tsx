@@ -25,8 +25,10 @@ function ApplicationShowcase() {
   const stageRef = useRef<HTMLDivElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
-  const [readyVideos, setReadyVideos] = useState<Set<string>>(() => new Set());
+  const videoRefCallbacks = useRef(new Map<string, (node: HTMLVideoElement | null) => void>());
+  const skipPlacementRef = useRef(false);
   const [failedVideos, setFailedVideos] = useState<Set<string>>(() => new Set());
+  const [presentedVideoId, setPresentedVideoId] = useState<string | null>(null);
   const [postersReady, setPostersReady] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches);
@@ -48,6 +50,18 @@ function ApplicationShowcase() {
   }, []);
 
   const active = showcaseFeatures[activeIndex];
+
+  const getVideoRef = (id: string) => {
+    let callback = videoRefCallbacks.current.get(id);
+    if (!callback) {
+      callback = node => {
+        if (node) videoRefs.current.set(id, node);
+        else videoRefs.current.delete(id);
+      };
+      videoRefCallbacks.current.set(id, callback);
+    }
+    return callback;
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -88,7 +102,17 @@ function ApplicationShowcase() {
       video.preload = isWarmed ? 'auto' : 'metadata';
       if (feature.id === active.id && !reducedMotion) {
         video.playbackRate = isMobile ? 1 : 1.25;
-        void video.play().catch(() => undefined);
+        void video.play().then(() => {
+          if ('requestVideoFrameCallback' in video) {
+            video.requestVideoFrameCallback(() => {
+              if (!video.paused && video.dataset.active === 'true') {
+                setPresentedVideoId(feature.id);
+              }
+            });
+          } else if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+            setPresentedVideoId(feature.id);
+          }
+        }).catch(() => undefined);
       } else {
         video.pause();
       }
@@ -106,6 +130,10 @@ function ApplicationShowcase() {
   }, [activeIndex, reducedMotion]);
 
   useLayoutEffect(() => {
+    setPresentedVideoId(null);
+  }, [activeIndex]);
+
+  useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage || !postersReady) return;
     const left = stage.querySelector<HTMLElement>('[data-position="left"]');
@@ -118,18 +146,37 @@ function ApplicationShowcase() {
       gsap.set(center, { xPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)' });
       gsap.set(right, { xPercent: 10, y: 13, z: -220, rotateY: -18, scale: 0.72, autoAlpha: 0.68, zIndex: 2, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
     };
-    place();
+    if (skipPlacementRef.current) {
+      skipPlacementRef.current = false;
+      const incomingRight = stage.querySelector<HTMLElement>('[data-position="right"]');
+      if (incomingRight) gsap.set(incomingRight, { autoAlpha: 0.68 });
+    } else {
+      place();
+    }
     if (reducedMotion || isMobile) return;
 
+    let timeline: gsap.core.Timeline | undefined;
     const delay = window.setTimeout(() => {
-      const timeline = gsap.timeline({ onComplete: () => setActiveIndex(index => (index + 1) % showcaseFeatures.length) });
+      timeline = gsap.timeline({ onComplete: () => {
+        const nextIndex = (activeIndex + 1) % showcaseFeatures.length;
+        const nextRight = showcaseFeatures[(nextIndex + 1) % showcaseFeatures.length];
+        const enteringRight = stage.querySelector<HTMLElement>(`[data-feature-id="${nextRight.id}"]`);
+        gsap.set(center, { xPercent: -110, y: 13, z: -220, rotateY: 18, scale: 0.72, autoAlpha: 0.68, zIndex: 1, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
+        gsap.set(right, { xPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)' });
+        if (enteringRight) gsap.set(enteringRight, { xPercent: 10, y: 13, z: -220, rotateY: -18, scale: 0.72, autoAlpha: 0, zIndex: 2, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
+        skipPlacementRef.current = true;
+        setActiveIndex(nextIndex);
+      } });
       timeline.to(left, { xPercent: -200, z: -440, scale: 0.55, rotateY: 26, autoAlpha: 0, duration: 0.85, ease: 'power3.inOut' }, 0);
       timeline.to(center, { xPercent: -110, y: 13, z: -220, rotateY: 18, scale: 0.72, autoAlpha: 0.68, zIndex: 1, boxShadow: '0 12px 26px rgba(0,0,0,.24)', duration: 0.85, ease: 'power3.inOut' }, 0);
       timeline.to(right, { xPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)', duration: 0.85, ease: 'power3.inOut' }, 0);
       gsap.to(copyRef.current, { autoAlpha: 0, y: 8, duration: 0.28, ease: 'power1.in' });
     }, 6000);
 
-    return () => window.clearTimeout(delay);
+    return () => {
+      window.clearTimeout(delay);
+      timeline?.kill();
+    };
   }, [activeIndex, isMobile, postersReady, reducedMotion]);
 
   return (
@@ -141,56 +188,31 @@ function ApplicationShowcase() {
             const isActive = feature.id === active.id;
             const isWarm = isActive
               || index === (activeIndex + 1) % showcaseFeatures.length
-              || (!isMobile && index === (activeIndex + showcaseFeatures.length - 1) % showcaseFeatures.length)
               || (!isMobile && index === (activeIndex + 2) % showcaseFeatures.length);
             return (
-              <div className={`auth-showcase-card auth-showcase-card--${position}`} data-position={position} key={feature.id}>
+              <div className={`auth-showcase-card auth-showcase-card--${position}`} data-position={position} data-feature-id={feature.id} key={feature.id}>
               <img
                 className="auth-showcase-poster"
                 src={feature.poster}
                 data-poster-ready={postersReady}
-                data-video-ready={isActive && readyVideos.has(feature.id)}
+                data-video-presented={isActive && presentedVideoId === feature.id}
                 data-video-error={failedVideos.has(feature.id)}
                 alt=""
                 draggable="false"
               />
               <video
-                ref={node => { if (node) videoRefs.current.set(feature.id, node); else videoRefs.current.delete(feature.id); }}
+                ref={getVideoRef(feature.id)}
                 className="auth-showcase-video"
                 src={feature.src}
                 poster={feature.poster}
                 data-active={isActive}
-                data-frame-ready={readyVideos.has(feature.id)}
+                data-frame-presented={presentedVideoId === feature.id}
                 data-frame-error={failedVideos.has(feature.id)}
-                autoPlay={isActive && !reducedMotion}
                 loop
                 muted
                 playsInline
                 preload={isWarm ? 'auto' : 'metadata'}
-                onLoadedMetadata={event => {
-                  const video = event.currentTarget;
-                  if (isActive) {
-                    video.playbackRate = isMobile ? 1 : 1.25;
-                    if (!reducedMotion) void video.play().catch(() => undefined);
-                  } else {
-                    video.pause();
-                  }
-                }}
-                onLoadedData={event => {
-                  setReadyVideos(previous => new Set(previous).add(feature.id));
-                  const video = event.currentTarget;
-                  if ('requestVideoFrameCallback' in video) {
-                    video.requestVideoFrameCallback(() => {
-                      video.dataset.framePresented = 'true';
-                    });
-                  }
-                }}
-                onCanPlay={event => {
-                  setReadyVideos(previous => new Set(previous).add(feature.id));
-                }}
-                onError={() => {
-                  setFailedVideos(previous => new Set(previous).add(feature.id));
-                }}
+                onError={() => setFailedVideos(previous => previous.has(feature.id) ? previous : new Set(previous).add(feature.id))}
               />
               </div>
             );
