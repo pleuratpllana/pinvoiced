@@ -1085,18 +1085,31 @@ body { background:var(--canvas); }
 
 /* Premium two-panel authentication layout */
 .auth-screen {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   min-height: 100svh;
   padding: clamp(16px, 3.4vw, 52px);
   color: #171b27;
   background-color: #0b0908;
-  background-image: url('/images/login-spiral.jpg');
+  background-image: none;
   background-position: center 48%;
   background-size: cover;
   background-attachment: fixed;
 }
+.auth-screen::before {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  background: url('/images/login-spiral.jpg') center 48% / cover no-repeat;
+  content: '';
+  filter: blur(6px);
+  pointer-events: none;
+}
 .auth-shell { width: min(96%, 1560px); }
 .auth-frame {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
   gap: 12px;
@@ -1116,9 +1129,18 @@ body { background:var(--canvas); }
   overflow: hidden;
   border-radius: 16px;
   background-color: #170b07;
-  background-image: url('/images/login-spiral.jpg');
+  background-image: none;
   background-position: center 48%;
   background-size: cover;
+}
+.auth-art::before {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: url('/images/login-spiral.jpg') center 48% / cover no-repeat;
+  content: '';
+  filter: blur(6px);
+  pointer-events: none;
 }
 .auth-showcase { position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; overflow: hidden; pointer-events: none; }
 .auth-showcase[data-posters-ready='false'] .auth-showcase-content { visibility: hidden; }
@@ -1202,6 +1224,7 @@ body { background:var(--canvas); }
 .auth-message { grid-column: 1 / -1; border-color: #9a673b; color: #41434a; }
 @media (max-width: 900px) {
   .auth-screen { padding: 24px; background-attachment: scroll; }
+  .auth-screen::before { position: absolute; }
   .auth-frame { grid-template-columns: minmax(0, .82fr) minmax(360px, 1fr); min-height: min(850px, calc(100svh - 48px)); }
   .auth-art { min-height: 560px; }
   .auth-content { padding: 38px clamp(28px, 5vw, 58px) 25px; }
