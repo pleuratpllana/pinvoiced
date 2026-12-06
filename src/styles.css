@@ -1093,11 +1093,12 @@ body { background:var(--canvas); }
   background-size: cover;
   background-attachment: fixed;
 }
+.auth-shell { width: min(100%, 1680px); }
 .auth-frame {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
   gap: 12px;
-  width: min(100%, 1440px);
+  width: 100%;
   min-height: min(920px, calc(100svh - clamp(32px, 6.8vw, 104px)));
   padding: 12px;
   overflow: hidden;
