@@ -46,16 +46,19 @@ function SignIn() {
   }
   return (
     <main className="auth-screen">
-      <section className="auth-card">
-        <div className="brand"><img className="brand-logo" src={logoAsset.url} alt="" width="67" height="76" /><span className="brand-name">Pinvoiced</span></div>
-        <h1>{mode === 'signin' ? 'Sign in to your studio' : 'Create your studio account'}</h1>
-        <p>Your invoices, clients and settings are saved privately to your account and stay in sync everywhere you open the studio.</p>
+      <section className="auth-card" aria-labelledby="auth-title">
+        <header className="auth-heading">
+          <div className="brand"><img className="brand-logo" src={logoAsset.url} alt="" width="67" height="76" /><span className="brand-name">Pinvoiced</span></div>
+          <span className="auth-overline">Private invoice studio</span>
+          <h1 id="auth-title">{mode === 'signin' ? 'Welcome back' : 'Create your studio account'}</h1>
+          <p>Sign in to prepare and send thoughtful invoices for your clients.</p>
+        </header>
         <div className="auth-providers">
           <Button type="button" variant="outline" className="google-button" onClick={() => { void social('google'); }}><GoogleLogo />Continue with Google</Button>
         </div>
         <div className="auth-divider"><span>or with email</span></div>
         <form onSubmit={submit} className="auth-form">
-          <Label htmlFor="auth-email">Email</Label>
+          <Label htmlFor="auth-email">Email address</Label>
           <Input id="auth-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
           <Label htmlFor="auth-password">Password</Label>
           <div className="auth-password-field">
