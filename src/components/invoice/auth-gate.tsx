@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import gsap from 'gsap';
 import { Eye, EyeOff } from 'lucide-react';
 import { lovable } from '@/integrations/lovable/index';
 import { supabase } from '@/integrations/supabase/client';
@@ -12,38 +13,131 @@ const GoogleLogo = () => (
   <svg aria-hidden="true" width="18" height="18" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
 );
 
-const showcaseVideos = [
-  { src: '/videos/01-dashboard.mp4', className: 'auth-showcase-dashboard' },
-  { src: '/videos/02-invoice-management.mp4', className: 'auth-showcase-management' },
-  { src: '/videos/04-invoice-preview.mp4', className: 'auth-showcase-preview' },
+const showcaseFeatures = [
+  { id: 'dashboard', src: '/videos/01-dashboard.mp4', label: 'Your workspace', title: 'Your business, at a glance.', description: 'A clear overview of your invoices and financial activity.' },
+  { id: 'management', src: '/videos/02-invoice-management.mp4', label: 'Invoice management', title: 'Every invoice, in its place.', description: 'Manage client invoices from one simple workspace.' },
+  { id: 'open-invoice', src: '/videos/03-open-invoice.mp4', label: 'Invoice details', title: 'The details, at a glance.', description: 'Review an invoice and its current status.' },
+  { id: 'preview', src: '/videos/04-invoice-preview.mp4', label: 'Invoice preview', title: 'Professional by every detail.', description: 'Review the finished invoice before sharing it.' },
+  { id: 'editor', src: '/videos/05-create-and-edit.mp4', label: 'Invoice editor', title: 'Make every invoice count.', description: 'Create and update invoices in a focused editor.' },
 ];
 
 function ApplicationShowcase() {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const copyRef = useRef<HTMLDivElement>(null);
+  const videoRefs = useRef(new Map<string, HTMLVideoElement>());
+  const [activeIndex, setActiveIndex] = useState(0);
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches);
+  const [reducedMotion, setReducedMotion] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   useEffect(() => {
-    const breakpoint = window.matchMedia('(max-width: 640px)');
-    const updateLayout = () => setIsMobile(breakpoint.matches);
-    updateLayout();
-    breakpoint.addEventListener('change', updateLayout);
-    return () => breakpoint.removeEventListener('change', updateLayout);
+    const mobileQuery = window.matchMedia('(max-width: 640px)');
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updatePreferences = () => {
+      setIsMobile(mobileQuery.matches);
+      setReducedMotion(motionQuery.matches);
+    };
+    mobileQuery.addEventListener('change', updatePreferences);
+    motionQuery.addEventListener('change', updatePreferences);
+    return () => {
+      mobileQuery.removeEventListener('change', updatePreferences);
+      motionQuery.removeEventListener('change', updatePreferences);
+    };
   }, []);
+
+  const cards = [
+    showcaseFeatures[(activeIndex + showcaseFeatures.length - 1) % showcaseFeatures.length],
+    showcaseFeatures[activeIndex],
+    showcaseFeatures[(activeIndex + 1) % showcaseFeatures.length],
+  ];
+  const active = showcaseFeatures[activeIndex];
+
+  useEffect(() => {
+    for (const feature of showcaseFeatures) {
+      const video = videoRefs.current.get(feature.id);
+      if (!video) continue;
+      if (feature.id === active.id && !reducedMotion) {
+        video.playbackRate = isMobile ? 1 : 1.25;
+        void video.play().catch(() => undefined);
+      } else {
+        video.pause();
+      }
+    }
+  }, [active.id, isMobile, reducedMotion]);
+
+  useLayoutEffect(() => {
+    if (!copyRef.current) return;
+    gsap.killTweensOf(copyRef.current);
+    if (reducedMotion) {
+      gsap.set(copyRef.current, { autoAlpha: 1, y: 0 });
+    } else {
+      gsap.fromTo(copyRef.current, { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: 0.5, ease: 'power2.out' });
+    }
+  }, [activeIndex, reducedMotion]);
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const left = stage.querySelector<HTMLElement>('[data-position="left"]');
+    const center = stage.querySelector<HTMLElement>('[data-position="center"]');
+    const right = stage.querySelector<HTMLElement>('[data-position="right"]');
+    if (!left || !center || !right) return;
+
+    const place = () => {
+      gsap.set(left, { xPercent: -110, y: 13, z: -220, rotateY: 18, scale: 0.72, autoAlpha: 0.68, zIndex: 1, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
+      gsap.set(center, { xPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)' });
+      gsap.set(right, { xPercent: 10, y: 13, z: -220, rotateY: -18, scale: 0.72, autoAlpha: 0.68, zIndex: 2, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
+    };
+    place();
+    if (reducedMotion || isMobile) return;
+
+    const delay = window.setTimeout(() => {
+      const timeline = gsap.timeline({ onComplete: () => setActiveIndex(index => (index + 1) % showcaseFeatures.length) });
+      timeline.to(left, { xPercent: -200, z: -440, scale: 0.55, rotateY: 26, autoAlpha: 0, duration: 0.85, ease: 'power3.inOut' }, 0);
+      timeline.to(center, { xPercent: -110, y: 13, z: -220, rotateY: 18, scale: 0.72, autoAlpha: 0.68, zIndex: 1, boxShadow: '0 12px 26px rgba(0,0,0,.24)', duration: 0.85, ease: 'power3.inOut' }, 0);
+      timeline.to(right, { xPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)', duration: 0.85, ease: 'power3.inOut' }, 0);
+      gsap.to(copyRef.current, { autoAlpha: 0, y: 8, duration: 0.28, ease: 'power1.in' });
+    }, 6000);
+
+    return () => window.clearTimeout(delay);
+  }, [activeIndex, isMobile, reducedMotion]);
 
   return (
     <div className="auth-showcase" aria-hidden="true">
-      {(isMobile ? showcaseVideos.slice(0, 1) : showcaseVideos).map(video => (
-        <video
-          key={video.src}
-          className={`auth-showcase-video ${video.className}`}
-          src={video.src}
-          autoPlay
-          loop
-          muted
-          playsInline
-          preload="metadata"
-          onLoadedMetadata={event => { event.currentTarget.playbackRate = 1.25; }}
-        />
-      ))}
+      <div className="auth-showcase-stage" ref={stageRef}>
+        {cards.map((feature, index) => {
+          const position = index === 0 ? 'left' : index === 1 ? 'center' : 'right';
+          const isActive = feature.id === active.id;
+          return (
+            <div className={`auth-showcase-card auth-showcase-card--${position}`} data-position={position} key={feature.id}>
+              <video
+                ref={node => { if (node) videoRefs.current.set(feature.id, node); else videoRefs.current.delete(feature.id); }}
+                className="auth-showcase-video"
+                src={feature.src}
+                autoPlay={isActive && !reducedMotion}
+                loop
+                muted
+                playsInline
+                preload={isActive || position === 'right' ? 'auto' : 'metadata'}
+                onLoadedMetadata={event => {
+                  const video = event.currentTarget;
+                  if (isActive) {
+                    video.playbackRate = isMobile ? 1 : 1.25;
+                    if (!reducedMotion) void video.play().catch(() => undefined);
+                  } else {
+                    video.currentTime = Math.min(1, video.duration / 3 || 0);
+                    video.pause();
+                  }
+                }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div className="auth-showcase-copy" ref={copyRef}>
+        <span className="auth-showcase-label">{active.label}</span>
+        <h2>{active.title}</h2>
+        <p>{active.description}</p>
+      </div>
     </div>
   );
 }
