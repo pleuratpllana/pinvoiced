@@ -21,8 +21,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
 function SignIn() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => typeof window === 'undefined' ? '' : window.localStorage.getItem('pinvoiced-remembered-email') ?? '');
   const [password, setPassword] = useState('');
+  const [rememberEmail, setRememberEmail] = useState(() => typeof window !== 'undefined' && Boolean(window.localStorage.getItem('pinvoiced-remembered-email')));
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -32,6 +33,8 @@ function SignIn() {
     if (mode === 'signin') {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setMessage(error.message);
+      else if (rememberEmail) window.localStorage.setItem('pinvoiced-remembered-email', email);
+      else window.localStorage.removeItem('pinvoiced-remembered-email');
     } else {
       const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
       if (error) setMessage(error.message);
@@ -44,44 +47,48 @@ function SignIn() {
     const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: window.location.origin });
     if (result.error) setMessage('Sign-in did not complete. Please try again.');
   }
+  async function resetPassword() {
+    if (!email) {
+      setMessage('Enter your email address first, then choose Forgot password.');
+      document.getElementById('auth-email')?.focus();
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+    setMessage(error ? error.message : 'If an account exists for this email, a password reset link is on its way.');
+    setBusy(false);
+  }
   return (
     <main className="auth-screen">
-      <section className="auth-card" aria-labelledby="auth-title">
-        <header className="auth-heading">
-          <div className="brand"><img className="brand-logo" src={logoAsset.url} alt="" width="67" height="76" /><span className="brand-name">Pinvoiced</span></div>
-          <span className="auth-overline">Private invoice studio</span>
-          <h1 id="auth-title">{mode === 'signin' ? 'Welcome back' : 'Create your studio account'}</h1>
-          <p>Sign in to prepare and send thoughtful invoices for your clients.</p>
-        </header>
-        <div className="auth-providers">
-          <Button type="button" variant="outline" className="google-button" onClick={() => { void social('google'); }}><GoogleLogo />Continue with Google</Button>
+      <section className="auth-shell" aria-labelledby="auth-title">
+        <div className="auth-frame">
+          <aside className="auth-art" aria-label="Abstract bronze spiral artwork" />
+          <section className="auth-content" aria-labelledby="auth-title">
+            <header className="auth-heading">
+              <div className="brand"><img className="brand-logo" src={logoAsset.url} onError={event => { event.currentTarget.onerror = null; event.currentTarget.src = '/favicon.png'; }} alt="Pinvoiced" width="67" height="76" /><span className="brand-name">Pinvoiced</span></div>
+              <span className="auth-overline">Private invoice studio</span>
+              <h1 id="auth-title">{mode === 'signin' ? 'Welcome Back' : 'Create your studio account'}</h1>
+              <p>Enter your email and password to access your account</p>
+            </header>
+            <form onSubmit={submit} className="auth-form">
+              <Label htmlFor="auth-email">Email</Label>
+              <Input id="auth-email" type="email" autoComplete="email" placeholder="Enter your email" required value={email} onChange={e => setEmail(e.target.value)} />
+              <Label htmlFor="auth-password">Password</Label>
+              <div className="auth-password-field">
+                <Input id="auth-password" className="auth-password-input" type={showPassword ? 'text' : 'password'} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} placeholder="Enter your password" minLength={6} required value={password} onChange={e => setPassword(e.target.value)} />
+                <button type="button" className="auth-password-toggle" data-visible={showPassword} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onPointerDown={event => event.preventDefault()} onClick={() => setShowPassword(visible => !visible)}>
+                  <Eye className="auth-eye-on" size={16} aria-hidden="true" /><EyeOff className="auth-eye-off" size={16} aria-hidden="true" />
+                </button>
+              </div>
+              {mode === 'signin' && <div className="auth-options"><label className="remember-option"><input type="checkbox" checked={rememberEmail} onChange={event => setRememberEmail(event.target.checked)} />Remember me</label><button type="button" className="forgot-link" onClick={() => { void resetPassword(); }} disabled={busy}>Forgot password?</button></div>}
+              {message && <p role="status" className="auth-message">{message}</p>}
+              <Button type="submit" disabled={busy}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Button>
+            </form>
+            <div className="auth-providers"><Button type="button" variant="outline" className="google-button" onClick={() => { void social('google'); }}><GoogleLogo />Continue with Google</Button></div>
+            <div className="auth-footer"><button type="button" className="auth-switch" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setMessage(''); }}>{mode === 'signin' ? <>Don’t have an account? <strong>Sign up</strong></> : <>Already have an account? <strong>Sign in</strong></>}</button></div>
+          </section>
         </div>
-        <div className="auth-divider"><span>or with email</span></div>
-        <form onSubmit={submit} className="auth-form">
-          <Label htmlFor="auth-email">Email address</Label>
-          <Input id="auth-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
-          <Label htmlFor="auth-password">Password</Label>
-          <div className="auth-password-field">
-            <Input id="auth-password" className="auth-password-input" type={showPassword ? 'text' : 'password'} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={6} required value={password} onChange={e => setPassword(e.target.value)} />
-            <button
-              type="button"
-              className="auth-password-toggle"
-              data-visible={showPassword}
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              aria-pressed={showPassword}
-              onPointerDown={event => event.preventDefault()}
-              onClick={() => setShowPassword(visible => !visible)}
-            >
-              <Eye className="auth-eye-on" size={16} aria-hidden="true" />
-              <EyeOff className="auth-eye-off" size={16} aria-hidden="true" />
-            </button>
-          </div>
-          {message && <p role="status" className="auth-message">{message}</p>}
-          <Button type="submit" disabled={busy}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Button>
-        </form>
-        <button type="button" className="auth-switch" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setMessage(''); }}>
-          {mode === 'signin' ? 'New here? Create an account' : 'Already have an account? Sign in'}
-        </button>
       </section>
     </main>
   );
