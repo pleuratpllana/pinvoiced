@@ -264,22 +264,27 @@ function SignIn() {
               <h1 id="auth-title">{mode === 'signin' ? 'Welcome Back' : 'Create your studio account'}</h1>
               <p>Enter your email and password to access your account</p>
             </header>
-            <form onSubmit={submit} className="auth-form">
-              <Label htmlFor="auth-email">Email</Label>
-              <Input id="auth-email" type="email" autoComplete="email" placeholder="Enter your email" required value={email} onChange={e => setEmail(e.target.value)} />
-              <Label htmlFor="auth-password">Password</Label>
-              <div className="auth-password-field">
-                <Input id="auth-password" className="auth-password-input" type={showPassword ? 'text' : 'password'} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} placeholder="Enter your password" minLength={6} required value={password} onChange={e => setPassword(e.target.value)} />
-                <button type="button" className="auth-password-toggle" data-visible={showPassword} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onPointerDown={event => event.preventDefault()} onClick={() => setShowPassword(visible => !visible)}>
-                  <Eye className="auth-eye-on" size={16} aria-hidden="true" /><EyeOff className="auth-eye-off" size={16} aria-hidden="true" />
-                </button>
+            <div className="auth-methods">
+              <form onSubmit={submit} className="auth-form">
+                <Label htmlFor="auth-email">Email</Label>
+                <Input id="auth-email" type="email" autoComplete="email" placeholder="Enter your email" required value={email} onChange={e => setEmail(e.target.value)} />
+                <Label htmlFor="auth-password">Password</Label>
+                <div className="auth-password-field">
+                  <Input id="auth-password" className="auth-password-input" type={showPassword ? 'text' : 'password'} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} placeholder="Enter your password" minLength={6} required value={password} onChange={e => setPassword(e.target.value)} />
+                  <button type="button" className="auth-password-toggle" data-visible={showPassword} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onPointerDown={event => event.preventDefault()} onClick={() => setShowPassword(visible => !visible)}>
+                    <Eye className="auth-eye-on" size={16} aria-hidden="true" /><EyeOff className="auth-eye-off" size={16} aria-hidden="true" />
+                  </button>
+                </div>
+                {mode === 'signin' && <div className="auth-options"><label className="remember-option"><input type="checkbox" checked={rememberEmail} onChange={event => setRememberEmail(event.target.checked)} />Remember me</label><button type="button" className="forgot-link" onClick={() => { void resetPassword(); }} disabled={busy}>Forgot password?</button></div>}
+                {message && <p role="status" className="auth-message">{message}</p>}
+                <Button type="submit" disabled={busy}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Button>
+              </form>
+              <div className="auth-providers">
+                <div className="auth-divider" aria-hidden="true"><span>OR</span></div>
+                <Button type="button" variant="outline" className="google-button" onClick={() => { void social('google'); }}><GoogleLogo />Continue with Google</Button>
               </div>
-              {mode === 'signin' && <div className="auth-options"><label className="remember-option"><input type="checkbox" checked={rememberEmail} onChange={event => setRememberEmail(event.target.checked)} />Remember me</label><button type="button" className="forgot-link" onClick={() => { void resetPassword(); }} disabled={busy}>Forgot password?</button></div>}
-              {message && <p role="status" className="auth-message">{message}</p>}
-              <Button type="submit" disabled={busy}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Button>
-            </form>
-            <div className="auth-providers"><Button type="button" variant="outline" className="google-button" onClick={() => { void social('google'); }}><GoogleLogo />Continue with Google</Button></div>
-            <div className="auth-footer"><button type="button" className="auth-switch" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setMessage(''); }}>{mode === 'signin' ? <>Don’t have an account? <strong>Sign up</strong></> : <>Already have an account? <strong>Sign in</strong></>}</button></div>
+              <div className="auth-footer"><button type="button" className="auth-switch" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setMessage(''); }}>{mode === 'signin' ? <>Don’t have an account? <strong>Sign up</strong></> : <>Already have an account? <strong>Sign in</strong></>}</button></div>
+            </div>
           </section>
         </div>
       </section>
