@@ -49,7 +49,7 @@ function ApplicationShowcase() {
     };
   }, []);
 
-  const active = showcaseFeatures[activeIndex];
+  const active = showcaseFeatures[activeIndex] ?? showcaseFeatures[0]!;
 
   const getVideoRef = (id: string) => {
     let callback = videoRefCallbacks.current.get(id);
@@ -102,14 +102,15 @@ function ApplicationShowcase() {
       video.preload = isWarmed ? 'auto' : 'metadata';
       if (feature.id === active.id && !reducedMotion) {
         video.playbackRate = isMobile ? 1 : 1.25;
+        const element: HTMLVideoElement = video;
         void video.play().then(() => {
-          if ('requestVideoFrameCallback' in video) {
+          if (typeof element.requestVideoFrameCallback === 'function') {
             video.requestVideoFrameCallback(() => {
-              if (!video.paused && video.dataset.active === 'true') {
+              if (!video.paused && video.dataset['active'] === 'true') {
                 setPresentedVideoId(feature.id);
               }
             });
-          } else if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+          } else if (element.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
             setPresentedVideoId(feature.id);
           }
         }).catch(() => undefined);
@@ -160,7 +161,7 @@ function ApplicationShowcase() {
       timeline = gsap.timeline({ onComplete: () => {
         const nextIndex = (activeIndex + 1) % showcaseFeatures.length;
         const nextRight = showcaseFeatures[(nextIndex + 1) % showcaseFeatures.length];
-        const enteringRight = stage.querySelector<HTMLElement>(`[data-feature-id="${nextRight.id}"]`);
+        const enteringRight = nextRight ? stage.querySelector<HTMLElement>(`[data-feature-id="${nextRight.id}"]`) : null;
         gsap.set(center, { xPercent: -110, y: 13, z: -220, rotateY: 18, scale: 0.72, autoAlpha: 0.68, zIndex: 1, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
         gsap.set(right, { xPercent: -50, y: 0, z: 70, rotateY: 0, scale: 1, autoAlpha: 1, zIndex: 3, boxShadow: '0 26px 56px rgba(0,0,0,.48)' });
         if (enteringRight) gsap.set(enteringRight, { xPercent: 10, y: 13, z: -220, rotateY: -18, scale: 0.72, autoAlpha: 0, zIndex: 2, boxShadow: '0 12px 26px rgba(0,0,0,.24)' });
