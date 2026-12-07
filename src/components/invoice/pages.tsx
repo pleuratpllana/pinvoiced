@@ -10,7 +10,6 @@ import { RecordActionsMenu } from "./record-actions-menu";
 import { deleteRecordAction } from "./delete-record-action";
 import { BulkDeleteToolbar, SelectAllMatchingRecords, TableSelectionCheckbox } from "./table-selection";
 import { InvoiceStatusSelect } from "./invoice-status-select";
-import { PaymentToggle } from "./payment-toggle";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { useStudio } from "@/lib/invoice/store";
 import { prepareLogoImage } from "@/lib/invoice/logo-image";
@@ -185,7 +184,6 @@ export function InvoicesPage() {
                 <th aria-sort={invoiceSort?.field === "issueDate" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("issueDate", "DATE")}</th>
                 <th aria-sort={invoiceSort?.field === "client" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("client", "CLIENT")}</th>
                 <th aria-sort={invoiceSort?.field === "status" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("status", "STATUS")}</th>
-                <th>PAYMENT</th>
                 <th className="amount-cell" aria-sort={invoiceSort?.field === "amount" ? invoiceSort.direction === "asc" ? "ascending" : "descending" : "none"}>{invoiceSortHeader("amount", "AMOUNT")}</th>
                 <th><span className="sr-only">ACTIONS</span></th>
               </tr>
@@ -211,7 +209,6 @@ export function InvoicesPage() {
                   <td data-label="Date" title={i.issueDate || undefined}>{i.issueDate ? displayDate(i.issueDate) : "—"}</td>
                   <td data-label="Client"><span className="client-table-identity">{i.client?.logo && <img src={i.client.logo} alt="" />}{i.client?.company || i.client?.name || "—"}</span></td>
                   <td data-label="Status"><InvoiceStatusSelect invoice={i} /></td>
-                  <td data-label="Payment"><PaymentToggle invoice={i} /></td>
                   <td className="amount-cell" data-label="Amount">{formatMoney(calculate(i).total, i.currency)}</td>
                   <td data-label="Actions"><div className="row-actions"><RecordActionsMenu label={`invoice ${i.number}`} actions={[
                     { label: "Edit", icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: "/invoices/$invoiceId/edit", params: { invoiceId: i.id } }); } },
