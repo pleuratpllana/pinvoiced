@@ -22,7 +22,10 @@ vi.mock("@/lib/invoice/store", () => ({
 }));
 
 describe("AppShell account navigation", () => {
-  beforeEach(() => signOut.mockReset());
+  beforeEach(() => {
+    signOut.mockReset();
+    window.localStorage.removeItem("pinvoiced-sidebar-collapsed");
+  });
 
   it("uses the repository-hosted brand mark in the sidebar", () => {
     render(<AppShell><div>Workspace content</div></AppShell>);
@@ -63,5 +66,22 @@ describe("AppShell account navigation", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Expand navigation" }));
     expect(container.querySelector(".app-shell")).not.toHaveClass("nav-collapsed");
+  });
+
+  it("restores the last collapse preference when the shell mounts again", () => {
+    const firstMount = render(<AppShell><div>Workspace content</div></AppShell>);
+    fireEvent.click(screen.getByRole("button", { name: "Collapse navigation" }));
+    expect(window.localStorage.getItem("pinvoiced-sidebar-collapsed")).toBe("true");
+    firstMount.unmount();
+
+    const secondMount = render(<AppShell><div>Workspace content</div></AppShell>);
+    expect(secondMount.container.querySelector(".app-shell")).toHaveClass("nav-collapsed");
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand navigation" }));
+    expect(window.localStorage.getItem("pinvoiced-sidebar-collapsed")).toBe("false");
+    secondMount.unmount();
+
+    const thirdMount = render(<AppShell><div>Workspace content</div></AppShell>);
+    expect(thirdMount.container.querySelector(".app-shell")).not.toHaveClass("nav-collapsed");
   });
 });
