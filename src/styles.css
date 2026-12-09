@@ -1279,21 +1279,30 @@ body { background:var(--canvas); }
     height: 48px;
     flex: 1 1 0;
     flex-direction: column;
+    align-items: center;
     justify-content: center;
-    gap: 3px;
-    padding: 3px 1px;
+    gap: 0;
+    padding: 0;
     border-radius: 999px;
-    font-size: 8px;
-    line-height: 1.1;
   }
-  .app-nav .nav-item > span:first-of-type { display: block; max-width: 100%; overflow-wrap: anywhere; text-align: center; }
+  .app-nav .nav-item > span:first-of-type {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
   .app-nav .nav-item > .nav-active-dot { display: none; }
   .app-nav .nav-item svg { width: 17px; height: 17px; flex: none; }
   .app-nav .nav-bottom { flex: none; margin: 0; padding: 0; }
   .app-nav .nav-profile-trigger,.nav-collapsed .app-nav .nav-profile-trigger {
-    width: 34px;
-    min-width: 34px;
-    height: 42px;
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
     justify-content: center;
     gap: 0;
     padding: 0;
