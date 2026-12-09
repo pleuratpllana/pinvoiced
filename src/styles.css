@@ -572,7 +572,6 @@ body { background:var(--canvas); }
 .invoice-detail-item { padding:9px 0; border-top:1px solid var(--border); font-size:var(--type-caption); }
 .invoice-detail-item > div { display:grid; min-width:0; gap:3px; }
 .invoice-detail-item > div strong { overflow:hidden; font-size:var(--type-caption); font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
-.invoice-detail-item > div span { overflow:hidden; color:var(--muted-foreground); font-size:var(--type-caption); text-overflow:ellipsis; white-space:nowrap; }
 .invoice-detail-item > strong { font-size:var(--type-caption); font-weight:500; font-variant-numeric:tabular-nums; }
 .invoice-detail-empty { display:grid; flex:1; min-height:92px; place-items:center; padding:12px; border-top:1px solid var(--border); color:var(--muted-foreground); font-size:var(--type-caption); text-align:center; }
 .invoice-detail-more { padding:8px 0; border-top:1px solid var(--border); color:var(--muted-foreground); font-size:var(--type-caption); }
@@ -1071,7 +1070,7 @@ body { background:var(--canvas); }
 .invoice-detail-heading .eyebrow { font-size:var(--type-eyebrow); }
 .invoice-detail-heading h2 { font-size:var(--type-meta); }
 .invoice-detail-label,.invoice-detail-meta span,.invoice-detail-items-head { font-size:var(--type-caption); }
-.invoice-detail-identity strong,.invoice-detail-identity div span,.invoice-detail-meta strong,.invoice-detail-item,.invoice-detail-item > div strong,.invoice-detail-item > div span,.invoice-detail-item > strong,.invoice-detail-empty,.invoice-detail-more,.invoice-detail-open { font-size:var(--type-caption); }
+.invoice-detail-identity strong,.invoice-detail-identity div span,.invoice-detail-meta strong,.invoice-detail-item,.invoice-detail-item > div strong,.invoice-detail-item > strong,.invoice-detail-empty,.invoice-detail-more,.invoice-detail-open { font-size:var(--type-caption); }
 .workspace-metrics .metric { display:grid; grid-template-rows:auto minmax(36px,1fr) auto; gap:17px; }
 .metric-heading,.metric-footer { display:flex; min-width:0; align-items:center; justify-content:space-between; gap:10px; }
 .metric-heading .metric-label { min-width:0; align-items:center; justify-content:flex-start; gap:8px; margin:0; color:var(--muted-foreground); font-size:var(--type-meta); }

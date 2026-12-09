@@ -67,8 +67,8 @@ function InvoiceDetailCard({ invoice, business }: { invoice: Invoice | null; bus
     </div>
     <div className="invoice-detail-items">
       <div className="invoice-detail-items-title"><span>LINE ITEMS</span><span>{invoice?.items.length ?? 0} {invoice?.items.length === 1 ? 'item' : 'items'}</span></div>
-      <div className="invoice-detail-items-head"><span>Description</span><span>Qty</span><span>Amount</span></div>
-      {invoice?.items.length ? invoice.items.slice(0, 4).map(item => <div className="invoice-detail-item" key={item.id}><div><strong>{item.description || 'Untitled item'}</strong>{item.detail && <span>{item.detail}</span>}</div><span>{item.quantity}</span><strong>{formatMoney(item.price * item.quantity, invoice.currency)}</strong></div>) : <div className="invoice-detail-empty">{invoice ? 'No line items added yet.' : 'Create an invoice to see its details here.'}</div>}
+      <div className="invoice-detail-items-head"><span>DESCRIPTION</span><span>QTY</span><span>AMOUNT</span></div>
+      {invoice?.items.length ? invoice.items.slice(0, 4).map(item => <div className="invoice-detail-item" key={item.id}><div><strong>{item.description || 'Untitled item'}</strong></div><span>{item.quantity}</span><strong>{formatMoney(item.price * item.quantity, invoice.currency)}</strong></div>) : <div className="invoice-detail-empty">{invoice ? 'No line items added yet.' : 'Create an invoice to see its details here.'}</div>}
       {invoice && invoice.items.length > 4 && <span className="invoice-detail-more">+{invoice.items.length - 4} more items</span>}
       <div className="invoice-detail-total"><span>Total</span><strong>{invoice ? formatMoney(total, invoice.currency) : '—'}</strong></div>
     </div>
