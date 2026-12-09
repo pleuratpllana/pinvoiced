@@ -828,11 +828,15 @@ body { background:var(--canvas); }
 .global-search-trigger { height:34px; gap:8px; padding:0 9px; font-size:10px; }
 .global-search-trigger kbd,.global-search-hint kbd { display:inline-flex; gap:3px; padding:2px 5px; border:1px solid var(--border); border-radius:4px; background:var(--background); color:var(--muted-foreground); font-size:8px; line-height:1.2; }
 .global-search-command { overflow:hidden; border-radius:10px; background:var(--surface-raised); }
-[role="dialog"]:has(.global-search-command) { width:min(560px,calc(100vw - 32px)); max-width:none; gap:0; padding:10px; border:1px solid var(--border); border-radius:14px; background:var(--surface-raised); box-shadow:0 18px 48px color-mix(in oklab,var(--foreground) 10%,transparent); }
+[role="dialog"]:has(.global-search-command) { width:min(560px,calc(100vw - 32px)); max-width:none; gap:0; overflow:visible; padding:10px; border:1px solid var(--border); border-radius:14px; background:var(--surface-raised); box-shadow:0 18px 48px color-mix(in oklab,var(--foreground) 10%,transparent); }
+[role="dialog"]:has(.global-search-command) > button { top:-14px; right:-14px; display:grid; width:30px; height:30px; place-items:center; padding:0; border:1px solid var(--border); border-radius:999px; background:var(--surface-raised); color:var(--muted-foreground); opacity:1; box-shadow:0 2px 6px color-mix(in oklab,var(--foreground) 8%,transparent); transform:none; }
+[role="dialog"]:has(.global-search-command) > button:hover { background:var(--muted); color:var(--foreground); }
+[role="dialog"]:has(.global-search-command) > button:focus-visible { outline:2px solid color-mix(in oklab,var(--foreground) 16%,transparent); outline-offset:2px; }
 .global-search-command [cmdk-input-wrapper] { height:58px; margin:4px 4px 10px; padding:0 14px; border:1px solid var(--border); border-radius:9px; background:var(--surface-inset); transition:border-color .16s ease,background-color .16s ease; }
-.global-search-command [cmdk-input-wrapper]:focus-within { border-color:color-mix(in oklab,var(--foreground) 30%,var(--border)); background:var(--surface-raised); }
+.global-search-command [cmdk-input-wrapper]:focus-within { border-color:color-mix(in oklab,var(--foreground) 30%,var(--border)); background:var(--surface-raised); box-shadow:0 0 0 3px color-mix(in oklab,var(--foreground) 8%,transparent); }
 .global-search-command [cmdk-input-wrapper] svg { width:18px; height:18px; margin-right:12px; color:var(--muted-foreground); opacity:.75; }
 .global-search-command [cmdk-input] { height:100%; padding:0; color:var(--foreground); font-size:13px; }
+.global-search-command [cmdk-input]:focus-visible { border:0; outline:none; box-shadow:none; }
 .global-search-command [cmdk-list] { max-height:min(52vh,420px); padding:0 3px; }
 .global-search-command [cmdk-group-heading] { padding:9px 10px 7px; font-size:9px; letter-spacing:.07em; text-transform:uppercase; }
 .global-search-command [cmdk-item] { min-height:48px; gap:11px; margin:2px 0; padding:9px 10px; border-radius:8px; transition:background-color .14s ease,color .14s ease; }
