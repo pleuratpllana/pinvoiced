@@ -1,5 +1,18 @@
-import type { ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+export function PasswordVisibilityInput(props: ComponentProps<typeof Input>) {
+  const [visible, setVisible] = useState(false);
+  return <div className="auth-password-field">
+    <Input {...props} className={`auth-password-input ${props.className ?? ""}`} type={visible ? "text" : "password"} />
+    <button type="button" className="auth-password-toggle" data-visible={visible} aria-label={visible ? "Hide password" : "Show password"} aria-pressed={visible} onPointerDown={event => event.preventDefault()} onClick={() => setVisible(value => !value)}>
+      <Eye className="auth-eye-on" size={16} aria-hidden="true" /><EyeOff className="auth-eye-off" size={16} aria-hidden="true" />
+    </button>
+  </div>;
+}
+
 export function Field({
   label,
   children,

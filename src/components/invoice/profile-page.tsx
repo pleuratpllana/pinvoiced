@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Field } from "@/components/invoice/fields";
+import { Field, PasswordVisibilityInput } from "@/components/invoice/fields";
 import { useStudio } from "@/lib/invoice/store";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -9,9 +9,7 @@ import { toast } from "sonner";
 export function ProfilePage() {
   const { user } = useStudio();
   const metadataName = user?.user_metadata?.["full_name"] ?? user?.user_metadata?.["name"];
-  const metadataTimeZone = user?.user_metadata?.["time_zone"];
   const [fullName, setFullName] = useState(typeof metadataName === "string" ? metadataName : "");
-  const [timeZone, setTimeZone] = useState(typeof metadataTimeZone === "string" ? metadataTimeZone : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   const [email, setEmail] = useState(user?.email ?? "");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -24,23 +22,16 @@ export function ProfilePage() {
 
   useEffect(() => {
     setFullName(typeof metadataName === "string" ? metadataName : "");
-    setTimeZone(typeof metadataTimeZone === "string" ? metadataTimeZone : Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
     setEmail(user?.email ?? "");
-  }, [user?.id, user?.email, metadataName, metadataTimeZone]);
+  }, [user?.id, user?.email, metadataName]);
 
   const savePersonalInfo = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!user || savingProfile) return;
-    try {
-      Intl.DateTimeFormat(undefined, { timeZone: timeZone.trim() || "UTC" });
-    } catch {
-      toast.error("Enter a valid time zone, such as Europe/Budapest.");
-      return;
-    }
     setSavingProfile(true);
     try {
       const { error } = await supabase.auth.updateUser({
-        data: { ...user.user_metadata, full_name: fullName.trim(), time_zone: timeZone.trim() || "UTC" },
+        data: { ...user.user_metadata, full_name: fullName.trim() },
       });
       if (error) toast.error(error.message);
       else toast.success("Profile saved");
@@ -119,10 +110,9 @@ export function ProfilePage() {
   return <main className="page-content profile-page">
     <header className="page-title-row"><div><div className="eyebrow">ACCOUNT / PERSONAL</div><h1>Profile<span className="heading-period">.</span></h1><p className="page-subtitle">Manage your personal account details and sign-in credentials.</p></div></header>
     {!user ? <p role="alert" className="notice">Your account could not be loaded. Refresh the page and try again.</p> : <div className="profile-sections">
-      <section className="settings-section profile-section ds-card"><h2>Personal information</h2><p>Your name and time zone are saved to your authenticated account.</p>
+      <section className="settings-section profile-section ds-card"><h2>Personal information</h2><p>Your name is saved to your authenticated account.</p>
         <form className="profile-form" onSubmit={savePersonalInfo}>
           <Field label="Full name"><input autoComplete="name" value={fullName} onChange={event => setFullName(event.target.value)} maxLength={120} /></Field>
-          <Field label="Time zone" hint="Used as your account’s preferred time zone."><input required value={timeZone} onChange={event => setTimeZone(event.target.value)} placeholder="Europe/Budapest" maxLength={80} /></Field>
           <div className="profile-actions"><Button type="submit" disabled={savingProfile}><Save size={15} />{savingProfile ? "Saving…" : "Save profile"}</Button></div>
         </form>
       </section>
@@ -136,7 +126,7 @@ export function ProfilePage() {
       </section>
       <section className="settings-section profile-section ds-card"><h2>Password</h2><p>Set a new password for signing in. Your authentication provider may ask for additional verification.</p>
         <form className="profile-form" onSubmit={changePassword}>
-          <div className="form-grid"><Field label="New password"><input type="password" autoComplete="new-password" required minLength={6} value={newPassword} onChange={event => setNewPassword(event.target.value)} /></Field><Field label="Confirm new password"><input type="password" autoComplete="new-password" required minLength={6} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} /></Field></div>
+          <div className="form-grid"><div className="field"><label className="field-label" htmlFor="profile-new-password">New password</label><PasswordVisibilityInput id="profile-new-password" autoComplete="new-password" required minLength={6} value={newPassword} onChange={event => setNewPassword(event.target.value)} /></div><div className="field"><label className="field-label" htmlFor="profile-confirm-password">Confirm new password</label><PasswordVisibilityInput id="profile-confirm-password" autoComplete="new-password" required minLength={6} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} /></div></div>
           {passwordVerificationRequired && <Field label="Verification code"><input inputMode="numeric" autoComplete="one-time-code" required value={verificationCode} onChange={event => setVerificationCode(event.target.value)} /></Field>}
           <div className="profile-actions"><Button type="submit" variant="outline" disabled={savingPassword}>{savingPassword ? "Updating…" : "Change password"}</Button></div>
         </form>

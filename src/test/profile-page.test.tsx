@@ -24,12 +24,12 @@ describe("ProfilePage", () => {
 
   it("saves personal information and preferences to Supabase user metadata", async () => {
     render(<ProfilePage />);
+    expect(screen.queryByLabelText(/Time zone/i)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Ada Byron" } });
-    fireEvent.change(screen.getByLabelText(/Time zone/), { target: { value: "Europe/Paris" } });
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
 
     await waitFor(() => expect(updateUser).toHaveBeenCalledWith({
-      data: { full_name: "Ada Byron", time_zone: "Europe/Paris", provider: "email" },
+      data: { full_name: "Ada Byron", time_zone: "Europe/London", provider: "email" },
     }));
     expect(toast.success).toHaveBeenCalledWith("Profile saved");
   });
@@ -56,6 +56,16 @@ describe("ProfilePage", () => {
     fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "new-secret-123" } });
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
     await waitFor(() => expect(updateUser).toHaveBeenCalledWith({ password: "new-secret-123" }));
+  });
+
+  it("shows and hides each password with the shared visibility control", () => {
+    render(<ProfilePage />);
+    const newPassword = screen.getByLabelText("New password");
+    expect(newPassword).toHaveAttribute("type", "password");
+    fireEvent.click(screen.getAllByRole("button", { name: "Show password" })[0]!);
+    expect(newPassword).toHaveAttribute("type", "text");
+    fireEvent.click(screen.getAllByRole("button", { name: "Hide password" })[0]!);
+    expect(newPassword).toHaveAttribute("type", "password");
   });
 
   it("requests and submits an email verification code when secure password change requires it", async () => {
