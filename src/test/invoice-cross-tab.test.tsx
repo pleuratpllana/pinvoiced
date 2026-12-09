@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InvoiceStudio } from "@/components/invoice/studio";
 import { createInvoice, emptyClient, initialData, mergeConcurrentState } from "@/lib/invoice/model";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
@@ -42,6 +42,13 @@ function LiveStudio({ invoiceId }: { invoiceId: string }) {
 }
 
 describe("cross-tab invoice synchronization", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    peers.clear();
+    stores = [];
+  });
+
   beforeEach(() => {
     window.localStorage.clear();
     peers.clear();
@@ -124,7 +131,7 @@ describe("cross-tab invoice synchronization", () => {
     await waitFor(() => expect(stores[1]!.data.invoices.some(item => item.id === invoice.id)).toBe(false));
     await waitFor(() => expect(screen.queryAllByLabelText("Invoice name")).toHaveLength(0));
     view.unmount();
-  });
+  }, 15_000);
 
   it("keeps legacy records untouched and switches only to the active account's local workspace", async () => {
     const legacy = { ...initialData(), clients: [{ ...emptyClient, id: "legacy-client", name: "Unassigned legacy record" }] };

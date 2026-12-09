@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import gsap from 'gsap';
 import { Eye, EyeOff } from 'lucide-react';
-import { lovable } from '@/integrations/lovable/index';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -258,9 +257,19 @@ function SignIn() {
     setBusy(false);
   }
   async function social(provider: 'google') {
+    setBusy(true);
     setMessage('');
-    const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: window.location.origin });
-    if (result.error) setMessage('Sign-in did not complete. Please try again.');
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: window.location.origin },
+      });
+      if (error) setMessage('Sign-in did not complete. Please try again.');
+    } catch {
+      setMessage('Sign-in did not complete. Please try again.');
+    } finally {
+      setBusy(false);
+    }
   }
   async function resetPassword() {
     if (!email) {

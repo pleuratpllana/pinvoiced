@@ -76,8 +76,8 @@ describe("invoice studio autosave", () => {
     expect(senderBox).toHaveStyle({ height: "360px" });
     if (!senderBox) throw new Error("Sender box should be available.");
     fireEvent.mouseDown(senderBox);
-    const heightInput = screen.getByLabelText("Height (px)");
-    expect(heightInput).toBeEnabled();
+    const initialHeightInput = screen.getByLabelText("Height (px)");
+    expect(initialHeightInput).toBeEnabled();
     const resizeGrip = senderBox?.querySelector<HTMLElement>(".business-height-resize-handle");
     expect(resizeGrip).toBeInTheDocument();
 
@@ -101,7 +101,10 @@ describe("invoice studio autosave", () => {
       expect(senderElement?.height).toBe(420);
     });
 
-    fireEvent.change(heightInput, { target: { value: "520" } });
+    const resizedHeightInput = screen.getByLabelText("Height (px)");
+    expect(resizedHeightInput).toHaveValue(420);
+    fireEvent.change(resizedHeightInput, { target: { value: "520" } });
+    expect(screen.getByLabelText("Height (px)")).toHaveValue(520);
     await waitFor(() => {
       const printSender = container.querySelector<HTMLElement>(".print-document .kind-business");
       expect(printSender?.style.minHeight).toBe("520px");
