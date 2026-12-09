@@ -823,8 +823,8 @@ body { background:var(--canvas); }
 .record-no-results > span { color:var(--muted-foreground); font-size:11px; }
 .invoice-selection-actions { display:grid; justify-items:start; gap:4px; }
 .invoice-selection-actions > span { color:var(--muted-foreground); font-size:9px; }
-.client-selection-header { display:inline-flex; align-items:center; gap:10px; }
-.client-selection-cell { display:flex; align-items:center; gap:10px; }
+.client-selection-header { display:inline-flex; align-items:center; gap:14px; }
+.client-selection-cell { display:flex; align-items:center; gap:14px; }
 .client-selection-cell > div { min-width:0; flex:1; }
 .global-search-trigger { height:34px; gap:8px; padding:0 9px; font-size:10px; }
 .global-search-trigger kbd,.global-search-hint kbd { display:inline-flex; gap:3px; padding:2px 5px; border:1px solid var(--border); border-radius:4px; background:var(--background); color:var(--muted-foreground); font-size:8px; line-height:1.2; }
@@ -862,7 +862,7 @@ body { background:var(--canvas); }
 .document-bank > div { padding:5px 0; border-bottom:1px solid color-mix(in oklab,var(--ink) 9%,transparent); }
 .document-bank > div:last-child { border-bottom:0; }
 .client-table-identity { display:inline-flex; flex-direction:row; align-items:center; gap:8px; }
-.clients-data-table .client-table-identity { display:flex; width:100%; justify-content:center; }
+.clients-data-table .client-table-identity { display:flex; width:100%; justify-content:flex-start; }
 .client-table-identity > img { width:28px; height:28px; flex:none; border:0; border-radius:50%; padding:0; background:var(--background); object-fit:cover; }
 .document-recipient-title { display:flex; align-items:center; gap:8px; }
 .document-client-logo { width:32px; height:32px; flex:none; border:0; border-radius:50%; padding:0; background:#fff; object-fit:cover; }

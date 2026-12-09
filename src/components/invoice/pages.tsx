@@ -314,7 +314,7 @@ export function ClientsPage() {
                 <th><span className="client-selection-header"><TableSelectionCheckbox label="Select all clients on this page" checked={clientPageSelection.allSelected ? true : clientPageSelection.someSelected ? "indeterminate" : false} onChange={checked => selection.togglePage(currentPageClientIds, checked)} />CLIENT</span></th>
                 <th>EMAIL</th>
                 <th>COUNTRY</th>
-                <th>ACTIONS</th>
+                <th><span className="sr-only">ACTIONS</span></th>
               </tr>
             </thead>
             <tbody>
