@@ -1,63 +1,65 @@
 # Pinvoiced
 
-Pinvoiced is my personal AI-powered invoicing application. I built it to make the invoicing work in my own workflow faster, more organized, and easier to manage while keeping me in control of every invoice I send.
+Pinvoiced is my personal AI-powered invoicing application. I built it for myself to improve and simplify the way I manage invoicing: I wanted more control over invoice creation, less repetitive administration, and a faster, more organized workflow.
 
 ## Why I built it
 
-I found that traditional invoicing involved a lot of repeated work: entering the same customer details, rewriting service descriptions, and preparing invoice details from scratch. I wanted a tool that could take care of more of that repetitive preparation without taking the final decisions away from me.
+I was spending too much time entering the same customer information, rewriting service descriptions, and preparing invoice details from scratch. I wanted a more intelligent way to handle that repeated work, with AI helping me prepare the details while I stayed in control of the final invoice.
 
-I built Pinvoiced around that idea. I can use the information I have already saved, ask AI to help prepare a proposal, and review the result before I create an invoice. That gives me more control over the process, reduces manual data entry, and leaves me more time for the work behind the invoice.
+With Pinvoiced, I can spend less time on manual data entry, prepare invoices faster, and keep descriptions more consistent. I can review and edit everything before I save or send an invoice, leaving me more time for the work behind the paperwork.
 
 ## How I use it
 
-I can enter a natural-language request or choose one of the predefined quick prompts to start an invoice proposal. Pinvoiced retrieves relevant saved customer and service information from my workspace and sends that context to OpenAI to prepare structured invoice details and professional descriptions.
+I start an invoice proposal by entering a natural-language prompt or choosing one of my predefined quick prompts. Pinvoiced retrieves relevant saved customer and service information from my workspace, then uses OpenAI to prepare structured invoice details and professional descriptions for me to review.
 
-I review the proposal before approving it. When I approve it, Pinvoiced transfers the proposed customer and line items into the invoice editor so I can check and adjust the invoice before saving or sending it. Inside the editor, I can also use **Describe with AI** to generate or improve the description for an individual line item.
+When I approve a proposal, Pinvoiced transfers its customer and line items into the invoice editor and populates the relevant fields. I can make any final edits there. For a single line item, I can also use **Describe with AI** inside the editor to generate or improve its description without creating a full proposal.
 
-## What I can do
+## Features
 
-- I create and edit invoices in the invoice studio, then track them in my invoice history.
-- I manage saved customer records and reuse their details when preparing invoices.
-- I use natural-language requests or predefined AI prompts to prepare invoice proposals from relevant saved information.
-- I review proposals and transfer the approved details into the correct invoice fields.
-- I generate or improve individual line-item descriptions from inside the editor.
-- I use the dashboard to review invoice totals, payment status, outstanding amounts, and recent activity.
-- I print an invoice or save it as a PDF through the browser's print dialog.
-- I send an invoice by email through Brevo with a PDF attachment that I select in the email form.
-- I sign in with email and password or Google, and I keep my workspace synchronized across sessions and browser tabs.
+- I create and edit invoices in a visual document studio, with reusable layouts and templates.
+- I manage saved customer details, invoice statuses, payments, and business settings.
+- I import customer details, search records, and print invoices or save them as PDFs through the browser's print dialog.
+- I prepare invoice proposals with natural-language prompts or predefined quick prompts, using relevant saved workspace information.
+- I review proposals before transferring the generated details into the invoice editor.
+- I generate or improve individual line item descriptions with AI from inside the editor.
+- I review invoice totals, payment status, outstanding amounts, and recent activity on the dashboard.
+- I send invoices by email through Brevo, with a PDF attachment that I select in the email form.
+- I sign in with email and password or Google through Supabase Auth.
+- I keep my workspace synchronized across sessions and browser tabs with Supabase and Realtime.
 
-## Technology I use
+## Technology
 
-- I build the interface with React 19 and TypeScript.
-- I use TanStack Start for file-based routing, server rendering, and server routes, with Vite as the build tool.
-- I use Nitro's Vercel preset to run the application on Vercel.
-- I use Supabase Auth, PostgreSQL, Row Level Security, and Realtime for authentication and workspace persistence.
-- I use OpenAI's Responses API for invoice proposal and line-item writing assistance.
-- I use Brevo's transactional email API to deliver invoices.
+- I build the application with React 19, TypeScript, Vite, and TanStack Start with file-based routing.
+- I use Nitro's Vercel preset for server rendering and server API routes.
+- I use Supabase Auth, PostgreSQL, Row Level Security, and Realtime.
+- I use OpenAI's Responses API for invoice proposal and line item writing assistance.
+- I use Brevo transactional email for invoice delivery.
 - I use Tailwind CSS and Radix UI primitives for the interface.
 
-## Project architecture
+## Architecture
 
-I organize page and API routes in `src/routes/` and shared invoice behavior in `src/lib/invoice/`. My AI assistance and invoice email server endpoints keep calls to OpenAI and Brevo on the server.
+I build Pinvoiced as a TanStack Start application. Page routes live in `src/routes/`; server endpoints handle AI assistance and invoice email delivery. Shared invoice behavior and persistence live under `src/lib/invoice/`.
 
-I store each signed-in user's workspace in the `public.studio_state` table. Row Level Security scopes workspace data to its owner, and Supabase Realtime lets other signed-in sessions know when the workspace changes. The browser uses the Supabase publishable key and the signed-in user's session. Server routes validate the session and owner authorization before accessing private workspace data or calling external services.
+I store the signed-in user's workspace in the `public.studio_state` table. Row Level Security scopes each row to its owner. The browser uses the Supabase publishable key and the user's session; server endpoints validate the session and owner authorization before reading workspace data or calling external services. I keep OpenAI and Brevo credentials in server-only environment variables. Supabase Realtime sends data-free change notifications so other sessions can refresh the workspace.
 
-I keep OpenAI and Brevo credentials in server-only runtime environment variables. I deploy through Vercel using the Nitro Vercel preset, with the connected GitHub integration handling production deployments.
+I build and run the application on Vercel through the Nitro Vercel preset. The connected GitHub integration handles production deployments.
 
 ## Local development
 
-I use Node.js 24 or later and npm.
+I use Node.js 24 or later and npm. I clone the repository, install dependencies, configure local environment variables, and start the development server:
 
 ```sh
 npm install
 npm run dev
 ```
 
-I configure the required browser and server environment variables in my local development environment. I keep private credentials out of browser variables and out of Git; production values belong in Vercel's environment settings.
+## Environment variables
+
+I configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the browser build. For server runtime, I configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `INVOICE_OWNER_USER_ID`, `OPENAI_API_KEY`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and `BREVO_SENDER_NAME`. I set production values in Vercel's environment settings and keep server credentials out of `VITE_*` variables.
 
 ## Verification
 
-I can run the available project checks with:
+I run the available project checks with:
 
 ```sh
 npm test
