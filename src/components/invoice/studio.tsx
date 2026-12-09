@@ -736,9 +736,9 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
                       cancel=".inline-field-trigger, .inline-field-control, .invoice-field-actions, .invoice-add-field, .invoice-logo-remove, .invoice-term-add"
                       disableDragging={lock || element.locked || previewMode}
                       enableResizing={!lock && !previewMode && (!element.locked || element.kind === "business") ? element.kind === "business" ? { top: false, right: false, bottom: true, left: false, topRight: false, bottomRight: false, bottomLeft: false, topLeft: false } : true : false}
-                      resizeHandleClasses={element.kind === "business" ? { bottom: "business-height-resize-handle" } : undefined}
-                      resizeHandleStyles={element.kind === "business" ? { bottom: { position: "absolute", bottom: -8, left: 0, width: "100%", height: 16, background: "transparent", cursor: "ns-resize" } } : undefined}
-                      resizeHandleComponent={element.kind === "business" ? { bottom: <span className="business-height-resize-grip" aria-hidden="true" /> } : undefined}
+                      {...(element.kind === "business" ? { resizeHandleClasses: { bottom: "business-height-resize-handle" } } : {})}
+                      {...(element.kind === "business" ? { resizeHandleStyles: { bottom: { position: "absolute" as const, bottom: -8, left: 0, width: "100%", height: 16, background: "transparent", cursor: "ns-resize" as const } } } : {})}
+                      {...(element.kind === "business" ? { resizeHandleComponent: { bottom: <span className="business-height-resize-grip" aria-hidden="true" /> } } : {})}
                       minWidth={24}
                       minHeight={element.kind === "business" ? 1 : 16}
                       onMouseDown={() => selectElement(element.id)}

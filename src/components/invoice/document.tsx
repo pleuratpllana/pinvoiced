@@ -193,7 +193,7 @@ export function ElementContent({
               const definition = definitions[key];
               if (!editable && !definition.value.trim()) return null;
               return <div className="invoice-data-row" key={key}>
-                <span data-typography-key={`business.${key}.label`} style={elementTextStyle(el, `business.${key}.label`)}>{compactLabels[key] ?? (key === "name" ? "" : definition.label)}</span>
+                <span data-typography-key={`business.${key}.label`} style={elementTextStyle(el, `business.${key}.label`)}>{compactLabels[key] ?? definition.label}</span>
                 <div className="invoice-data-value" data-typography-key={`business.${key}.value`} style={elementTextStyle(el, `business.${key}.value`)}>{field(`business.${key}`, definition.label, definition.value, definition.type, definition.label)}</div>
                 {fieldActions(fields, key, index, onIssuerFieldsChange ?? (() => {}))}
               </div>;
