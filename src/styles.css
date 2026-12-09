@@ -100,7 +100,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 .nav-collapsed .app-nav { width: 76px; padding: 30px 10px 0; }
 .nav-collapsed .brand { padding: 0 9px; }
 .nav-collapsed .brand-name,.nav-collapsed .nav-item > span { display: none; }
-.nav-collapsed .nav-item { justify-content: center; padding: 0; }
+.nav-collapsed .nav-item { justify-content: center; gap: 0; padding: 0; }
 .page-content { padding: var(--space-10) var(--space-10) 0; max-width: 1600px; margin: 0 auto; }
 .page-title-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 36px; }
 .ds-eyebrow,.eyebrow { color: var(--muted-foreground); font-size: var(--type-eyebrow); font-weight: 450; letter-spacing:.035em; }
