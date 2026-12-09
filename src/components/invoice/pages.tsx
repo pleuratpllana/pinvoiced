@@ -38,6 +38,7 @@ import { CreateInvoiceButton } from "./create-invoice-button";
 import { TablePagination } from "./table-pagination";
 import { ActiveFilterChips, NoRecordResults, RecordFilterPopover, RecordSearchInput } from "./record-search";
 import { filterClients, filterInvoices, invoiceEuroTotal, type ClientSearchFilters, type InvoiceSearchFilters } from "@/lib/invoice/search";
+import type { InvoiceDraftProposal } from "@/lib/ai/assist-types";
 
 const settingsSections = [
   { id: "settings-business", label: "Business" },
@@ -52,7 +53,7 @@ type InvoiceSortField = "name" | "client" | "issueDate" | "status" | "amount";
 type InvoiceSortState = { field: InvoiceSortField; direction: "asc" | "desc" };
 
 export function InvoicesPage() {
-  const { data, newInvoice, newInvoiceFromIssued, duplicateInvoice, deleteInvoices } = useStudio();
+  const { data, newInvoice, createInvoiceWithProposal, newInvoiceFromIssued, duplicateInvoice, deleteInvoices } = useStudio();
   const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const selection = useTableSelection();
@@ -124,8 +125,8 @@ export function InvoicesPage() {
     return current;
   });
   const activeInvoiceFilterCount = filters.statuses.length + Number(Boolean(filters.clientId)) + Number(Boolean(filters.dateFrom || filters.dateTo)) + Number(Boolean(filters.amountMin || filters.amountMax));
-  const create = (method: PaymentMethod, source?: Invoice) => {
-    const invoice = source ? newInvoiceFromIssued(source.id, method) : newInvoice(undefined, method);
+  const create = (method: PaymentMethod, source?: Invoice, proposal?: InvoiceDraftProposal) => {
+    const invoice = proposal ? createInvoiceWithProposal(method, proposal) : source ? newInvoiceFromIssued(source.id, method) : newInvoice(undefined, method);
     if (!invoice) { toast.error("A new invoice could not be created. Check available storage."); return; }
     setPaymentDialogOpen(false);
     void navigate({ to: "/studio", search: { invoice: invoice.id } });

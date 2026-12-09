@@ -5,6 +5,7 @@ import { FileText, Check, Clock3, Copy, Pencil, Trash2 } from 'lucide-react';
 import { TextLink } from '@/components/ui/text-link';
 import { useStudio } from '@/lib/invoice/store';
 import { calculate, createInvoice, displayDate, formatMoney, invoiceStatus, previewInvoice, today, turnover, type Business, type Currency } from '@/lib/invoice/model';
+import type { InvoiceDraftProposal } from '@/lib/ai/assist-types';
 import { InvoiceDocument } from './document';
 import { NewInvoiceFlow } from './new-invoice-flow';
 import { ConfirmDeleteDialog } from './confirm-delete-dialog';
@@ -75,10 +76,15 @@ function InvoiceDetailCard({ invoice, business }: { invoice: Invoice | null; bus
 }
 
 export function Workspace() {
-  const { data, ready, newInvoice, newInvoiceFromIssued, duplicateInvoice, deleteInvoice } = useStudio(); const navigate = useNavigate();
+  const { data, ready, newInvoice, createInvoiceWithProposal, newInvoiceFromIssued, duplicateInvoice, deleteInvoice } = useStudio(); const navigate = useNavigate();
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Invoice | null>(null);
-  const create = (method: import('@/lib/invoice/model').PaymentMethod, source?: import('@/lib/invoice/model').Invoice) => { const i = source ? newInvoiceFromIssued(source.id, method) : newInvoice(undefined, method); if (!i) { toast.error('A new invoice could not be created. Check available storage.'); return; } setPaymentDialogOpen(false); void navigate({ to: '/studio', search: { invoice: i.id } }); };
+  const create = (method: import('@/lib/invoice/model').PaymentMethod, source?: import('@/lib/invoice/model').Invoice, proposal?: InvoiceDraftProposal) => {
+    const i = proposal ? createInvoiceWithProposal(method, proposal) : source ? newInvoiceFromIssued(source.id, method) : newInvoice(undefined, method);
+    if (!i) { toast.error('A new invoice could not be created. Check available storage.'); return; }
+    setPaymentDialogOpen(false);
+    void navigate({ to: '/studio', search: { invoice: i.id } });
+  };
   const duplicate = (id: string) => { const copy = duplicateInvoice(id); if (!copy) { toast.error('Invoice could not be duplicated. Check available storage.'); return; } toast.success(`Draft ${copy.number} created`); void navigate({ to: '/studio', search: { invoice: copy.id } }); };
   const removeInvoice = () => { if (!deleteTarget) return false; const deleted = deleteInvoice(deleteTarget.id); if (!deleted) { toast.error('Invoice could not be deleted. Check available storage.'); return false; } toast.success('Invoice deleted'); setDeleteTarget(null); return true; };
   const invoiceSummaries = data.invoices.map(invoice => ({ invoice, totals: calculate(invoice), status: invoiceStatus(invoice) }));
