@@ -24,6 +24,11 @@ vi.mock("@/lib/invoice/store", () => ({
 describe("AppShell account navigation", () => {
   beforeEach(() => signOut.mockReset());
 
+  it("uses the repository-hosted brand mark in the sidebar", () => {
+    render(<AppShell><div>Workspace content</div></AppShell>);
+    expect(screen.getByRole("link", { name: "Pinvoiced home" }).querySelector("img")).toHaveAttribute("src", "/favicon.png");
+  });
+
   it("shows a compact account dropdown with only Profile and Sign Out", () => {
     render(<AppShell><div>Workspace content</div></AppShell>);
 

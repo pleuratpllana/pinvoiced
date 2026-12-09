@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useStudio } from '@/lib/invoice/store';
 import { GlobalRecordSearch } from './global-record-search';
-import logoAsset from '@/assets/pinvoicely-logo.webp.asset.json';
 const nav = [{ label: 'Workspace', to: '/', icon: LayoutGrid }, { label: 'Invoice Studio', to: '/studio', icon: PenTool }, { label: 'Invoices', to: '/invoices', icon: FileText }, { label: 'Clients', to: '/clients', icon: Users }, { label: 'Templates', to: '/templates', icon: PanelsTopLeft }, { label: 'Business Settings', to: '/settings', icon: Settings2 }] as const;
 export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -15,7 +14,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     ? metadataName.trim()
     : user?.email?.split('@')[0] || 'Profile';
   const initials = displayName.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'P';
-  return <div className={`app-shell ${collapsed ? 'nav-collapsed' : ''}`}><aside className="app-nav no-print"><Link to="/" className="brand" aria-label="Pinvoiced home"><img className="brand-logo" src={logoAsset.url} alt="" width="67" height="76" /><span className="brand-name">Pinvoiced</span></Link>
+  return <div className={`app-shell ${collapsed ? 'nav-collapsed' : ''}`}><aside className="app-nav no-print"><Link to="/" className="brand" aria-label="Pinvoiced home"><img className="brand-logo" src="/favicon.png" alt="" width="32" height="32" /><span className="brand-name">Pinvoiced</span></Link>
     <nav id="primary-navigation" aria-label="Main navigation">{nav.map(n => <Button variant="ghost" asChild key={n.to} className={`nav-item ${pathname === n.to ? 'nav-active' : ''}`}><Link to={n.to} title={collapsed ? n.label : undefined}><n.icon size={18} /><span>{n.label}</span>{pathname === n.to && <span className="nav-active-dot" />}</Link></Button>)}</nav>
     <div className="nav-bottom">
       <DropdownMenu>
