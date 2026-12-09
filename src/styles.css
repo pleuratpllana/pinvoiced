@@ -588,8 +588,10 @@ body { background:var(--canvas); }
 .recent-invoice { padding:15px 0; }
 .recent-invoice-link { display:contents; }
 .recent-invoice-open { overflow:hidden; }
-.recent-invoice-link .invoice-status-control { justify-self:start; margin:0; }
-.recent-invoice-amount { min-width:0; flex:none; text-align:right; white-space:nowrap; }
+.recent-section .invoice-table-header span:nth-child(2),.recent-section .recent-invoice-link .invoice-status-control { justify-self:center; text-align:center; }
+.recent-section .invoice-table-header span:nth-child(3),.recent-section .recent-invoice-amount { text-align:left; }
+.recent-invoice-link .invoice-status-control { margin:0; }
+.recent-invoice-amount { min-width:0; flex:none; white-space:nowrap; }
 .recent-invoice > .record-actions-trigger { justify-self:end; margin:0; }
 .invoice-table-header { padding:10px 0; }
 .data-table { border-collapse:separate; border-spacing:0; }
