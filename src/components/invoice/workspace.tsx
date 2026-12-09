@@ -29,7 +29,7 @@ function invoiceSummaryAmounts(invoices: Invoice[], getAmount: (invoice: Invoice
 }
 
 function InvoiceSummaryCard({
-  label, count, amounts, detail, icon: Icon, tone,
+  label, count, amounts, detail, icon: Icon, tone, countOnly = false, statusLabel,
 }: {
   label: string;
   count: number;
@@ -37,13 +37,15 @@ function InvoiceSummaryCard({
   detail: string;
   icon: typeof FileText;
   tone: 'neutral' | 'paid' | 'unpaid';
+  countOnly?: boolean;
+  statusLabel?: string;
 }) {
   return <article className={`metric metric-${tone}`} aria-label={`${label}: ${count}`}>
-    <div className="metric-heading"><div className="metric-label"><Icon size={16} aria-hidden="true" />{label}</div><span className="metric-count">{count}</span></div>
+    <div className="metric-heading"><div className="metric-label"><Icon size={16} aria-hidden="true" />{label}</div>{!countOnly && <span className="metric-count">{count}</span>}</div>
     <div className={`metric-amounts${amounts.length > 1 ? ' metric-amounts-multiple' : ''}`} aria-label={`${label} value`}>
-      {amounts.map(({ currency, amount }) => <strong className="metric-amount tabular" key={currency}>{formatMoney(amount, currency)}</strong>)}
+      {countOnly ? <strong className="metric-amount tabular">{count}</strong> : amounts.map(({ currency, amount }) => <strong className="metric-amount tabular" key={currency}>{formatMoney(amount, currency)}</strong>)}
     </div>
-    <div className="metric-footer"><span>{detail}</span><span className={`metric-status metric-status-${tone}`}><Icon size={12} aria-hidden="true" />{tone === 'paid' ? 'Collected' : tone === 'unpaid' ? 'Outstanding' : 'This month'}</span></div>
+    <div className="metric-footer"><span>{detail}</span><span className={`metric-status metric-status-${tone}`}><Icon size={12} aria-hidden="true" />{statusLabel ?? (tone === 'paid' ? 'Collected' : tone === 'unpaid' ? 'Outstanding' : 'This month')}</span></div>
   </article>;
 }
 
@@ -107,9 +109,10 @@ export function Workspace() {
   preview.items = [{ id: 'preview', description: 'Website design & development', detail: 'Design, build, and the details in between.', quantity: 1, price: 0 }];
   return <main className="workspace page-content"><div className="page-title-row"><div><p className="eyebrow">{ready ? new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'YOUR PERSONAL STUDIO'}</p><h1>Your workspace<span className="heading-period">.</span></h1><p className="page-subtitle">Good work. Beautifully invoiced.</p></div><CreateInvoiceButton label="Create New Invoice" onClick={() => setPaymentDialogOpen(true)} /></div>
     <section className="workspace-metrics" aria-label="Invoice overview">
-      <InvoiceSummaryCard label="Total invoices" count={data.invoices.length} amounts={totalInvoiceAmounts} detail={`${thisMonth.length} ${thisMonth.length === 1 ? 'invoice' : 'invoices'} this month`} icon={FileText} tone="neutral" />
+      <InvoiceSummaryCard label="Total invoices" count={data.invoices.length} amounts={[]} detail={`${thisMonth.length} ${thisMonth.length === 1 ? 'invoice' : 'invoices'} this month`} icon={FileText} tone="neutral" countOnly />
       <InvoiceSummaryCard label="Paid invoices" count={paidInvoiceRows.length} amounts={collectedInvoiceAmounts} detail={`From ${paidThisMonth} ${paidThisMonth === 1 ? 'invoice' : 'invoices'} this month`} icon={Check} tone="paid" />
       <InvoiceSummaryCard label="Unpaid invoices" count={outstandingInvoiceRows.length} amounts={outstandingInvoiceAmounts} detail={`From ${outstandingThisMonth} ${outstandingThisMonth === 1 ? 'invoice' : 'invoices'} this month`} icon={Clock3} tone="unpaid" />
+      <InvoiceSummaryCard label="Total invoiced" count={data.invoices.length} amounts={totalInvoiceAmounts} detail={`Across ${data.invoices.length} ${data.invoices.length === 1 ? 'invoice' : 'invoices'}`} icon={FileText} tone="neutral" statusLabel="All time" />
     </section>
     <div className="workspace-columns"><div className="workspace-left"><section className="recent-section ds-card"><div className="section-heading"><h2>Recent invoices<span className="count-label">{data.invoices.length}</span></h2><TextLink to="/invoices">View all</TextLink></div><div className="invoice-table-header"><span>INVOICE / CLIENT</span><span>STATUS</span><span>AMOUNT</span><span aria-hidden="true" /></div>{data.invoices.length ? <div className="recent-list">{data.invoices.slice(0,5).map(i => <div className="recent-invoice" key={i.id}><div className="recent-invoice-link"><Link to="/studio" search={{ invoice: i.id }} className="recent-invoice-open"><span className="file-avatar"><FileText size={18} /></span><div className="recent-invoice-info"><strong>{i.client?.company || i.client?.name || i.name}</strong><span>{i.number} · {displayDate(i.issueDate)}</span></div></Link><InvoiceStatusSelect invoice={i} /><Link to="/studio" search={{ invoice: i.id }} className="recent-invoice-amount"><strong className="tabular">{formatMoney(calculate(i).total, i.currency)}</strong></Link></div><RecordActionsMenu label={`invoice ${i.number}`} actions={[{ label: 'Edit', icon: <Pencil size={15} />, onSelect: () => { void navigate({ to: '/invoices/$invoiceId/edit', params: { invoiceId: i.id } }); } }, { label: 'Duplicate', icon: <Copy size={15} />, onSelect: () => duplicate(i.id) }, { label: 'Delete', icon: <Trash2 size={15} />, destructive: true, onSelect: () => setDeleteTarget(i) }]} /></div>)}</div> : <div className="invoice-empty"><div className="empty-paper-icon"><FileText size={26} /><span>01</span></div><h3>A fresh start.</h3><p>Your first invoice belongs here.</p><CreateInvoiceButton label="Create New Invoice" onClick={() => setPaymentDialogOpen(true)} /></div>}</section>
     <InvoiceDetailCard invoice={detailInvoice} business={data.business} /></div>

@@ -129,12 +129,13 @@ describe("invoice management links", () => {
 
   it("summarizes invoice value, collections, and remaining balances from current invoice data", async () => {
     const data = initialData();
-    const makeInvoice = (id: string, status: "Draft" | "Sent", price: number, statusOverride?: "Paid" | "Partially Paid", paid = 0) => {
+    const makeInvoice = (id: string, status: "Draft" | "Sent", price: number, currency: "EUR" | "USD" | "GBP", statusOverride?: "Paid" | "Partially Paid", paid = 0) => {
       const invoice = createInvoice(data);
       Object.assign(invoice, {
         id,
         status,
         statusOverride,
+        currency,
         issueDate: today(),
         items: [{ ...invoice.items[0]!, price, quantity: 1 }],
         payments: paid ? [{ id: `${id}-payment`, amount: paid, date: today(), method: "Bank transfer", notes: "" }] : [],
@@ -142,24 +143,34 @@ describe("invoice management links", () => {
       return invoice;
     };
     data.invoices = [
-      makeInvoice("summary-draft", "Draft", 50),
-      makeInvoice("summary-paid", "Sent", 200, "Paid", 200),
-      makeInvoice("summary-partial", "Sent", 100, "Partially Paid", 40),
-      makeInvoice("summary-unpaid", "Sent", 75),
+      makeInvoice("summary-draft", "Draft", 50, "USD"),
+      makeInvoice("summary-paid", "Sent", 200, "EUR", "Paid", 200),
+      makeInvoice("summary-partial", "Sent", 100, "GBP", "Partially Paid", 40),
+      makeInvoice("summary-unpaid", "Sent", 75, "USD"),
     ];
     window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
 
     render(<StudioProvider><Workspace /></StudioProvider>);
 
-    const totalCard = await screen.findByRole("article", { name: "Total invoices: 4" });
+    const metrics = await screen.findByRole("region", { name: "Invoice overview" });
+    expect(within(metrics).getAllByRole("article").map(card => card.getAttribute("aria-label"))).toEqual([
+      "Total invoices: 4", "Paid invoices: 1", "Unpaid invoices: 2", "Total invoiced: 4",
+    ]);
+    const totalCard = within(metrics).getByRole("article", { name: "Total invoices: 4" });
     const paidCard = screen.getByRole("article", { name: "Paid invoices: 1" });
     const unpaidCard = screen.getByRole("article", { name: "Unpaid invoices: 2" });
-    expect(within(totalCard).getByText("€425.00")).toBeInTheDocument();
+    const totalValueCard = within(metrics).getByRole("article", { name: "Total invoiced: 4" });
+    expect(within(totalCard).getByText("4", { selector: ".metric-amount" })).toBeInTheDocument();
+    expect(within(totalCard).queryByText(/US\$|€|£/)).not.toBeInTheDocument();
     expect(within(totalCard).getByText("4 invoices this month")).toBeInTheDocument();
     expect(within(paidCard).getByText("€200.00")).toBeInTheDocument();
     expect(within(paidCard).getByText("From 1 invoice this month")).toBeInTheDocument();
-    expect(within(unpaidCard).getByText("€135.00")).toBeInTheDocument();
+    expect(within(unpaidCard).getByText("£60.00")).toBeInTheDocument();
+    expect(within(unpaidCard).getByText("US$75.00")).toBeInTheDocument();
     expect(within(unpaidCard).getByText("From 2 invoices this month")).toBeInTheDocument();
+    expect(within(totalValueCard).getByText("US$125.00")).toBeInTheDocument();
+    expect(within(totalValueCard).getByText("€200.00")).toBeInTheDocument();
+    expect(within(totalValueCard).getByText("£100.00")).toBeInTheDocument();
   });
 
   it("opens each invoice directly in its editor from the invoice number or name", async () => {

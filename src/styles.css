@@ -112,7 +112,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 /* Shared create-invoice button: identical dimensions everywhere, only the label changes. */
 .create-invoice-button { height: 44px; padding: 0 19px; font-size: 12px; border-radius: 4px; }
 .page-title-row > button svg:last-child:not(:first-child) { margin-left: 18px; }
-.workspace-metrics { display: grid; grid-template-columns: repeat(3,1fr); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-bottom: 16px; padding: 25px 0; }
+.workspace-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-bottom: 16px; padding: 25px 0; }
 .metric { padding: 0 30px; border-right: 1px solid var(--border); }
 .metric:first-child { padding-left: 0; } .metric:last-child { border: 0; }
 .metric-label { display: flex; justify-content: space-between; color: var(--muted-foreground); font-size: var(--type-meta); margin-bottom: 16px; }
@@ -636,6 +636,7 @@ body { background:var(--canvas); }
   .app-nav { width:76px; }
   .app-main { margin-left:-1px; }
   .page-content { padding-top:30px; }
+  .workspace-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .recent-section,.invoice-detail-card,.workspace-right { padding:16px; }
 }
 @media(max-width:680px) {
