@@ -203,8 +203,11 @@ export function InvoicesPage() {
                       params={{ invoiceId: i.id }}
                       aria-label={`Open invoice ${i.number} for editing`}
                     >
-                      <strong>{i.number}</strong>
-                      <span className="secondary">{i.name}</span>
+                      <span className="file-avatar invoice-table-avatar" aria-hidden="true"><FileText size={17} /></span>
+                      <span className="invoice-table-copy">
+                        <strong>{i.number}</strong>
+                        <span className="secondary">{i.name}</span>
+                      </span>
                     </Link>
                   </td>
                   <td data-label="Date" title={i.issueDate || undefined}>{i.issueDate ? displayDate(i.issueDate) : "—"}</td>

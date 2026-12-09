@@ -1311,3 +1311,30 @@ body { background:var(--canvas); }
   .app-nav .nav-profile-copy,.app-nav .nav-profile-chevrons { display: none; }
   .app-header .nav-collapse-button { display: none; }
 }
+
+/* Tighten and clarify invoice identity in the invoice collection. */
+.invoices-data-table .invoice-table-link { flex-direction:row; align-items:center; gap:10px; min-width:0; }
+.invoice-table-avatar { width:30px; height:36px; flex:none; border-radius:5px; background:var(--muted); }
+.invoice-table-copy { display:grid; min-width:0; gap:4px; }
+.invoice-table-copy > strong,.invoice-table-copy > .secondary { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media(min-width:681px) {
+  .invoices-data-table { table-layout:fixed; }
+  .invoices-data-table th:nth-child(1),.invoices-data-table td:nth-child(1) { width:6%; padding-left:10px; padding-right:4px; }
+  .invoices-data-table th:nth-child(2),.invoices-data-table td:nth-child(2) { width:25%; padding-left:6px; }
+  .invoices-data-table th:nth-child(3),.invoices-data-table td:nth-child(3) { width:12%; }
+  .invoices-data-table th:nth-child(4),.invoices-data-table td:nth-child(4) { width:21%; }
+  .invoices-data-table th:nth-child(5),.invoices-data-table td:nth-child(5) { width:13%; }
+  .invoices-data-table th:nth-child(6),.invoices-data-table td:nth-child(6) { width:15%; }
+  .invoices-data-table th:nth-child(7),.invoices-data-table td:nth-child(7) { width:8%; }
+}
+
+/* Give the invoice editor's identity and panel groups a clearer visual anchor. */
+.studio-name { position:relative; padding-left:38px; }
+.studio-name-icon { position:absolute; top:50%; left:12px; width:16px; height:16px; color:var(--muted-foreground); transform:translateY(-50%); }
+.studio .right-title { display:flex; align-items:center; gap:9px; }
+.studio .right-title > svg { box-sizing:content-box; width:15px; height:15px; flex:none; padding:6px; border:1px solid var(--border); border-radius:7px; background:#fff; color:var(--muted-foreground); }
+.studio-right > .studio-panel-title { display:flex; align-items:center; gap:8px; }
+.studio-right > .studio-panel-title > svg { width:16px; height:16px; flex:none; color:var(--muted-foreground); }
+.studio-start-invoice-main { display:flex; min-width:0; flex:1; align-items:center; gap:10px; }
+.studio-start-invoice-avatar { width:28px; height:34px; flex:none; border-radius:5px; background:var(--muted); }
+.studio-start-invoice-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

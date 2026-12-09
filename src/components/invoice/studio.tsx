@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { AlignCenter, AlignLeft, AlignRight, Bold, Check, Copy, Eye, Italic, LoaderCircle, Pencil, Plus, Printer, RotateCw, Save, Send, Sparkles, Trash2, Underline, X } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Bold, Check, Copy, Eye, FileText, Italic, ListChecks, LoaderCircle, PanelRight, Pencil, Plus, Printer, RotateCw, Save, Send, SlidersHorizontal, Sparkles, Trash2, Underline, X } from "lucide-react";
 import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -211,7 +211,10 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
             {data.invoices.slice(0, 10).map((i) => (
               <div className="studio-start-invoice-row" key={i.id}>
                 <Button variant="ghost" className="studio-start-invoice-open" onClick={() => void navigate({ to: "/studio", search: { invoice: i.id } })}>
-                  <span>{i.number} · {i.client?.name || "No client"}</span>
+                  <span className="studio-start-invoice-main">
+                    <span className="file-avatar studio-start-invoice-avatar" aria-hidden="true"><FileText size={16} /></span>
+                    <span className="studio-start-invoice-label">{i.number} · {i.client?.name || "No client"}</span>
+                  </span>
                 </Button>
                 <InvoiceStatusSelect invoice={i} />
                 <RecordActionsMenu label={`invoice ${i.number}`} actions={[
@@ -505,6 +508,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           <span className="studio-back-label">Back</span>
         </Button>
         <label className="studio-name">
+          <FileText className="studio-name-icon" size={16} aria-hidden="true" />
           <input
             aria-label="Invoice name"
             value={draft.name}
@@ -548,7 +552,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
       </nav>
       <div className={`studio-body studio-mobile-panel-${mobilePanel}`}>
         <section className="studio-left no-print">
-          <h2 className="right-title">Invoice details</h2>
+          <h2 className="right-title"><SlidersHorizontal size={16} aria-hidden="true" />Invoice details</h2>
           <details className="studio-panel-section studio-disclosure studio-business-disclosure">
             <summary><span>Business details</span><small>Saved to this invoice</small></summary>
             <Field label="Business name"><input value={draft.business.name} onChange={event => update({ business: { ...draft.business, name: event.target.value } })} disabled={lock} /></Field>
@@ -841,7 +845,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
           </div>
         </section>
         <aside className="studio-right no-print">
-          <h2 className="right-title">Invoice content</h2>
+          <h2 className="right-title"><PanelRight size={16} aria-hidden="true" />Invoice content</h2>
           <p className="studio-panel-intro">Recipient, items and payment information</p>
           <div className="studio-panel-section">
             <details className="studio-disclosure" open>
@@ -878,7 +882,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
             {draft.terms.map((term, index) => <div className="invoice-term-form-row" key={term.id}><span>{index + 1}.</span><textarea aria-label={`Term ${index + 1}`} rows={2} value={term.text} onChange={event => update({ terms: draft.terms.map(item => item.id === term.id ? { ...item, text: event.target.value } : item) })} disabled={lock} /><div><Button size="icon" variant="ghost" className="invoice-term-order-button" aria-label={`Move term ${index + 1} up`} disabled={lock || index === 0} onClick={() => update({ terms: [...draft.terms.slice(0, index - 1), draft.terms[index]!, draft.terms[index - 1]!, ...draft.terms.slice(index + 1)] })}>Up</Button><Button size="icon" variant="ghost" className="invoice-term-order-button" aria-label={`Move term ${index + 1} down`} disabled={lock || index === draft.terms.length - 1} onClick={() => update({ terms: [...draft.terms.slice(0, index), draft.terms[index + 1]!, draft.terms[index]!, ...draft.terms.slice(index + 2)] })}>Down</Button><Button size="icon" variant="ghost" aria-label={`Remove term ${index + 1}`} disabled={lock} onClick={() => update({ terms: draft.terms.filter(item => item.id !== term.id) })}><Trash2 size={13} /></Button></div></div>)}
             </details>
           </div>
-          <h3 className="studio-panel-title">Line items</h3>
+          <h3 className="studio-panel-title"><ListChecks size={16} aria-hidden="true" />Line items</h3>
           {draft.items.map((item, index) => (
             <details className="studio-panel-section studio-item-disclosure" key={item.id} open={expandedLineItemId === item.id} onToggle={event => setExpandedLineItemId(event.currentTarget.open ? item.id : expandedLineItemId === item.id ? null : expandedLineItemId)}>
               <summary><span>Item {index + 1}</span><small>{item.description || "Add a description"} · {formatMoney(item.quantity * item.price, draft.currency)}</small></summary>
