@@ -40,7 +40,7 @@ export function GlobalRecordSearch() {
     </Button>
     <CommandDialog open={open} onOpenChange={onOpenChange}>
       <DialogTitle className="sr-only">Search invoices and clients</DialogTitle>
-      <Command shouldFilter={false}>
+      <Command className="global-search-command" shouldFilter={false}>
         <CommandInput placeholder="Search invoices and clients…" value={query} onValueChange={setQuery} aria-label="Search invoices and clients" />
         <CommandList>
           <CommandEmpty>{query.trim() ? "No matching invoices or clients." : "Type an invoice number, client, email, or service."}</CommandEmpty>

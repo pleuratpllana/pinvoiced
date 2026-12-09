@@ -827,6 +827,17 @@ body { background:var(--canvas); }
 .client-selection-cell .secondary { display:block; margin:5px 0 0; color:var(--muted-foreground); font-size:10px; }
 .global-search-trigger { height:34px; gap:8px; padding:0 9px; font-size:10px; }
 .global-search-trigger kbd,.global-search-hint kbd { display:inline-flex; gap:3px; padding:2px 5px; border:1px solid var(--border); border-radius:4px; background:var(--background); color:var(--muted-foreground); font-size:8px; line-height:1.2; }
+.global-search-command { overflow:hidden; border-radius:10px; background:var(--surface-raised); }
+[role="dialog"]:has(.global-search-command) { width:min(560px,calc(100vw - 32px)); max-width:none; gap:0; padding:10px; border:1px solid var(--border); border-radius:14px; background:var(--surface-raised); box-shadow:0 18px 48px color-mix(in oklab,var(--foreground) 10%,transparent); }
+.global-search-command [cmdk-input-wrapper] { height:58px; margin:4px 4px 10px; padding:0 14px; border:1px solid var(--border); border-radius:9px; background:var(--surface-inset); transition:border-color .16s ease,background-color .16s ease; }
+.global-search-command [cmdk-input-wrapper]:focus-within { border-color:color-mix(in oklab,var(--foreground) 30%,var(--border)); background:var(--surface-raised); }
+.global-search-command [cmdk-input-wrapper] svg { width:18px; height:18px; margin-right:12px; color:var(--muted-foreground); opacity:.75; }
+.global-search-command [cmdk-input] { height:100%; padding:0; color:var(--foreground); font-size:13px; }
+.global-search-command [cmdk-list] { max-height:min(52vh,420px); padding:0 3px; }
+.global-search-command [cmdk-group-heading] { padding:9px 10px 7px; font-size:9px; letter-spacing:.07em; text-transform:uppercase; }
+.global-search-command [cmdk-item] { min-height:48px; gap:11px; margin:2px 0; padding:9px 10px; border-radius:8px; transition:background-color .14s ease,color .14s ease; }
+.global-search-command [cmdk-item][aria-selected="true"] { background:var(--muted); color:var(--foreground); }
+.global-search-command .global-search-hint { margin:8px 4px 0; padding:12px 3px 3px; border-top-color:color-mix(in oklab,var(--border) 75%,transparent); font-size:10px; }
 .global-search-result-main { display:grid; flex:1; min-width:0; gap:2px; }
 .global-search-result-main strong { overflow:hidden; font-size:11px; font-weight:550; text-overflow:ellipsis; white-space:nowrap; }
 .global-search-result-main small { overflow:hidden; color:var(--muted-foreground); font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
