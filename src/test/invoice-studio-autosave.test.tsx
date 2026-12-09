@@ -100,6 +100,7 @@ describe("invoice studio autosave", () => {
       const senderElement = saved.invoices?.find((invoice: { id: string }) => invoice.id === invoiceId)?.elements?.find((element: { kind: string }) => element.kind === "business");
       expect(senderElement?.height).toBe(420);
     });
+    await waitFor(() => expect(screen.getByText("Saved to Cloud")).toBeInTheDocument());
 
     const resizedHeightInput = screen.getByLabelText("Height (px)");
     expect(resizedHeightInput).toHaveValue(420);

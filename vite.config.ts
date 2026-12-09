@@ -9,11 +9,7 @@ export default defineConfig({
   plugins: [
     tsconfigPaths(),
     tanstackStart({ server: { entry: "server" } }),
-    nitro({
-      preset: "cloudflare_module",
-      compatibilityDate: "2026-12-09",
-      cloudflare: { deployConfig: true, nodeCompat: true },
-    }),
+    nitro({ preset: "vercel" }),
     react(),
     tailwindcss(),
   ],
