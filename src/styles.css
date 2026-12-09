@@ -267,6 +267,7 @@ progress { appearance: none; width: 100%; height: 4px; display: block; border: n
 .file-upload-control:focus-within { outline:var(--focus-outline); outline-offset:var(--focus-outline-offset); }
 .upload-drop-hint { color:var(--muted-foreground); font-size:var(--type-caption); }
 .backup-drop-zone { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:10px 12px; border:1px dashed var(--border); border-radius:var(--radius-control); background:var(--surface); transition:background-color .16s ease,border-color .16s ease; }
+.backup-actions { align-items:center; }
 .client-import-hint,.client-import-feedback { width:100%; margin:0!important; font-size:10px!important; line-height:1.5!important; text-align:center; }
 .client-import-hint { color:var(--muted-foreground); }
 .client-import-feedback { color:var(--status-paid); }
