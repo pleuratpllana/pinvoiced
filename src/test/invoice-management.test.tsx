@@ -271,7 +271,9 @@ describe("invoice management links", () => {
     ];
     window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     render(<StudioProvider><ClientsPage /></StudioProvider>);
-    await screen.findByRole("link", { name: "Open Acme Studio for editing" });
+    const acmeClient = await screen.findByRole("link", { name: "Open Acme Studio for editing" });
+    expect(acmeClient).toHaveClass("client-table-identity");
+    expect(screen.queryByText("Zoë Smith")).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search clients" }), { target: { value: "zoe" } });
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     await chooseSelectOption("Filter clients by type", "Business");

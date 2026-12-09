@@ -330,7 +330,7 @@ export function ClientsPage() {
                         {c.logo && <img src={c.logo} alt="" />}
                         <strong>{c.company || c.name}</strong>
                       </Link>
-                      <span className="secondary">{c.name}</span></div>
+                      </div>
                     </div>
                   </td>
                   <td data-label="Email">{c.email || "—"}</td>
