@@ -6,6 +6,7 @@ import { StudioProvider, useStudio } from "@/lib/invoice/store";
 import { invoicePdfFilename } from "@/components/invoice/document";
 import { createInvoice, initialData } from "@/lib/invoice/model";
 import type { InvoiceDraftProposal } from "@/lib/ai/assist-types";
+import { supabase } from "@/integrations/supabase/client";
 
 vi.mock("@/integrations/supabase/client", async () => import("./mock-supabase"));
 
@@ -43,6 +44,7 @@ function NewDraftStudio({ onReady }: { onReady: (id: string) => void }) {
 describe("invoice studio autosave", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    vi.restoreAllMocks();
     vi.clearAllMocks();
   });
 
@@ -65,6 +67,94 @@ describe("invoice studio autosave", () => {
     first.unmount();
     render(<StudioProvider><InvoiceStudio invoiceId={invoiceId} /></StudioProvider>);
     await waitFor(() => expect(screen.getByLabelText("Invoice name")).toHaveValue("Quietly autosaved"));
+  });
+
+  it("keeps an accepted AI description on the selected item until the user explicitly saves", async () => {
+    const data = initialData();
+    const client = { id: "client-ai", name: "AI Client", company: "AI Client", email: "", website: "", phone: "", address: "", country: "", type: "Business" as const, taxId: "", currency: "EUR" as const, paymentTerms: 14, notes: "" };
+    data.clients = [client];
+    const invoice = createInvoice(data);
+    invoice.client = client;
+    invoice.items = [
+      { id: "item-ai-target", description: "", detail: "", quantity: 2, price: 80 },
+      { id: "item-ai-other", description: "Other service", detail: "Unrelated detail", quantity: 3, price: 40 },
+    ];
+    const prior = createInvoice(data);
+    Object.assign(prior, { id: "prior-ai-service", client, status: "Sent", items: [{ id: "prior-item", description: "Monthly support", detail: "Routine updates", quantity: 1, price: 80 }] });
+    data.invoices = [invoice, prior];
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
+    vi.spyOn(supabase.auth, "getSession").mockResolvedValue({ data: { session: { user: { id: "test-user" }, access_token: "test-access-token" } } } as Awaited<ReturnType<typeof supabase.auth.getSession>>);
+    const generatedDescriptions = ["First generated suggestion", "Regenerated service description"];
+    const fetchMock = vi.fn(async (_url: string, options: RequestInit) => {
+      const description = generatedDescriptions.shift();
+      expect(options.signal).toBeInstanceOf(AbortSignal);
+      return Response.json({ itemId: "item-ai-target", description });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} /></StudioProvider>);
+    await waitFor(() => expect(screen.getAllByLabelText("Description")).toHaveLength(2));
+    fireEvent.change(screen.getByLabelText("Saved service for item 1"), { target: { value: "0" } });
+    await waitFor(() => expect(screen.getAllByLabelText("Description")[0]).toHaveValue("Monthly support"));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices?.find((entry: { id: string }) => entry.id === invoice.id);
+      expect(saved?.items?.[0]?.description).toBe("Monthly support");
+    }, { timeout: 3000 });
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Describe with AI" })[0]!);
+    await screen.findByText("First generated suggestion");
+    fireEvent.click(screen.getAllByRole("button", { name: "Regenerate" })[0]!);
+    await screen.findByText("Regenerated service description");
+    const beforeAccept = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices?.[0];
+    expect(beforeAccept.items[0].description).toBe("Monthly support");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Use description" })[0]!);
+    expect(screen.getAllByLabelText("Description")[0]).toHaveValue("Regenerated service description");
+    expect(screen.getAllByLabelText("Quantity")[0]).toHaveValue(2);
+    expect(screen.getAllByLabelText("Unit price")[0]).toHaveValue(80);
+    expect(screen.getAllByLabelText("Description")[1]).toHaveValue("Other service");
+    await new Promise(resolve => setTimeout(resolve, 800));
+    const beforeExplicitSave = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices?.[0];
+    expect(beforeExplicitSave.items[0].description).toBe("Monthly support");
+
+    fireEvent.change(screen.getAllByLabelText("Description")[0]!, { target: { value: "User edited the AI suggestion" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Draft" }));
+    await waitFor(() => {
+      const saved = JSON.parse(window.localStorage.getItem("personal-invoice-studio.v1.test-user") ?? "{}").invoices?.[0];
+      expect(saved.items[0].description).toBe("User edited the AI suggestion");
+    });
+    const request = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body));
+    expect(request).toMatchObject({ mode: "line-item-description", clientId: client.id, itemId: "item-ai-target", description: "Monthly support", detail: "Routine updates" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("prevents duplicate line item generations and allows the user to cancel", async () => {
+    const data = initialData();
+    const client = { id: "client-cancel", name: "Cancel Client", company: "Cancel Client", email: "", website: "", phone: "", address: "", country: "", type: "Business" as const, taxId: "", currency: "EUR" as const, paymentTerms: 14, notes: "" };
+    data.clients = [client];
+    const invoice = createInvoice(data);
+    invoice.client = client;
+    invoice.items = [
+      { id: "item-cancel-one", description: "Monthly support", detail: "Routine updates", quantity: 1, price: 80 },
+      { id: "item-cancel-two", description: "Security review", detail: "Monitor uptime", quantity: 1, price: 50 },
+    ];
+    data.invoices = [invoice];
+    window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
+    vi.spyOn(supabase.auth, "getSession").mockResolvedValue({ data: { session: { user: { id: "test-user" }, access_token: "test-access-token" } } } as Awaited<ReturnType<typeof supabase.auth.getSession>>);
+    let requestSignal: AbortSignal | null = null;
+    const fetchMock = vi.fn((_url: string, options: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      requestSignal = options.signal as AbortSignal;
+      options.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<StudioProvider><InvoiceStudio invoiceId={invoice.id} /></StudioProvider>);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Describe with AI" })).toHaveLength(2));
+    fireEvent.click(screen.getAllByRole("button", { name: "Describe with AI" })[0]!);
+    await screen.findByRole("button", { name: "Generating…" });
+    expect(screen.getAllByRole("button", { name: "Describe with AI" })[0]).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /Cancel/ }));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Describe with AI" })[0]).toBeEnabled());
+    expect(requestSignal?.aborted).toBe(true);
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   it("resizes the sender box from its bottom edge and carries the new height into print output", async () => {

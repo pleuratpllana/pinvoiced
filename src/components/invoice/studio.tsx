@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { AlignCenter, AlignLeft, AlignRight, Bold, Copy, Eye, Italic, Pencil, Plus, Printer, Save, Send, Trash2, Underline } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, Bold, Check, Copy, Eye, Italic, LoaderCircle, Pencil, Plus, Printer, RotateCw, Save, Send, Sparkles, Trash2, Underline, X } from "lucide-react";
 import { Rnd } from "react-rnd";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import { typographyTargetsFor } from "@/lib/invoice/typography";
 import { ChoiceField, Field, NumberField } from "./fields";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useStudio } from "@/lib/invoice/store";
+import { supabase } from "@/integrations/supabase/client";
 import type { InvoiceDraftProposal } from "@/lib/ai/assist-types";
 import {
   addPayment,
@@ -78,6 +79,9 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const [mobilePanel, setMobilePanel] = useState<"details" | "preview" | "content">("details");
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [expandedLineItemId, setExpandedLineItemId] = useState<string | null>(null);
+  const [aiDescriptionBusyItem, setAiDescriptionBusyItem] = useState<string | null>(null);
+  const [aiDescriptionError, setAiDescriptionError] = useState("");
+  const [aiDescriptionSuggestions, setAiDescriptionSuggestions] = useState<Record<string, string>>({});
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [sendInvoiceOpen, setSendInvoiceOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ invoices: Invoice[]; label: string; all: boolean } | null>(null);
@@ -89,6 +93,8 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   const syncedDraft = useRef<Invoice | null>(null);
   const dirty = useRef(false);
   const autoSaveTimer = useRef<number | null>(null);
+  const aiDescriptionAbort = useRef<AbortController | null>(null);
+  const requireExplicitSave = useRef(false);
   useEffect(() => {
     latestInvoices.current = data.invoices;
   }, [data.invoices]);
@@ -99,6 +105,11 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     if (!ready) return;
     const current = latestInvoices.current.find((item) => item.id === invoiceId);
     dirty.current = false;
+    requireExplicitSave.current = false;
+    aiDescriptionAbort.current?.abort();
+    setAiDescriptionBusyItem(null);
+    setAiDescriptionError("");
+    setAiDescriptionSuggestions({});
     const initial = current ? structuredClone(current) : null;
     setExpandedLineItemId(initial?.items[0]?.id ?? null);
     setLayoutOpen(false);
@@ -131,7 +142,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   }, [data.invoices, invoiceId, ready]);
   const totals = useMemo(() => (draft ? calculate(draft) : null), [draft]);
   useEffect(() => {
-    if (!ready || !draft || !dirty.current || (draft.status !== "Draft" && !editMode)) return;
+    if (!ready || !draft || !dirty.current || requireExplicitSave.current || (draft.status !== "Draft" && !editMode)) return;
     setSaveState("saving");
     autoSaveTimer.current = window.setTimeout(() => {
       const issued = draft.status !== "Draft" && syncedDraft.current?.status !== "Draft";
@@ -222,6 +233,55 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
   };
   const changeItem = (id: string, changes: Partial<LineItem>) =>
     update({ items: draft.items.map((item) => (item.id === id ? { ...item, ...changes } : item)) });
+  const describeLineItem = async (item: LineItem) => {
+    if (lock || aiDescriptionBusyItem) return;
+    if (!draft.client?.id) { setAiDescriptionError("Choose a saved client before describing a service."); return; }
+    if (!item.description.trim() && !item.detail.trim()) { setAiDescriptionError("Enter service or work details before generating a description."); return; }
+    const controller = new AbortController();
+    aiDescriptionAbort.current = controller;
+    setAiDescriptionBusyItem(item.id);
+    setAiDescriptionError("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (controller.signal.aborted) return;
+      if (!session?.access_token) throw new Error("Sign in again to use AI description writing.");
+      const response = await fetch("/api/ai-assist", {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ mode: "line-item-description", clientId: draft.client.id, invoiceId: draft.id, itemId: item.id, description: item.description, detail: item.detail }),
+      });
+      const result: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = result && typeof result === "object" && "error" in result && typeof result.error === "string" ? result.error : "The description could not be generated. Please try again.";
+        throw new Error(message);
+      }
+      if (!result || typeof result !== "object" || !("itemId" in result) || result.itemId !== item.id || !("description" in result) || typeof result.description !== "string" || !result.description.trim() || result.description.length > 1000) {
+        throw new Error("The generated description could not be validated. Please try again.");
+      }
+      setAiDescriptionSuggestions(current => ({ ...current, [item.id]: result.description as string }));
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) setAiDescriptionError(error instanceof Error ? error.message : "AI description writing is temporarily unavailable.");
+    } finally {
+      if (aiDescriptionAbort.current === controller) aiDescriptionAbort.current = null;
+      setAiDescriptionBusyItem(current => current === item.id ? null : current);
+    }
+  };
+  const acceptAiDescription = (itemId: string) => {
+    const description = aiDescriptionSuggestions[itemId];
+    if (!description) return;
+    requireExplicitSave.current = true;
+    if (autoSaveTimer.current !== null) window.clearTimeout(autoSaveTimer.current);
+    autoSaveTimer.current = null;
+    changeItem(itemId, { description });
+    setAiDescriptionSuggestions(current => { const next = { ...current }; delete next[itemId]; return next; });
+    toast.success("Description added to this line item. Save the draft to keep it.");
+  };
+  const savedServices = draft.client ? data.invoices
+    .filter(invoice => invoice.id !== draft.id && invoice.status === "Sent" && invoice.client?.id === draft.client?.id)
+    .flatMap(invoice => invoice.items.map(item => ({ description: item.description.trim(), detail: item.detail.trim() })))
+    .filter((service, index, list) => (service.description || service.detail) && list.findIndex(other => other.description === service.description && other.detail === service.detail) === index)
+    .slice(0, 20) : [];
   const changeElement = (id: string, changes: Partial<Element>) => {
     const selected = draft.elements.find((element) => element.id === id);
     const moveLogo = selected?.kind === "business" &&
@@ -415,6 +475,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     setSaveState("saving");
     const synced = await saveDraft(draft, syncedDraft.current);
     dirty.current = false;
+    requireExplicitSave.current = false;
     setSaveState(synced ? "saved" : "error");
     if (synced) toast.success("Draft saved to your studio");
     else toast.error("Draft is saved on this device, but Cloud sync could not be confirmed.");
@@ -426,6 +487,7 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
     setSaveState("saving");
     const synced = await issueInvoice(draft, syncedDraft.current);
     dirty.current = false;
+    requireExplicitSave.current = false;
     setSaveState(synced ? "saved" : "error");
     if (synced) toast.success(`Invoice ${draft.number} issued`);
     else toast.error("Invoice was updated locally, but Cloud sync could not be confirmed.");
@@ -845,6 +907,33 @@ export function InvoiceStudio({ invoiceId, editMode = false }: { invoiceId: stri
                   onChange={(e) => changeItem(item.id, { description: e.target.value })}
                 />
               </Field>
+              {savedServices.length > 0 && !lock && <Field label="Saved service for this client">
+                <select aria-label={`Saved service for item ${index + 1}`} value="" onChange={event => {
+                  const selected = savedServices[Number(event.target.value)];
+                  if (selected) changeItem(item.id, { description: selected.description, detail: selected.detail });
+                }}>
+                  <option value="">Choose a saved service</option>
+                  {savedServices.map((service, serviceIndex) => <option key={`${service.description}-${serviceIndex}`} value={serviceIndex}>{service.description || service.detail}</option>)}
+                </select>
+              </Field>}
+              {!lock && <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="outline" disabled={Boolean(aiDescriptionBusyItem) || (!item.description.trim() && !item.detail.trim()) || !draft.client?.id} onClick={() => void describeLineItem(item)}>
+                    {aiDescriptionBusyItem === item.id ? <LoaderCircle className="animate-spin" /> : <Sparkles />}
+                    {aiDescriptionBusyItem === item.id ? "Generating…" : "Describe with AI"}
+                  </Button>
+                  {aiDescriptionBusyItem === item.id && <Button type="button" variant="ghost" onClick={() => aiDescriptionAbort.current?.abort()}><X size={15} />Cancel</Button>}
+                </div>
+                {aiDescriptionSuggestions[item.id] && <div className="rounded-md border bg-muted/30 p-3 text-sm" aria-label={`Generated description suggestion for item ${index + 1}`}>
+                  <p className="mb-3 whitespace-pre-wrap">{aiDescriptionSuggestions[item.id]}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" size="sm" onClick={() => acceptAiDescription(item.id)}><Check size={14} />Use description</Button>
+                    <Button type="button" size="sm" variant="outline" disabled={Boolean(aiDescriptionBusyItem)} onClick={() => void describeLineItem(item)}><RotateCw size={14} />Regenerate</Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setAiDescriptionSuggestions(current => { const next = { ...current }; delete next[item.id]; return next; })}>Discard</Button>
+                  </div>
+                </div>}
+              </div>}
+              {aiDescriptionError && <p role="alert" className="text-sm text-destructive">{aiDescriptionError}</p>}
               <Field label="Details">
                 <textarea
                   value={item.detail}

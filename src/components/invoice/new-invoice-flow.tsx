@@ -30,6 +30,8 @@ export function NewInvoiceFlow({
   const [aiDescription, setAiDescription] = useState("");
   const [aiProposal, setAiProposal] = useState<InvoiceDraftProposal | null>(null);
   const [aiClientId, setAiClientId] = useState("");
+  const [selectedClientId, setSelectedClientId] = useState("");
+  const [activeQuickPromptId, setActiveQuickPromptId] = useState<string | undefined>();
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState("");
 
@@ -50,6 +52,8 @@ export function NewInvoiceFlow({
     setAiDescription("");
     setAiProposal(null);
     setAiClientId("");
+    setSelectedClientId("");
+    setActiveQuickPromptId(undefined);
     setAiBusy(false);
     setAiError("");
     onOpenChange(false);
@@ -63,7 +67,7 @@ export function NewInvoiceFlow({
     onCreate(paymentMethod, selectedSource);
     close();
   };
-  const createAiProposal = async (event?: React.FormEvent<HTMLFormElement>, description = aiDescription, quickPromptId?: string) => {
+  const createAiProposal = async (event?: React.FormEvent<HTMLFormElement>, description = aiDescription, quickPromptId = activeQuickPromptId) => {
     event?.preventDefault();
     const submittedDescription = description.trim();
     if (aiBusy || !submittedDescription || submittedDescription.length > MAX_INVOICE_DESCRIPTION_LENGTH) return;
@@ -79,7 +83,7 @@ export function NewInvoiceFlow({
         body: JSON.stringify({
           mode: "invoice-draft",
           description: submittedDescription,
-          clients: data.clients.map(client => ({ id: client.id, name: client.name, company: client.company, currency: client.currency })),
+          ...(selectedClientId ? { selectedClientId } : {}),
           ...(quickPromptId ? { quickPromptId } : {}),
         }),
       });
@@ -188,7 +192,17 @@ export function NewInvoiceFlow({
                     type="button"
                     className="payment-method-option"
                     disabled={aiBusy || quickPrompt.prompt.length > MAX_INVOICE_DESCRIPTION_LENGTH}
-                    onClick={() => void createAiProposal(undefined, resolveQuickPrompt(quickPrompt.prompt), quickPrompt.id === "dorrington-maintenance" ? quickPrompt.id : undefined)}
+                    onClick={() => {
+                      setAiError("");
+                      if (quickPrompt.id === "existing-client") {
+                        setActiveQuickPromptId(quickPrompt.id);
+                        setAiDescription(resolveQuickPrompt(quickPrompt.prompt));
+                        return;
+                      }
+                      setActiveQuickPromptId(undefined);
+                      setSelectedClientId("");
+                      void createAiProposal(undefined, resolveQuickPrompt(quickPrompt.prompt), quickPrompt.id);
+                    }}
                   >
                     <span className="payment-method-icon"><Icon size={19} aria-hidden="true" /></span>
                     <span><strong>{quickPrompt.title}</strong><small>{quickPrompt.description}</small></span>
@@ -196,6 +210,14 @@ export function NewInvoiceFlow({
                 })}
               </div>
             </section>
+            {activeQuickPromptId === "existing-client" && <div className="space-y-1.5">
+              <label htmlFor="ai-selected-client" className="text-sm font-medium">Saved client</label>
+              <select id="ai-selected-client" value={selectedClientId} onChange={event => setSelectedClientId(event.target.value)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                <option value="">Choose a saved client</option>
+                {data.clients.map(client => <option key={client.id} value={client.id}>{client.company || client.name}</option>)}
+              </select>
+              <p className="text-xs text-muted-foreground">Add the service or work details below if they are not present in a previous invoice.</p>
+            </div>}
             <div className="space-y-1.5">
               <label htmlFor="ai-invoice-description" className="text-sm font-medium">Work and invoice details</label>
               <Textarea id="ai-invoice-description" value={aiDescription} onChange={event => setAiDescription(event.target.value)} rows={5} maxLength={MAX_INVOICE_DESCRIPTION_LENGTH} required disabled={aiBusy} placeholder="Describe the client, services, any prices or quantities you know, and payment terms…" />
@@ -205,7 +227,7 @@ export function NewInvoiceFlow({
             <DialogFooter>
               <Button type="button" variant="outline" disabled={aiBusy} onClick={() => { setAiError(""); setStep("start"); }}>Back</Button>
               <Button type="button" variant="ghost" disabled={aiBusy} onClick={close}>Cancel</Button>
-              <Button type="submit" disabled={aiBusy || !aiDescription.trim()}>{aiBusy && <LoaderCircle className="animate-spin" />}{aiBusy ? "Preparing…" : "Prepare proposal"}</Button>
+              <Button type="submit" disabled={aiBusy || !aiDescription.trim() || (activeQuickPromptId === "existing-client" && !selectedClientId)}>{aiBusy && <LoaderCircle className="animate-spin" />}{aiBusy ? "Preparing…" : "Prepare proposal"}</Button>
             </DialogFooter>
           </form>
         </> : <>

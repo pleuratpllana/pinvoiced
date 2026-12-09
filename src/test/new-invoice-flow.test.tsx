@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NewInvoiceFlow } from "@/components/invoice/new-invoice-flow";
-import { createDorringtonMaintenanceProposal, QUICK_PROMPTS, resolveQuickPrompt } from "@/lib/ai/quick-prompts";
+import { QUICK_PROMPTS, resolveQuickPrompt } from "@/lib/ai/quick-prompts";
 import { supabase } from "@/integrations/supabase/client";
 import { StudioProvider, useStudio } from "@/lib/invoice/store";
 import { createInvoice, dueDate, emptyClient, initialData, today, type Invoice, type PaymentMethod, type StudioData } from "@/lib/invoice/model";
@@ -65,6 +65,10 @@ describe("new invoice creation flow", () => {
     await choosePaymentMethod("Local bank account");
     fireEvent.click(screen.getByRole("button", { name: /Describe with AI/ }));
     fireEvent.click(screen.getByRole("button", { name: new RegExp(quickPrompt.title) }));
+    if (quickPrompt.id === "existing-client") {
+      fireEvent.change(screen.getByLabelText("Saved client"), { target: { value: "client-flow" } });
+      fireEvent.click(screen.getByRole("button", { name: "Prepare proposal" }));
+    }
 
     await screen.findByRole("heading", { name: "Review invoice proposal" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -73,14 +77,14 @@ describe("new invoice creation flow", () => {
     expect(JSON.parse(String(options.body))).toMatchObject({
       mode: "invoice-draft",
       description: resolveQuickPrompt(quickPrompt.prompt),
-      ...(quickPrompt.id === "dorrington-maintenance" ? { quickPromptId: quickPrompt.id } : {}),
+      quickPromptId: quickPrompt.id,
     });
     expect(screen.getByRole("button", { name: "Approve and open draft" })).toBeEnabled();
   });
 
-  it("resolves the Dorrington invoice date from the local calendar date", () => {
+  it("keeps the Dorrington quick prompt copy stable without inventing an invoice date", () => {
     const prompt = QUICK_PROMPTS.find(item => item.id === "dorrington-maintenance")!;
-    expect(resolveQuickPrompt(prompt.prompt, new Date(2026, 11, 4))).toContain("Invoice date: 2026-12-04.");
+    expect(resolveQuickPrompt(prompt.prompt, new Date(2026, 11, 4))).toBe(prompt.prompt);
   });
 
   it("creates a Dorrington draft with the exact saved client and service defaults", async () => {
@@ -105,12 +109,23 @@ describe("new invoice creation flow", () => {
     };
     const data = initialData();
     data.clients = [client];
+    const prior = createInvoice(data);
+    Object.assign(prior, { id: "prior-maintenance", client, status: "Sent", currency: "USD", items: [
+      { id: "saved-one", description: "Dorrington Media monthly maintenance", detail: "Saved WordPress updates", quantity: 1, price: 100 },
+      { id: "saved-two", description: "Portfolio monthly maintenance", detail: "Saved security monitoring", quantity: 1, price: 100 },
+    ] });
+    data.invoices = [prior];
     window.localStorage.setItem("personal-invoice-studio.v1.test-user", JSON.stringify(data));
     let createdInvoice: Invoice | null = null;
-    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
-      const body = JSON.parse(String(init.body)) as { description: string; clients: Array<{ id: string; name: string; company: string; currency: string }> };
-      return Response.json({ proposal: createDorringtonMaintenanceProposal(body.description, body.clients) });
-    });
+    const fetchMock = vi.fn(async () => Response.json({ proposal: {
+      clientId: "saved-dorrington", clientMatch: "matched", currency: "USD", issueDate: null, dueDate: null, paymentTermsDays: 14,
+      requestedTotal: null,
+      items: [
+        { description: "Dorrington Media monthly website care", detail: "Professional description of saved WordPress updates", quantity: 1, unitPrice: 100 },
+        { description: "Portfolio monthly website care", detail: "Professional description of saved security monitoring", quantity: 1, unitPrice: 100 },
+      ],
+      missingDetails: [],
+    } }));
     vi.stubGlobal("fetch", fetchMock);
 
     function FlowHarness() {
@@ -126,8 +141,8 @@ describe("new invoice creation flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /Monthly Maintenance Invoice, Dorrington Media/ }));
     await screen.findByRole("heading", { name: "Review invoice proposal" });
     expect(screen.getByLabelText("Client")).toHaveValue("saved-dorrington");
-    expect(screen.getByText("Dorrington Media, Monthly Website Maintenance")).toBeInTheDocument();
-    expect(screen.getByText("Luke Dorrington Portfolio, Monthly Website Maintenance")).toBeInTheDocument();
+    expect(screen.getByText("Dorrington Media monthly website care")).toBeInTheDocument();
+    expect(screen.getByText("Portfolio monthly website care")).toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Approve and open draft" })); });
 
     await waitFor(() => expect(createdInvoice).not.toBeNull());
@@ -135,16 +150,14 @@ describe("new invoice creation flow", () => {
     expect(created).toMatchObject({
       client,
       currency: "USD",
-      paymentTerms: 7,
+      paymentTerms: 14,
       items: [
-        { description: "Dorrington Media, Monthly Website Maintenance", detail: expect.stringContaining("WordPress core"), quantity: 1, price: 100 },
-        { description: "Luke Dorrington Portfolio, Monthly Website Maintenance", detail: expect.stringContaining("WordPress core"), quantity: 1, price: 100 },
+        { description: "Dorrington Media monthly website care", detail: expect.stringContaining("WordPress updates"), quantity: 1, price: 100 },
+        { description: "Portfolio monthly website care", detail: expect.stringContaining("security monitoring"), quantity: 1, price: 100 },
       ],
     });
-    const submitted = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)) as { description: string };
-    const issueDate = submitted.description.match(/Invoice date: (\d{4}-\d{2}-\d{2})\./)?.[1];
-    expect(created?.issueDate).toBe(issueDate);
-    expect(created?.dueDate).toBe(dueDate(issueDate!, 7));
+    expect(created?.issueDate).toBe(today());
+    expect(created?.dueDate).toBe(dueDate(today(), 14));
   });
 
   it("continues to submit manually entered descriptions through the same review flow", async () => {

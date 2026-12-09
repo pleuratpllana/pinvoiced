@@ -38,7 +38,7 @@ export function isInvoiceDraftProposal(value: unknown): value is InvoiceDraftPro
     validIsoDate(proposal.issueDate) && validIsoDate(proposal.dueDate) &&
     (proposal.paymentTermsDays === null || (typeof proposal.paymentTermsDays === "number" && Number.isInteger(proposal.paymentTermsDays) && proposal.paymentTermsDays >= 0 && proposal.paymentTermsDays <= 365)) &&
     (proposal.requestedTotal === null || (typeof proposal.requestedTotal === "number" && Number.isFinite(proposal.requestedTotal) && proposal.requestedTotal >= 0 && proposal.requestedTotal <= 1_000_000_000)) &&
-    Array.isArray(proposal.items) && proposal.items.length > 0 && proposal.items.length <= 30 &&
+    Array.isArray(proposal.items) && proposal.items.length <= 30 &&
     proposal.items.every(item =>
       !!item && typeof item.description === "string" && item.description.trim().length > 0 && item.description.length <= 300 &&
       typeof item.detail === "string" && item.detail.length <= 1000 &&
