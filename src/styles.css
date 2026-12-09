@@ -1339,6 +1339,8 @@ body { background:var(--canvas); }
 
 /* Tighten and clarify invoice identity in the invoice collection. */
 .invoices-data-table .invoice-table-link { flex-direction:row; align-items:center; gap:10px; min-width:0; }
+.invoices-data-table .amount-cell { text-align:left; }
+.invoices-data-table th.amount-cell .invoice-sort-button { justify-content:flex-start; }
 .invoice-table-avatar { width:30px; height:36px; flex:none; border-radius:5px; background:var(--muted); }
 .invoice-table-copy { display:grid; min-width:0; gap:4px; }
 .invoice-table-copy > strong,.invoice-table-copy > .secondary { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
